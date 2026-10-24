@@ -1,8 +1,9 @@
 """Self-contained inference for candidate adit_cpdino_real5_3scale (see card.txt).
 
 PolyT image -> instance mask at NATIVE resolution, with the frozen 3-scale merge:
-  1. block-mean downscale PolyT by 3, 6 and 2; run the model(s) at each scale (diameter=None, default normalization);
-     with several models the flow fields and cell probabilities are averaged before mask building (ensemble);
+  1. block-mean downscale PolyT by 3, 6 and 2; run the model(s) at each scale (diameter=None, default normalization,
+     test-time augmentation = Cellpose augment=True, i.e. flipped tiles averaged); with several models the flow fields
+     and cell probabilities are averaged before mask building (ensemble);
   2. on the 2x grid: keep the 3x cells; replace 3x cells lying mostly (> 50%) inside 6x cells of >= 50,000 native px^2
      with those 6x cells;
   3. add every 2x cell that lies >= 80% on pixels where no cell was kept;
@@ -38,10 +39,10 @@ def block_mean(path, f):
     return out, (H, W)
 
 
-def predict_scale(nets, img, dev):
+def predict_scale(nets, img, dev, tta):
     if len(nets) == 1:
-        return nets[0].eval(img, diameter=None)[0].astype(np.int64)
-    outs = [net.eval(img, diameter=None, compute_masks=False)[1] for net in nets]
+        return nets[0].eval(img, diameter=None, augment=tta)[0].astype(np.int64)
+    outs = [net.eval(img, diameter=None, augment=tta, compute_masks=False)[1] for net in nets]
     dP = np.mean([o[1] for o in outs], axis=0)
     cp = np.mean([o[2] for o in outs], axis=0)
     return dynamics.resize_and_compute_masks(dP, cp, niter=200, cellprob_threshold=0.0, flow_threshold=0.4,
@@ -79,6 +80,7 @@ def main():
     p.add_argument('--polyt', required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--models', default=os.path.join(HERE, 'model.pt'), help='comma-separated weight files')
+    p.add_argument('--no-tta', action='store_true', help='disable test-time augmentation (not the frozen setting)')
     args = p.parse_args()
     dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     nets = [models.CellposeModel(gpu=torch.cuda.is_available(), pretrained_model=m, use_bfloat16=False)
@@ -86,7 +88,7 @@ def main():
     preds, native = {}, None
     for f in (2, 3, 6):
         img, native = block_mean(args.polyt, f)
-        preds[f] = predict_scale(nets, img, dev)
+        preds[f] = predict_scale(nets, img, dev, tta=not args.no_tta)
     p2 = preds[2]
     merged = merge(to_grid(preds[3], p2.shape), to_grid(preds[6], p2.shape), p2)
     full = np.zeros(native, np.uint32)

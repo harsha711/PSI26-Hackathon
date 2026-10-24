@@ -41,6 +41,9 @@ p.add_argument('--factors', default='3')
 p.add_argument('--augment', default='0')
 p.add_argument('--cpt', default=','.join(map(str, CPT)))
 p.add_argument('--ft', default=','.join(map(str, FT)))
+p.add_argument('--bsize', type=int, default=0, help='flows: inference tile size (0 = model default; cpdino allows e.g. 768)')
+p.add_argument('--tile-norm', type=int, default=0, help='flows: normalize in blocks of this many px (0 = whole image)')
+p.add_argument('--suffix', default='', help='flows: appended to the model name in output files, e.g. __tn512')
 p.add_argument('--save-thr', default='', help='sweep: "cpt:ft;cpt:ft" pairs whose masks are written for merging')
 args = p.parse_args()
 
@@ -64,14 +67,17 @@ if args.stage == 'flows':
             for f in factors:
                 x = evalkit.load_image(n, args.channels, f)
                 for aug in augs:
-                    out = flow_path(name, n, f, aug)
+                    out = flow_path(name + args.suffix, n, f, aug)
                     if os.path.exists(out):
                         continue
                     t = time.time()
+                    kw = {'bsize': args.bsize} if args.bsize else {}
+                    if args.tile_norm:
+                        kw['normalize'] = {**models.normalize_default, 'tile_norm_blocksize': args.tile_norm}
                     _, flows, _ = model.eval(x, channel_axis=-1 if x.ndim == 3 else None, diameter=None,
-                                             augment=bool(aug), compute_masks=False)
+                                             augment=bool(aug), compute_masks=False, **kw)
                     np.savez(out, dP=flows[1].astype(np.float16), cellprob=flows[2].astype(np.float16))
-                    print(f'[flows] {name} callus_{n} f={f} aug={aug} {time.time() - t:.0f}s', flush=True)
+                    print(f'[flows] {name}{args.suffix} callus_{n} f={f} aug={aug} {time.time() - t:.0f}s', flush=True)
         del model
         torch.cuda.empty_cache()
     sys.exit(0)

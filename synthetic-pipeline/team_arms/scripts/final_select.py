@@ -28,6 +28,7 @@ p.add_argument('--samples', default='1,2')
 p.add_argument('--augment', default='0,1')
 p.add_argument('--cpt', default='-0.5,0.0,0.5')
 p.add_argument('--ft', default='0.4')
+p.add_argument('--niter', type=int, default=200)
 args = p.parse_args()
 dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -36,7 +37,7 @@ def masks(members, n, f, aug, c, ft):
     arrs = [np.load(f'runs_infer/flows/{m}_callus_{n}_polyt_f{f}_aug{aug}.npz') for m in members]
     dP = np.mean([a['dP'].astype(np.float32) for a in arrs], axis=0)
     cp = np.mean([a['cellprob'].astype(np.float32) for a in arrs], axis=0)
-    return dynamics.resize_and_compute_masks(dP, cp, niter=200, cellprob_threshold=c, flow_threshold=ft, resize=None,
+    return dynamics.resize_and_compute_masks(dP, cp, niter=args.niter, cellprob_threshold=c, flow_threshold=ft, resize=None,
                                              min_size=15, max_size_fraction=0.4, device=dev).astype(np.int64)
 
 
@@ -79,11 +80,11 @@ for spec in args.set:
                               to_grid(masks(members, n, 6, aug, c, ft), p2.shape), p2)
                     rows.append(evalkit.score(evalkit.overlap(evalkit.mask_memmap(n), m.astype(np.uint32), 2)))
                 s = evalkit.pooled(rows)
-                r = {'set': name, 'members': members, 'augment': aug, 'cpt': c, 'ft': ft, **s}
+                r = {'set': name, 'members': members, 'augment': aug, 'cpt': c, 'ft': ft, 'niter': args.niter, **s}
                 results.append(r)
                 with open('runs_infer/final_select.jsonl', 'a') as fh:
                     fh.write(json.dumps(r) + '\n')
-                print(f"[final] {name:14s} TTA={aug} cellprob={c:+.1f} flow={ft}: AP50={s['all_AP50']:.3f} "
+                print(f"[final] {name:22s} TTA={aug} cellprob={c:+.1f} flow={ft} niter={args.niter}: AP50={s['all_AP50']:.3f} "
                       f"AP75={s['all_AP75']:.3f} recall S/M/L={s['small_recall50']:.2f}/{s['medium_recall50']:.2f}/"
                       f"{s['large_recall50']:.2f}", flush=True)
 best = max(results, key=lambda r: r['all_AP50'])
