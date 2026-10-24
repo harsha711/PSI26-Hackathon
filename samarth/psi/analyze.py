@@ -77,8 +77,10 @@ def contact_sheet(files, path, n=48, cols=8):
         im = tifffile.imread(f)
         P, D = viz.disp(im[..., 0]), viz.disp(im[..., 1])
         ax.imshow(np.dstack([D, P, D]))
-        meta = json.loads(Path(f.replace("_img.tif", ".json")).read_text())["params"]
-        ax.set_title(f"{'W ' if meta['wild'] else ''}{'raw' if meta['raw_regime'] else 'bgsub'} t={meta['rim_t']:.0f}", fontsize=7)
+        meta = json.loads(Path(f.replace("_img.tif", ".json")).read_text())
+        p = meta.get("params")      # absent for tiles painted by the learned painter (D2)
+        ax.set_title(f"{'W ' if p['wild'] else ''}{'raw' if p['raw_regime'] else 'bgsub'} t={p['rim_t']:.0f}" if p
+                     else meta.get("painter", ""), fontsize=7)
     for ax in axes.ravel():
         ax.axis("off")
     fig.tight_layout()
@@ -100,9 +102,9 @@ def main(ds):
         s = tile_stats(im[..., 0], im[..., 1], m)
         if s:
             syn.append(s)
-    params = [json.loads(Path(f.replace("_img.tif", ".json")).read_text())["params"] for f in files]
-    print(f"tiles={len(files)} broken={len(bad)} wild={np.mean([p['wild'] for p in params]):.2f} "
-          f"raw_regime={np.mean([p['raw_regime'] for p in params]):.2f} "
+    params = [json.loads(Path(f.replace("_img.tif", ".json")).read_text()).get("params", {}) for f in files]
+    print(f"tiles={len(files)} broken={len(bad)} wild={np.mean([p.get('wild', 0) for p in params]):.2f} "
+          f"raw_regime={np.mean([p.get('raw_regime', 0) for p in params]):.2f} "
           f"unique_sections={len({json.loads(Path(f.replace('_img.tif', '.json')).read_text())['index'] for f in files})}")
     # --- real reference, measured identically ---
     real = {n: [s for s in (tile_stats(*t) for t in real_tiles("callus", n, 150, rng)) if s] for n in (9, 1)}

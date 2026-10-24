@@ -44,12 +44,12 @@ def _init(specs):
 
 
 def _one(args):
-    i, seed, out, cfg, size, tiles_per_section, names, weights = args
+    i, seed, out, cfg, size, tiles_per_section, names, weights, size_mult = args
     rng = np.random.default_rng([seed, i])
     mesh = names[rng.choice(len(names), p=weights)]
     V, F, L, base = _MESHES[mesh]
     for _ in range(20):                       # retry until a section yields usable tiles
-        s = geometry.sample_section(V, F, L, rng, base=base)
+        s = geometry.sample_section(V, F, L, rng, base=base * size_mult)
         if s is None:
             continue
         mask, meta = s
@@ -78,8 +78,10 @@ def _one(args):
     return []
 
 
-def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=None, log=print):
-    """Generate the dataset; returns the list of tile names. Reusable from job scripts."""
+def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=None, log=print, size_mult=1.0):
+    """Generate the dataset; returns the list of tile names. Reusable from job scripts.
+    size_mult scales every cell (after per-mesh calibration); it draws no extra random numbers,
+    so the same seed gives the same sections and render parameters, only resized."""
     global _MESHES
     workers = workers or max(1, (os.cpu_count() or 2) - 2)
     cfg = render.default_cfg(p_wild=p_wild)
@@ -91,13 +93,13 @@ def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=
     w = np.array([wt for _, wt in specs], float)
     w /= w.sum()
     (out / "config.json").write_text(json.dumps(dict(meshes=specs, n=n, seed=seed, tiles=tiles, size=size,
-                                                     p_wild=p_wild, cfg=cfg), indent=1))
+                                                     p_wild=p_wild, size_mult=size_mult, cfg=cfg), indent=1))
     t = time.time()
     # fork (Linux) shares the already-loaded meshes with every worker; macOS falls back to spawn + reload
     ctx = mp.get_context("fork" if hasattr(os, "fork") and os.uname().sysname == "Linux" else "spawn")
     if ctx.get_start_method() == "fork":
         _MESHES = load_meshes(specs, log)
-    jobs = [(i, seed, out, cfg, size, tiles, names, w) for i in range(n)]
+    jobs = [(i, seed, out, cfg, size, tiles, names, w, size_mult) for i in range(n)]
     with ctx.Pool(workers, initializer=_init, initargs=(specs,)) as pool:
         made = [m for ms in pool.imap_unordered(_one, jobs, chunksize=4) for m in ms]
     log(f"{len(made)} tiles from {n} sections in {time.time() - t:.0f}s with {workers} workers → {out}")

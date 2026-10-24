@@ -16,3 +16,5 @@ Format: `- [ ] (agent · phase) question`
 - [ ] (scout · P1) Usability check on microsim and CytoPacq: install, minimal 2D example, speed, does either beat our hand-rolled optics/camera layers within 2 h?
 - [ ] (scout · P2) Mask→image generators trainable in under 6 h from one paired 12k image + unlabeled real pixels (pix2pix on tiles, CycleGAN/CUT, SPADE): expected quality, geometry-preservation risk, GPU needs.
 - [ ] (realism-expert · P2) Transcript coordinates → PolyT: does transcript density predict PolyT intensity well enough to use as a layer? What fraction of RNA do the detected transcripts represent?
+- [x] (skeptic · P2) Red-team job 4 (ablation / lowdata design, noise floor, best missing experiment) → [note](notes/2026-10-24-0300-skeptic-job4-redteam.md); applied: step-budget fix, auto synth/mix gate, 3 ft_synth draws, multi-scale in `job4_fair`
+- [x] (realism-expert · P2) Synthetic cells too big → measured per cell (real DEV median 38 px at 3× vs v3 ~52, small share 0.20 vs 0.14) and fixed by one global size factor fitted on DEV (job 5, synth_v4; RESULTS E05). Still open: does the large-cell tail need its own fix?

@@ -2,6 +2,22 @@
 
 Snapshot: Sat Oct 24, ~1:15 am EDT. Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
 
+## Update Sat Oct 24, ~9:35 am: first fine-tune results (VAL 1+2, team metric, PolyT 3×; details in research/RESULTS.md E06)
+| model | AP@0.5 | small / medium / large recall |
+|---|---|---|
+| stock | 0.150 | 0.02 / 0.18 / 0.44 |
+| our hand-built painter, synthetic only | 0.168 | 0.03 / 0.24 / 0.68 |
+| **learned painter (pix2pix), synthetic only, same masks** | **0.277** | **0.22** / 0.39 / 0.60 |
+| real DEV only (our recipe) | 0.341 | 0.15 / 0.46 / 0.71 |
+| learned painter + real | 0.321 | 0.10 / 0.44 / 0.74 |
+| hand-built painter + real | 0.302 | 0.11 / 0.42 / 0.74 |
+
+1. **Realism decides whether synthetic data helps:** same cell shapes, learned painter 0.277 vs hand-built 0.168.
+2. **Learned-painter data gives the best small-cell recall of any model (0.22 vs 0.15 real-only).**
+3. **Mixing 1:1 with real hurts:** hand-built + real 0.302 and learned + real 0.321, vs real-only 0.341. Both lose the small-cell gain (0.10–0.11). Next: use synthetic data without diluting real (size-based model fusion, pretraining, a smaller synthetic share).
+4. Our real-only is 0.341 vs the team's ~0.38. Recall is the same as the team's, so the gap is extra predictions in **unannotated tissue**, which the strict metric counts as errors. Our training tiles were ≥90 % annotated, while Harsha's crops teach "unannotated = background". A shorter learning-rate schedule is a smaller second cause. All our arms share the recipe, so compare within our runs.
+5. Hence "mixing hurts" is partly an annotation-coverage effect: synthetic tiles label every cell, real annotation is partial. Report ignore-rule AP next to strict AP for synthetic arms (details: RESULTS E08).
+
 ## TL;DR
 1. **I built a second synthetic generator**, a layered painter with SynthSeg-style randomization, as a complement to Harsha's renderer. I sized it from measurements of real callus and audited it against real tiles.
 2. **Our scorer agrees with Harsha's.** Stock PolyT 6× on callus 1: AP@0.5 **0.137** / AP@0.75 **0.090** / recall S/M/L 0.02/0.13/0.49. Harsha, VAL 1+2: 0.135 / 0.089 / 0.01/0.11/0.64.
@@ -68,14 +84,14 @@ Snapshot: Sat Oct 24, ~1:15 am EDT. Everything here uses the **team split and me
   - A block-bootstrap CI.
   - Paired comparison: a model is called "better" only if all VAL samples agree in sign.
 
-## ⚠ Team decision needed: three different splits exist
+## Splits (resolved Oct 24: everyone uses Harsha's split; Adit moved callus to it)
 | Branch | Callus TEST | Callus train / dev | Notes |
 |---|---|---|---|
 | `harsha` | **5, 7, 8, 11** | dev 9,3,4 · val 1,2 · spare 6,10 | fixed first (random draw, seed 2026, before results) |
 | `synthetic-pipeline` (Adit) | **3, 4, 8, 11** | train 1,2,5,6,7,9,10 | 4× scale; also im / nodule / leaf splits |
 | `samarth` (this) | 5, 7, 8, 11 | = harsha's | adopted harsha's split on Oct 24 |
 
-Adit's test samples 3 and 4 are Harsha's dev samples (real training crops), and Harsha's test samples 5 and 7 are in Adit's train set. **Results from the two pipelines can't be compared, and a merged final test would leak.** Proposal: everyone uses Harsha's split, the oldest one, fixed before any results. It's also what my numbers use. Adit's other-organ splits (im, nodule, leaf) don't conflict and can stay.
+Adit's test samples 3 and 4 are Harsha's dev samples (real training crops), and Harsha's test samples 5 and 7 are in Adit's train set. Before the switch, results from the two pipelines couldn't be compared, and a merged final test would have leaked. **Resolved:** everyone now uses Harsha's split (the oldest, fixed before any results); Adit rebuilt his callus calibration on DEV only and disclosed earlier exposure. Adit's other-organ splits (im, nodule, leaf) don't conflict and can stay.
 
 Adit's pipeline is very close to mine (procedural generator, mesh sections, realism ablations). His extras: ABC calibration on real crops, a tile-seam/stitching layer, transcripts as a channel, and other organs. Worth merging generators rather than running three in parallel.
 

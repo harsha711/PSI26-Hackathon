@@ -2,7 +2,7 @@
 
 Start with **[FINDINGS.md](FINDINGS.md)**. It covers the results, the measured callus facts, how this relates to the `harsha` and `synthetic-pipeline` branches, and a split conflict the team needs to decide.
 
-- `psi/`: synthetic generator (geometry, render, make_dataset), audit (analyze, measure), scorer (evaluate), Cellpose wrappers (cp), team split (splits)
+- `psi/`: synthetic generator (geometry, render, make_dataset), learned painter (p2p, pix2pix trained on DEV), audit (analyze, measure), scorer (evaluate), Cellpose wrappers (cp: fine-tune, multi-scale merge, size-based model fusion), team split (splits)
 - `research/`: DIRECTIONS (every approach tried or considered), RESULTS, BACKLOG, QUEUE, and research notes
 - `figs/`: real vs synthetic side-by-sides, contact sheet, measurement plots
 - `claude/`: Claude Code agents and skills used for the research (copy into `.claude/` to use)
