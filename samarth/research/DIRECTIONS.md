@@ -1,0 +1,20 @@
+# Research directions ledger (samarth)
+
+One row per approach we tried or considered: what it is, how it works, where the code is, what happened. This file gets merged with teammates' ledgers so the team can see what has been tried.
+Status: `running` · `built` · `ready to build` · `idea` · `dropped`. Last updated 2026-10-24 01:15.
+**Team conventions adopted 2026-10-24:** harsha's split (DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 once at the end · SPARE 6,10) and reporting (AP@0.5/0.75, area bins <5k / 5k–100k / >100k px²). Team bar on VAL: stock PolyT 3× **0.150**, best stock two-pass 0.179, **real_only_polyt 0.385** (two-pass 0.399).
+
+| # | Direction | Status | How it works (plain words) | Code / data | Result so far |
+|---|---|---|---|---|---|
+| **D1** | **Procedural "layered painter" + SynthSeg-style randomization** | **v3 ready** (first job 1 cancelled: old split + callus envelope bug; rerun on the team split) | 1. Slice 3D meshes into 2D cell masks, scaled and stretched to match real callus sizes. 2. Paint each cell in layers (rare off-centre nucleus, soft RNA rim, blotchy texture, wall glow, tissue brightness field, debris). 3. Add blur and camera noise in two brightness regimes. 4. Randomize all settings widely (80 % realistic / 20 % "wild"). | `psi/geometry.py`, `psi/render.py`, `psi/make_dataset.py`; audit `psi/analyze.py`; jobs `hazel/job1*` | Audit v1.3: rim/edge contrast, cell size and brightness spread are in the real range; the big-cell tail is still short (root mesh). On Hazel: callus+leaf+im+sam+root meshes, ~3,000 tiles. **No training score yet.** (RESULTS G01, G02) |
+| D1-eval | Scoring + baselines + difficulty probe | v3 ready | Stock Cellpose-SAM on VAL at scales 2/3/4/6 (PolyT) and PolyT+DAPI 3×; difficulty probe = stock AP on real DEV tiles vs our synthetic tiles. Scored with eval-protocol v1.1 (team AP + our ignore-rule/F1/CI extras). | `psi/evaluate.py`, `psi/cp.py`, `psi/splits.py` | Scorer cross-check vs harsha: stock PolyT 6× on callus 1 = 0.137 / AP@0.75 0.090 vs harsha 0.135 / 0.089 (VAL 1+2). Tiny probe (20 tiles): real 0.17, our synthetic 0.31 (harsha's synthetic 0.34–0.35, naive 0.53–0.71). |
+| D1-train | Fine-tune matrix | ready, job 2 after job 1 | Fresh cpsam_v2 fine-tuned on real DEV / our synthetic / mixed tiles (PolyT, same budget), scored on VAL, paired bootstrap vs stock. ft_real should reproduce harsha's real_only_polyt (~0.385). | `hazel/job2*` | — |
+| D2 | **Learned mask→image models** (pix2pix / CycleGAN-CUT / SPADE) | idea | Train an AI model on real (mask, image) tiles to draw realistic images for any mask; or translate D1 images toward the real look (unpaired). | — | Scout note: SimGAN-style refiners are unstable, so dropped for the weekend; pix2pix/CUT feasible on Hazel GPUs. Not started. |
+| D3 | **Microscope simulators** (microsim, CytoPacq) | idea | Replace D1's hand-built blur/noise with a physics simulator. | — | Realism research: optics blur is ~1 px here, so a low expected gain. Not started. |
+| D4 | **Transcripts → PolyT** | idea | Use real MERSCOPE transcript positions (same pixel grid as images) as an RNA-density map to paint PolyT. | data: `callus/data/*_transcripts_merscope*.txt` | Data verified (x = column, y = row). Not started. |
+| D5 | Segmentation-side tricks | partly in D1-eval | Working-scale downsampling, multi-scale merge, channel choice. | `psi/cp.py` | Scale sweep f ∈ {2,3,4,6} runs in job 1. Multi-scale merge not built. |
+| D6 | 3D nuclei + slab visibility | idea | Place nuclei inside 3D cells, slice, so "no nucleus visible" happens at the true geometric rate. | — | D1 uses a 2D approximation (size-dependent probability). |
+| D7 | Bonus: section alignment | not ours | Align 88 + 16 consecutive cell-wall sections. | `_bonus/` | Separate bonus challenge; not attempted. |
+| ✗ | SimGAN refiner, LoRA fine-tuning | dropped | — | — | Too risky for the weekend (scout notes). |
+
+Research notes behind these: `research/notes/` (realism layer spec, T4 fine-tune, eval protocol, SynthSeg/DR/SimGAN).
