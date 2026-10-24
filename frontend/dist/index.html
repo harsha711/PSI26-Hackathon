@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#071315" />
+  <meta name="description" content="An interactive view of how plant-cell geometry becomes synthetic microscopy and helps train a segmentation model." />
+  <title>From tissue to signal · PSI 2026</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="From tissue to signal, back to top">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span>PSI<span class="brand-slash">/</span>2026</span>
+      </a>
+      <nav class="header-nav" aria-label="Page navigation">
+        <a href="#examples">Generated examples</a>
+        <a href="#explorer">Explore the pipeline</a>
+        <a href="#evidence">See the evidence</a>
+      </nav>
+      <span class="header-tag"><span class="live-dot"></span>INTERACTIVE EXPLAINER</span>
+    </header>
+
+    <main id="top">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> PLANT CELL SEGMENTATION · TEAM 4</p>
+          <h1 id="page-title">From tissue<br /><em>to signal.</em></h1>
+          <p class="intro-deck">Explore how labeled cell geometry becomes a 2D mask, how that mask becomes synthetic microscopy, and how those pairs are used to train a model for real tissue.</p>
+          <a class="primary-link" href="#explorer">Explore the workflow <span aria-hidden="true">↘</span></a>
+        </div>
+        <div class="intro-aside" aria-label="Pipeline overview">
+          <div class="orbit-glyph" aria-hidden="true"><div class="orbit-ring"></div><div class="orbit-core"></div><i class="orbit-cut"></i></div>
+          <div class="intro-aside-copy"><span>01—06</span><strong>One pipeline.<br />Two imaging channels.<br />Thousands of cell boundaries.</strong></div>
+        </div>
+      </section>
+
+      <section class="examples-section" id="examples" aria-labelledby="examples-title">
+        <div class="examples-heading"><div><p class="eyebrow">ACTUAL SYNTHETIC TRAINING DATA</p><h2 id="examples-title">Choose an image to follow.</h2></div><p>These are saved calibrated image–mask pairs from the 600-pair pretraining set. Pick one to inspect its labels and both fluorescence channels through the workflow.</p></div>
+        <div class="sample-gallery" id="sampleGallery" aria-label="Generated training image examples"><p class="gallery-loading">Loading generated examples…</p></div>
+        <p class="gallery-note">The selected image shows what went into training. The validation comparison measures the effect of the <strong>whole training recipe</strong>, not the contribution of one image.</p>
+      </section>
+
+      <section class="explorer-section" id="explorer" aria-labelledby="explorer-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">THE INTERACTIVE WORKFLOW</p><h2 id="explorer-title">See the pipeline, step by step.</h2></div>
+          <p>Steps 1–4 use one linked synthetic 3D volume, its exact cuts and illustrative fluorescence. Step 5 shows an actual saved calibrated training pair.</p>
+        </div>
+
+        <div class="explorer-grid">
+          <aside class="step-nav" aria-label="Workflow stages">
+            <p class="rail-heading">JUMP TO A STEP</p>
+            <button class="step-button active" data-stage="0" type="button"><span class="step-number">01</span><span>Choose geometry</span><span class="step-arrow">↗</span></button>
+            <button class="step-button" data-stage="1" type="button"><span class="step-number">02</span><span>Inspect a section</span><span class="step-arrow">↗</span></button>
+            <button class="step-button" data-stage="2" type="button"><span class="step-number">03</span><span>Inspect cell labels</span><span class="step-arrow">↗</span></button>
+            <button class="step-button" data-stage="3" type="button"><span class="step-number">04</span><span>Render microscopy</span><span class="step-arrow">↗</span></button>
+            <button class="step-button" data-stage="4" type="button"><span class="step-number">05</span><span>Use training data</span><span class="step-arrow">↗</span></button>
+            <button class="step-button" data-stage="5" type="button"><span class="step-number">06</span><span>Segment real tissue</span><span class="step-arrow">↗</span></button>
+            <div class="rail-bottom"><span class="rail-bottom-icon">✳</span><p>Move through the steps or explore each layer yourself.</p></div>
+          </aside>
+
+          <div class="lab-main">
+            <div class="lab-topline"><span><i class="status-indicator"></i> INTERACTIVE EXPLAINER</span><span id="sampleProvenance">LOADING SAVED ARTIFACTS</span></div>
+            <p class="representation-bridge" id="representationBridge">The 3D cells and 2D mask share the same geometry and cell IDs.</p>
+            <div class="data-handoff" id="dataHandoff" hidden>
+              <div><span>STEP 04 · INTERACTIVE DEMO</span><strong>One synthetic cut</strong><small>Illustrative fluorescence made in this browser</small></div>
+              <b aria-hidden="true">→</b>
+              <div><span>STEP 05 · TRAINING DATA</span><strong>A different saved pair</strong><small>Calibrated rendering used in pretraining</small></div>
+              <p>The example changes here. The step-4 image was not used to train the model.</p>
+            </div>
+            <div class="lab-panels">
+              <article class="scene-panel">
+                <div class="panel-top"><div><span class="panel-kicker" id="sceneKicker">LINKED SYNTHETIC 3D CELLS</span><h3 id="geometryTitle">One 3D tissue, six cuts</h3></div><span class="panel-symbol">⌁</span></div>
+                <div class="source-tabs" role="group" aria-label="Geometry source">
+                  <button type="button" class="source-tab active" data-kind="mesh">3D section route</button>
+                  <button type="button" class="source-tab" data-kind="procedural">Procedural 2D route</button>
+                  <button type="button" class="source-tab" data-kind="saved">Your gallery image</button>
+                </div>
+                <p class="source-hint">Routes explain how masks are made · Your gallery image follows one actual training image.</p>
+                <div class="three-wrap" id="threeWrap">
+                  <canvas id="threeCanvas" aria-label="Interactive synthetic 3D tissue: click a cell to find its matching 2D label, drag to rotate, and scroll to zoom"></canvas>
+                  <div class="scene-crosshair" aria-hidden="true"></div>
+                  <div class="scene-selection" id="sceneSelection" hidden><span>LINKED 3D CELL</span><strong id="sceneSelectionTitle">Cell selected</strong><p id="sceneSelectionDetail">This cell has the same ID in the current 2D mask.</p><button type="button" id="clearSceneSelection">Clear selection</button></div>
+                  <div class="scene-note"><span class="scene-note-icon">◎</span><span id="sceneNoteText">Click a cell · drag to rotate · scroll to zoom</span></div>
+                  <div class="scene-axis" aria-hidden="true"><span>Y</span><i></i><span>X</span></div>
+                </div>
+                <div class="three-wrap flat-origin" id="flatOrigin" hidden>
+                  <canvas id="flatCanvas" width="512" height="512" aria-label="The saved procedural cell mask, grown directly in 2D"></canvas>
+                  <div class="scene-note"><span class="scene-note-icon">◎</span><span id="flatNoteText">Grown directly in 2D · no 3D object, no slicing</span></div>
+                </div>
+                <div class="saved-origin" id="savedOrigin" hidden><span>ACTUAL DATASET ARTIFACT</span><strong id="savedOriginTitle">Selected generated pair</strong><p id="savedOriginDetail">Its mask and fluorescence images were saved together and used in synthetic pretraining.</p><div class="saved-origin-stats"><div><b id="savedOriginRoute">MESH SECTION</b><small>geometry route</small></div><div><b id="savedOriginCells">—</b><small>labeled cells</small></div><div><b id="savedOriginRenderer">v2c</b><small>renderer</small></div></div><p id="savedOriginNote">The original source mesh is not loaded in this browser. The saved 2D mask and channels are the exact paired artifact.</p></div>
+                <div class="process-panel" id="processPanel" hidden>
+                  <div id="trainingFlow"><span class="process-label">TRAINING RECIPE · OFFLINE</span><div class="process-step"><b>01</b><div><strong>600 synthetic pairs</strong><small>PolyT + DAPI images with known cell masks</small></div></div><span class="process-arrow">↓ pretrain Cellpose-SAM</span><div class="process-step"><b>02</b><div><strong>87 real DEV crops</strong><small>Fine-tune on annotated samples 9, 3, 4</small></div></div><span class="process-arrow">↓ evaluate on VAL; choose merge settings there</span></div>
+                  <div id="validationFlow" hidden><span class="process-label">EVALUATION · REAL VAL 1 + 2</span><div class="process-step"><b>IN</b><div><strong>Real PolyT + DAPI</strong><small>Separate from the synthetic training examples</small></div></div><span class="process-arrow">↓ predict cell masks at 3× and 6×</span><div class="process-step"><b>OUT</b><div><strong>Compare with real labels</strong><small>Count matched, missed, and extra cells</small></div></div><span class="process-arrow">↓ compute strict AP@0.5</span></div>
+                </div>
+                <div class="slice-control"><div class="control-title"><span id="sliceControlLabel">CUT DEPTH · SAME VOLUME</span><strong id="sliceControlValue">03 / 06</strong></div><input id="sliceSlider" type="range" min="0" max="5" value="2" aria-label="Choose one of six cuts through the same synthetic 3D tissue" /><div class="slider-labels"><span>CUT 01</span><span>CUT 06</span></div></div>
+                <p class="scene-disclaimer" id="sceneDisclaimer">This synthetic 3D volume and the 2D mask share geometry and IDs. The browser fluorescence is illustrative; the saved training image appears at step 5.</p>
+              </article>
+
+              <article class="image-panel">
+                <div class="panel-top"><div><span class="panel-kicker" id="imageKicker">SAVED SYNTHETIC ARTIFACT</span><h3 id="imageTitle">A map of individual cells</h3></div><span class="panel-symbol image-symbol">✳</span></div>
+                <div class="view-tabs" role="group" aria-label="Microscopy and mask view">
+                  <button type="button" class="view-tab active" data-view="mask">Cell mask</button>
+                  <button type="button" class="view-tab" data-view="polyt">PolyT</button>
+                  <button type="button" class="view-tab" data-view="dapi">DAPI</button>
+                  <button type="button" class="view-tab" data-view="overlay">Overlay</button>
+                </div>
+                <div class="image-stage" id="imageStage"><canvas id="imageCanvas" width="512" height="512" aria-label="Selected synthetic crop"></canvas><div class="image-grid" aria-hidden="true"></div><span class="image-corner top-left">A1</span><span class="image-corner bottom-right">512 × 512 PX</span></div>
+                <div class="validation-panel" id="validationPanel" hidden><p>REAL VALIDATION 1 + 2 · FIVE SEEDS</p><div class="validation-compare three"><div class="stock"><span>Stock Cellpose-SAM</span><strong>0.179</strong></div><i>→</i><div><span>Real only</span><strong>0.402</strong></div><i>→</i><div class="with-synthetic"><span>Synthetic pretrain + real</span><strong>0.420</strong></div></div><b class="validation-gain">Fine-tuning more than doubles stock · synthetic pretraining adds +0.018 mean AP@0.5 · 4 of 5 seeds improved</b><p class="validation-note">Stock is one fixed model, scored with the same two-pass merge. The synthetic gain is suggestive, on VAL, not final TEST. Real-data exposure matched; total training steps did not. A separate matched-step study favored real-only. One selected image does not have its own AP gain.</p><small>BEST SEED: 0.450 · STRICT TWO-PASS AP@0.5</small></div>
+                <div class="image-bottom"><span id="imageCaption">Each color is one cell identity—not fluorescence.</span><span id="cellReadout">SELECT A CELL ↗</span></div>
+              </article>
+            </div>
+            <div class="lab-narrative"><div class="narrative-counter"><span id="stageCounter">01</span><span>/ 06</span></div><div class="narrative-copy"><p id="stageEyebrow">FIRST, THE GEOMETRY</p><h3 id="stageTitle">Cells before pixels.</h3><p id="stageDescription">One synthetic 3D tissue produces the six masks in this demonstration. Click a 3D cell to find the same ID in its cut.</p></div><button type="button" id="nextStage" class="next-stage" aria-label="Next workflow stage">→</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="middle-band" aria-label="Dataset ingredients"><span>300 <small>MESH-SECTION CROPS</small></span><i>+</i><span>300 <small>PROCEDURAL CROPS</small></span><i>→</i><span>600 <small>SYNTHETIC TRAINING PAIRS</small></span></section>
+
+      <section class="evidence-section" id="evidence" aria-labelledby="evidence-title">
+        <div class="evidence-heading"><p class="eyebrow">WHAT HAPPENS AFTER GENERATION</p><h2 id="evidence-title">Train on generated images.<br /><em>Check on real tissue.</em></h2><p>Generated PolyT and DAPI crops pretrain Cellpose-SAM. The same model then learns from 87 real development crops before settings are selected on separate real validation images.</p></div>
+        <div class="evidence-grid">
+          <div class="result-card hero-result"><span class="result-label">FIVE-SEED MEAN · SYNTHETIC THEN REAL</span><strong>0.420</strong><span class="result-unit">strict two-pass AP@0.5 on VAL</span><div class="result-rule"></div><p>Real-only averaged 0.402 with the same real fine-tuning exposure. This +0.018 difference is suggestive; total training steps were not matched. The best synthetic-pretrained seed reached 0.450.</p></div>
+          <div class="result-card comparison-card"><span class="result-label">THE FIVE-SEED COMPARISON</span><h3>A suggestive gain</h3><div class="bar-row stock"><div><span>Stock Cellpose-SAM, no fine-tuning</span><b>0.179</b></div><span class="bar-track"><i style="width: 35.8%"></i></span></div><div class="bar-row"><div><span>Calibrated pretrain → real</span><b>0.420</b></div><span class="bar-track"><i style="width: 84%"></i></span></div><div class="bar-row alt"><div><span>Real only, same real stage</span><b>0.402</b></div><span class="bar-track"><i style="width: 80.4%"></i></span></div><p>Four of five paired seeds favored pretraining (+0.018 mean AP), but this is not conclusive. Real-data exposure is matched; total training steps are not. A separate matched-step study favored real-only by about 0.01–0.02.</p></div>
+          <div class="result-card method-card"><span class="result-label">READ THE SCORE CORRECTLY</span><h3>What AP measures</h3><p>It measures cell segmentation on <strong>real</strong> validation images used to choose settings, not synthetic image realism or untouched TEST performance. A predicted cell matches a labeled cell when their intersection-over-union is at least 0.5.</p><div class="method-foot"><span>AP@0.5 = TP / (TP + FP + FN)</span><span>THIS CANDIDATE: NO TEST TUNING</span></div></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><div class="brand footer-brand"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span><span>PSI<span class="brand-slash">/</span>2026</span></div><p>From tissue geometry to synthetic microscopy to real-image segmentation.</p><span>TEAM 4 · INTERACTIVE PIPELINE</span></footer>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+{
+  "samples": [
+    {
+      "id": "synth_cal_sections_00013",
+      "title": "Section 01",
+      "kind": "mesh",
+      "source": "sec_025.tif",
+      "crop": [
+        162,
+        529,
+        512,
+        512
+      ],
+      "cellCount": 79,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        180,
+        1
+      ],
+      "plane": {
+        "origin": [
+          -91.9664892557291,
+          13.049331895654799,
+          -127.59102578794827
+        ],
+        "normal": [
+          0.6144963120261971,
+          0.6791938953507628,
+          -0.401360106418737
+        ],
+        "angle": 0.39518407178001225,
+        "pixelSize": 0.9367319324126762,
+        "sourceCells": 201
+      },
+      "assets": {
+        "polyt": "assets/sections-00013-polyt.webp",
+        "dapi": "assets/sections-00013-dapi.webp",
+        "mask": "assets/sections-00013-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_sections_00027",
+      "title": "Section 02",
+      "kind": "mesh",
+      "source": "sec_039.tif",
+      "crop": [
+        97,
+        432,
+        512,
+        512
+      ],
+      "cellCount": 70,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        365,
+        1
+      ],
+      "plane": {
+        "origin": [
+          155.49130967603628,
+          15.00178586378874,
+          -91.29506426535404
+        ],
+        "normal": [
+          -0.9737132212040944,
+          0.08584047904944032,
+          -0.21098335244494754
+        ],
+        "angle": 5.163471437112171,
+        "pixelSize": 1.006506534960438,
+        "sourceCells": 141
+      },
+      "assets": {
+        "polyt": "assets/sections-00027-polyt.webp",
+        "dapi": "assets/sections-00027-dapi.webp",
+        "mask": "assets/sections-00027-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_sections_00100",
+      "title": "Section 03",
+      "kind": "mesh",
+      "source": "sec_002.tif",
+      "crop": [
+        25,
+        249,
+        512,
+        512
+      ],
+      "cellCount": 43,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        1071,
+        1
+      ],
+      "plane": {
+        "origin": [
+          -61.27004141144472,
+          21.03096777561123,
+          99.93806870663408
+        ],
+        "normal": [
+          -0.044700335428161014,
+          0.058172665039478724,
+          -0.9973052797688452
+        ],
+        "angle": 0.7808948568301981,
+        "pixelSize": 1.0271159707074693,
+        "sourceCells": 164
+      },
+      "assets": {
+        "polyt": "assets/sections-00100-polyt.webp",
+        "dapi": "assets/sections-00100-dapi.webp",
+        "mask": "assets/sections-00100-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_sections_00150",
+      "title": "Section 04",
+      "kind": "mesh",
+      "source": "sec_009.tif",
+      "crop": [
+        589,
+        198,
+        512,
+        512
+      ],
+      "cellCount": 21,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        1581,
+        1
+      ],
+      "plane": {
+        "origin": [
+          21.95519764293863,
+          -291.9980079308529,
+          -132.8762923186652
+        ],
+        "normal": [
+          0.27617328714110834,
+          -0.9608400519000064,
+          0.02268722403618301
+        ],
+        "angle": 2.766971268127765,
+        "pixelSize": 0.7448428741652904,
+        "sourceCells": 63
+      },
+      "assets": {
+        "polyt": "assets/sections-00150-polyt.webp",
+        "dapi": "assets/sections-00150-dapi.webp",
+        "mask": "assets/sections-00150-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_tissue_00013",
+      "title": "Tissue 01",
+      "kind": "procedural",
+      "source": "tissue_027.tif",
+      "crop": [
+        1977,
+        1180,
+        512,
+        512
+      ],
+      "cellCount": 22,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        138,
+        1
+      ],
+      "plane": null,
+      "assets": {
+        "polyt": "assets/tissue-00013-polyt.webp",
+        "dapi": "assets/tissue-00013-dapi.webp",
+        "mask": "assets/tissue-00013-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_tissue_00027",
+      "title": "Tissue 02",
+      "kind": "procedural",
+      "source": "tissue_049.tif",
+      "crop": [
+        1018,
+        641,
+        512,
+        512
+      ],
+      "cellCount": 233,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        208,
+        1
+      ],
+      "plane": null,
+      "assets": {
+        "polyt": "assets/tissue-00027-polyt.webp",
+        "dapi": "assets/tissue-00027-dapi.webp",
+        "mask": "assets/tissue-00027-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_tissue_00042",
+      "title": "Tissue 03",
+      "kind": "procedural",
+      "source": "tissue_012.tif",
+      "crop": [
+        1580,
+        941,
+        512,
+        512
+      ],
+      "cellCount": 25,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        330,
+        1
+      ],
+      "plane": null,
+      "assets": {
+        "polyt": "assets/tissue-00042-polyt.webp",
+        "dapi": "assets/tissue-00042-dapi.webp",
+        "mask": "assets/tissue-00042-mask.png"
+      }
+    },
+    {
+      "id": "synth_cal_tissue_00200",
+      "title": "Tissue 04",
+      "kind": "procedural",
+      "source": "tissue_043.tif",
+      "crop": [
+        470,
+        885,
+        512,
+        512
+      ],
+      "cellCount": 30,
+      "renderer": "render_v2c",
+      "seed": [
+        0,
+        1530,
+        1
+      ],
+      "plane": null,
+      "assets": {
+        "polyt": "assets/tissue-00200-polyt.webp",
+        "dapi": "assets/tissue-00200-dapi.webp",
+        "mask": "assets/tissue-00200-mask.png"
+      }
+    }
+  ]
+}

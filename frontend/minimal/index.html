@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Synthetic Callus Cells</title>
+  <meta name="description" content="Team 4, PSI Hackathon 2026: synthetic PolyT and DAPI images from real 3D plant cells, used to pretrain Cellpose-SAM.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">Team 4 · PSI 2026</span>
+    <nav class="dots" aria-label="Chapters">
+      <a href="#problem" data-step="problem">1</a>
+      <a href="#geometry" data-step="geometry">2</a>
+      <a href="#appearance" data-step="appearance">3</a>
+      <a href="#training" data-step="training">4</a>
+      <a href="#result" data-step="result">5</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Teaching a cell segmenter with <em>synthetic</em> plant tissue.</h1>
+      <p class="lede">Real labels are scarce. We cut real 3D callus cells into 2D masks, paint them as microscopy, and use the result to pretrain Cellpose-SAM.</p>
+    </section>
+
+    <section class="chapter" id="problem">
+      <div class="head">
+        <span class="num">01</span>
+        <h2>The problem</h2>
+        <p>Off the shelf, Cellpose-SAM struggles on callus tissue, and we have few hand-labeled images to fix it.</p>
+      </div>
+      <div class="stats">
+        <div><b>0.18</b><span>stock Cellpose-SAM score on real callus (AP@0.5)</span></div>
+        <div><b>87</b><span>hand-labeled real image crops to learn from</span></div>
+        <div><b>600</b><span>synthetic image–mask pairs we generated</span></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="geometry">
+      <div class="head">
+        <span class="num">02</span>
+        <h2>Cut real 3D cells into a mask</h2>
+        <p>We slice a 3D scan of callus cells at a random plane. Every cell the plane crosses becomes one region of the label mask. Click a cell on either side.</p>
+      </div>
+      <div class="picker" id="picker" role="radiogroup" aria-label="Example section"></div>
+      <div class="pair">
+        <figure class="panel">
+          <div class="stage3d" id="stage3d"><canvas id="canvas3d" aria-label="3D cells, drag to rotate"></canvas><span class="hint">Drag to rotate</span></div>
+          <figcaption>3D cells below the cut</figcaption>
+        </figure>
+        <figure class="panel">
+          <canvas id="maskCanvas" width="512" height="512" aria-label="Label mask, click a cell"></canvas>
+          <figcaption id="maskCaption">The resulting mask: one color per cell</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="chapter" id="appearance">
+      <div class="head">
+        <span class="num">03</span>
+        <h2>Paint it as microscopy</h2>
+        <p>The same mask is rendered as the two channels the real microscope records. The mask becomes the training label for free.</p>
+      </div>
+      <div class="seg" id="channelSeg" role="tablist" aria-label="Channel">
+        <button role="tab" data-view="polyt" aria-selected="true">PolyT</button>
+        <button role="tab" data-view="dapi">DAPI</button>
+        <button role="tab" data-view="both">Both</button>
+        <button role="tab" data-view="outline">With labels</button>
+      </div>
+      <figure class="panel single">
+        <canvas id="viewCanvas" width="512" height="512" aria-label="Synthetic microscopy"></canvas>
+        <figcaption id="viewCaption">PolyT marks the cytoplasm of each cell.</figcaption>
+      </figure>
+    </section>
+
+    <section class="chapter" id="training">
+      <div class="head">
+        <span class="num">04</span>
+        <h2>Pretrain on synthetic, then fine-tune on real</h2>
+        <p>Synthetic pairs teach what cell boundaries look like. The few real crops then adapt the model to the real microscope.</p>
+      </div>
+      <ol class="flow">
+        <li><b>600</b><span>synthetic pairs</span></li>
+        <li class="arrow" aria-hidden="true"></li>
+        <li><b>Stage 1</b><span>pretrain Cellpose-SAM</span></li>
+        <li class="arrow" aria-hidden="true"></li>
+        <li><b>87</b><span>real crops, 3 samples</span></li>
+        <li class="arrow" aria-hidden="true"></li>
+        <li><b>Stage 2</b><span>fine-tune</span></li>
+      </ol>
+      <p class="note">The comparison model skips stage 1 and is trained on the same 87 real crops with the same settings.</p>
+    </section>
+
+    <section class="chapter" id="result">
+      <div class="head">
+        <span class="num">05</span>
+        <h2>Check on real tissue</h2>
+        <p>Scored on two held-out real callus samples (2,321 cells). Higher is better.</p>
+      </div>
+      <div class="bars" id="bars"></div>
+      <div class="pairs">
+        <svg id="slope" viewBox="0 0 360 220" role="img" aria-label="Five paired training runs"></svg>
+        <p><b>4 of 5</b> paired runs improve with synthetic pretraining, by +0.018 on average. A real but modest gain: suggestive, not yet conclusive.</p>
+      </div>
+      <p class="note">Validation results. The one-time score on four untouched test samples is pending.</p>
+    </section>
+
+    <section class="chapter limits">
+      <h2>What this does not show</h2>
+      <ul>
+        <li>Synthetic images alone are not enough: trained only on them, the model reaches 0.25–0.31.</li>
+        <li>Making the images look more realistic did not reliably help: different synthetic sets gave similar gains (one run each).</li>
+        <li>One lab, one microscope, two validation samples. No real images are shown on this page.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="foot">Team 4 · PSI Hackathon 2026 · Cellpose-SAM fine-tuning with synthetic DAPI + PolyT</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

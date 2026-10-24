@@ -11,5 +11,12 @@ pipeline/figs/tissue_side_by_side.png
 pipeline/figs/sections_scale.png
 pipeline/figs/tx_align_*.png
 
+# cells exported from the organizers' 3D callus mesh for the private frontend (private Site only, never GitHub)
+frontend/dist/assets/mesh/
+frontend/minimal/assets/mesh/
+
 __pycache__/
 *.pyc
+
+# Local handoff package: large model weights are uploaded to the shared Drive, not the public repository.
+submission_staging/
