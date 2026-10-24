@@ -1,3 +1,6 @@
 [b_ftbest_w4_e50] VAL [1, 2] f=2: AP50=0.408 AP75=0.206 recall50 S/M/L=0.15/0.51/0.63
 [b_ftbest_w4_e50] VAL [1, 2] f=3: AP50=0.416 AP75=0.233 recall50 S/M/L=0.14/0.47/0.81
 [b_ftbest_w4_e50] VAL [1, 2] f=6: AP50=0.330 AP75=0.193 recall50 S/M/L=0.03/0.33/0.91
+[b_dino_w4_e100] VAL [1, 2] f=2: AP50=0.405 AP75=0.203 recall50 S/M/L=0.17/0.51/0.61
+[b_dino_w4_e100] VAL [1, 2] f=3: AP50=0.412 AP75=0.230 recall50 S/M/L=0.14/0.46/0.81
+[b_dino_w4_e100] VAL [1, 2] f=6: AP50=0.320 AP75=0.187 recall50 S/M/L=0.03/0.32/0.89

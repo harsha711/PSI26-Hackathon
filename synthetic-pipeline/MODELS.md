@@ -28,6 +28,8 @@ Note: `/tmp` on the VM is cleared on reboot; a copy also stays on the Brev H100 
 Same weights as adit_v1; better inference: plain + CLAHE input averaged, an extra 4x pass on free pixels, and 2x cells
 limited to >= 4,000 px^2. VAL 1+2 strict evalkit: AP@0.5 0.481, AP@0.75 0.240 (callus_1 0.497, callus_2 0.464),
 reproduced end to end by its `predict.py`. Error analysis and every rejected idea: `team_arms/final/v2_analysis/`.
+Boundary-weighted loss models (b1 from cpdino, b3 fine-tuned from adit's weights) were worse: single 3x 0.412 / 0.416
+vs 0.431; with the adit_v2 pipeline alone or averaged with the adit weights <= 0.474.
 - folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v2/` (model.pt, card.txt, predict.py, README.txt)
 - single file for upload: `/tmp/psi26_models/adit_v2.zip` (1.2 GB)
 - card, predict.py, README in git: `final_candidate_v2/`
