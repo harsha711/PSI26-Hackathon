@@ -23,3 +23,10 @@ model = models.CellposeModel(gpu=True, pretrained_model="/tmp/psi26_models/cpdin
 masks = model.eval(polyt_3x, diameter=None)[0]   # then the same at 6x and 2x, merged as above
 ```
 Note: `/tmp` on the VM is cleared on reboot; a copy also stays on the Brev H100 (`~/psi_work/runs/i_dino_real5_e100/`).
+
+## Final candidate: adit_v1 (Sat Oct 24, 5:50 pm EDT)
+Cellpose-DINO, real5, 3-scale merge + test-time augmentation. VAL 1+2 strict evalkit: AP@0.5 0.464, AP@0.75 0.233
+(reproduced end to end by its `predict.py`). Same weights as above (sha256 `2021461434a3a9d6...`).
+- folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v1/` (model.pt, card.txt, predict.py, README.txt)
+- single file for upload: `/tmp/psi26_models/adit_v1.zip` (1.2 GB)
+- card, predict.py, README in git: `final_candidate/`

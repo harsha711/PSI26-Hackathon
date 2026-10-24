@@ -1,4 +1,4 @@
-CANDIDATE: adit_cpdino_real5_3scale
+CANDIDATE: adit_v1   (Cellpose-DINO, real5, 3-scale merge + test-time augmentation)
 Author: Adit Shah (H100 runs, branch synthetic-pipeline, PSI26-Hackathon)
 
 MODEL

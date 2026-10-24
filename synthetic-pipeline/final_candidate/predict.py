@@ -1,4 +1,4 @@
-"""Self-contained inference for candidate adit_cpdino_real5_3scale (see card.txt).
+"""Self-contained inference for candidate adit_v1 (see card.txt).
 
 PolyT image -> instance mask at NATIVE resolution, with the frozen 3-scale merge:
   1. block-mean downscale PolyT by 3, 6 and 2; run the model(s) at each scale (diameter=None, default normalization,
