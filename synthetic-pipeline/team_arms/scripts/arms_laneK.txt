@@ -1,0 +1,3 @@
+# Lane K: seed replicates of the current best recipe (cpdino, real5, e100) -> noise estimate + 3-model ensemble.
+--name i_dino_real5_e100_s1 --seed 1 --channels polyt --init-model cpdino --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
+--name i_dino_real5_e100_s2 --seed 2 --channels polyt --init-model cpdino --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6

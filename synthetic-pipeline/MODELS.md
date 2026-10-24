@@ -1,0 +1,25 @@
+# Model weights
+
+Weights are ~1.2 GB each, above GitHub's 100 MB file limit, so they are kept on the team VM, not in git.
+
+## Current best (Sat Oct 24, 3:40 pm EDT)
+| | |
+|---|---|
+| file (team VM, readable by all users) | `/tmp/psi26_models/cpdino_real5_e100_val0453.pt` |
+| sha256 | `2021461434a3a9d6f0957cdaa51e2f56aae5ed644381da40fcaeb36c1705a8c3` |
+| base checkpoint | Cellpose-DINO `cpdino` (ViT-L), Cellpose 4.2.1.1; needs Python >= 3.11 + `dinov3` |
+| training | real crops only: callus 9, 3, 4 (dev) + 6, 10 (train_extra), 3x scale, 512 px crops, 100 epochs x 100 images, lr 1e-5, wd 0.1, batch 1, seed 0, fp32 (`team_arms/scripts/train_arms_v3.py`, arm `i_dino_real5_e100` in `team_arms/scripts/arms_dino.txt`) |
+| validation (callus 1+2, team `evalkit`) | single pass 3x: AP@0.5 **0.431**, AP@0.75 0.218. With the 3-scale merge below: AP@0.5 **0.453**, AP@0.75 0.225 |
+| test (callus 5, 7, 8, 11) | not scored yet (sealed until the team freeze) |
+
+**Inference recipe (3-scale merge, frozen on validation):** run the model on PolyT downscaled 3x, 6x and 2x
+(`diameter=None`); keep the 3x cells; replace 3x cells lying mostly inside 6x cells of >= 50,000 native px^2 with those
+6x cells; then add every 2x cell that lies >= 80% on pixels with no cell. Code: `team_arms/scripts/merge_23.py`
+(`--giant-thr 50000 --cover 0.8`) or `team_arms/scripts/final_select.py`.
+
+```python
+from cellpose import models
+model = models.CellposeModel(gpu=True, pretrained_model="/tmp/psi26_models/cpdino_real5_e100_val0453.pt", use_bfloat16=False)
+masks = model.eval(polyt_3x, diameter=None)[0]   # then the same at 6x and 2x, merged as above
+```
+Note: `/tmp` on the VM is cleared on reboot; a copy also stays on the Brev H100 (`~/psi_work/runs/i_dino_real5_e100/`).
