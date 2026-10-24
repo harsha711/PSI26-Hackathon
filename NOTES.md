@@ -1,5 +1,5 @@
 # Team 4 live notes
-_Last updated: Sat Oct 24, 1:57 pm EDT_
+_Last updated: Sat Oct 24, 2:18 pm EDT_
 
 Plain-language notes for Harsha. Written by the scribe agent until 10:07 pm; since then kept up by the main agent.
 All times are EDT (the VM clock is UTC, which is 4 hours ahead).
@@ -93,6 +93,31 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
     All four were killed for lack of RAM (see Timeline 10:18 pm – 12:20 am); no results from those attempts.
 
 ## Timeline (newest first)
+- **2:18 pm** **One validation table for the whole team** (helper agent; checked by me against these notes):
+  `pipeline/results_val.csv` (31 runs + stock) and `pipeline/results_val_summary.md`, rebuilt by
+  `python3 -I pipeline/collect_results.py` (read-only fetch from the VM and Brev). Plots: `pipeline/figs/val_ap_by_recipe.png`,
+  `val_paired_diffs.png`, `val_size_recall.png` (numbers only).
+  - Means over seeds 0–2, two-pass: real_only_both **0.407 ± 0.011**, cal_then_real_both **0.431 ± 0.016**; mixed
+    synthetic + real with v3 0.374 ± 0.002 (old geometry) and 0.373 ± 0.013 (new geometry). Stock PolyT two-pass 0.170,
+    two-channel 0.179.
+  - Paired vs real-only (two-pass): cal_then_real_both +0.024 ± 0.018 (3 of 3 seeds > 0); v3 mix −0.033 ± 0.012; v3g2 mix
+    −0.034 ± 0.024; v2b mix −0.022 ± 0.008 (2 seeds). New minus old geometry: −0.008 / +0.012 / −0.007, mean −0.001.
+  - Where the two-stage gain is: medium cells (recall 0.47 → 0.50 at 3x and two-pass). Small (0.12 vs 0.12) and large
+    (0.91 vs 0.91 two-pass) are unchanged.
+  - The agent's checks: copies VM ↔ Brev give identical numbers; seed in config matches every name; different seeds'
+    loss curves differ by 0.11–0.19 per epoch (no replay); every merge_val.json is current.
+- **2:05 pm** **Geometry decision (old vs new, 50% real mix, 3 paired seeds): no detectable effect.**
+  - AP@0.5 at 3x, new (synth_v3g2) minus old (synth_v3), same seed and draws:
+    s0 0.355 − 0.363 = −0.008; s1 0.377 − 0.362 = +0.015; s2 0.355 − 0.363 = −0.008. Mean −0.000, mixed signs.
+  - Two-pass: s0 0.364 − 0.372 = −0.008; s1 0.388 − 0.376 = +0.012; s2 pending (old 0.374). New s2 at 3x: AP@0.75 0.164;
+    recall S/M/L 0.13/0.44/0.76.
+  - Reading: the geometry v2 changes (tissue statistics now at the real-vs-real level) do not change segmentation when mixed
+    50/50 with real crops. Whether geometry matters as *pretraining* is tested by v3g2_then_real_both vs v3_then_real_both
+    (queued).
+  - **synth_v3_only_both 0.237 at 3x / 0.247 two-pass** (renderer v3, synthetic only; AP@0.75 0.093; recall S/M/L
+    0.05/0.34/0.73) vs synth_v2b_only_both 0.280 / 0.290 **on the same crops**. Renderer v3 is closer to real by the image
+    statistics, yet worse as synthetic-only training data (one seed). Realism ≠ usefulness again.
+  - Pushed to GitHub `harsha` at 2:05 pm (commit 51cdb9e; code, queues and notes; `ADIT_TEST_NUMBERS.md` left out).
 - **1:57 pm** **Two helper agents started (Harsha: offload work), both read-only:**
   - (1) collect every validation result from the VM and Brev into `pipeline/results_val.csv` plus slide plots
     (`pipeline/figs/val_ap_by_recipe.png`, `val_paired_diffs.png`, `val_size_recall.png`; numbers only, no images);
