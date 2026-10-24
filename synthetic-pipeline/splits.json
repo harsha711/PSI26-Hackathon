@@ -1,15 +1,79 @@
 {
- "_note": "Test samples are never used to generate synthetic data, train, or tune parameters. factor = eval downscale so median cell diameter is ~25-45 px.",
- "callus": {"factor": 4, "channels": ["polyt", "dapi"],
-            "train": ["callus_1", "callus_2", "callus_5", "callus_6", "callus_7", "callus_9", "callus_10"],
-            "test":  ["callus_3", "callus_4", "callus_8", "callus_11"]},
- "im":     {"factor": 2, "channels": ["dapi"],
-            "train": ["im_1", "im_2", "im_4", "im_6", "im_7", "im_9", "im_10", "im_12", "im_14"],
-            "test":  ["im_3", "im_5", "im_8", "im_11", "im_13"]},
- "nodule": {"factor": 1, "channels": ["dapi_cellwall"],
-            "train": ["nodule_1", "nodule_2"],
-            "test":  ["nodule_3"]},
- "leaf":   {"factor": 6, "channels": ["polyt", "dapi"],
-            "train": ["leaf_1"],
-            "test":  ["leaf_2"]}
+ "_note": "Callus split = team split from the harsha branch (pipeline/splits.json, drawn with seed 2026): train/dev 9,3,4 for calibration and real crops; val 1,2 to choose settings; test 5,7,8,11 scored once; spare 6,10 unused. im/nodule/leaf splits are ours (the team split covers callus only). Test samples are never used to generate synthetic data, train, or tune parameters.",
+ "callus": {
+  "factor": 4,
+  "channels": [
+   "polyt",
+   "dapi"
+  ],
+  "train": [
+   "callus_9",
+   "callus_3",
+   "callus_4"
+  ],
+  "val": [
+   "callus_1",
+   "callus_2"
+  ],
+  "test": [
+   "callus_5",
+   "callus_7",
+   "callus_8",
+   "callus_11"
+  ],
+  "spare": [
+   "callus_6",
+   "callus_10"
+  ]
+ },
+ "im": {
+  "factor": 2,
+  "channels": [
+   "dapi"
+  ],
+  "train": [
+   "im_1",
+   "im_2",
+   "im_4",
+   "im_6",
+   "im_7",
+   "im_9",
+   "im_10",
+   "im_12",
+   "im_14"
+  ],
+  "test": [
+   "im_3",
+   "im_5",
+   "im_8",
+   "im_11",
+   "im_13"
+  ]
+ },
+ "nodule": {
+  "factor": 1,
+  "channels": [
+   "dapi_cellwall"
+  ],
+  "train": [
+   "nodule_1",
+   "nodule_2"
+  ],
+  "test": [
+   "nodule_3"
+  ]
+ },
+ "leaf": {
+  "factor": 6,
+  "channels": [
+   "polyt",
+   "dapi"
+  ],
+  "train": [
+   "leaf_1"
+  ],
+  "test": [
+   "leaf_2"
+  ]
+ }
 }

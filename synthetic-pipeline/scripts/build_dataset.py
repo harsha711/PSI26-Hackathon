@@ -42,10 +42,17 @@ ap.add_argument("--n", type=int, default=1500, help="mask tiles per preset (call
 ap.add_argument("--bank_frac", type=float, default=0.6, help="share of tiles from 3D sections vs real train masks")
 ap.add_argument("--bank", default="/ephemeral/work/maskbank")
 ap.add_argument("--tx", action="store_true", help="callus only: 2-channel PolyT + transcript-density images")
+ap.add_argument("--format", choices=["ours", "harsha"], default="ours",
+                help="harsha: callus only, {id}_img.tif = (2, H, W) [polyt, dapi] + {id}_masks.tif + manifest.jsonl, "
+                     "the layout read by the team's train_arms.py")
+ap.add_argument("--out_root", default="/ephemeral/work/datasets")
+ap.add_argument("--calib", default="results/calibrated_{}.json", help="calibration file per preset")
 args = ap.parse_args()
-OUT = Path("/ephemeral/work/datasets") / args.name
+OUT = Path(args.out_root) / args.name
 if args.tx:
     PRESET_CHANNELS = {"callus": ["polyt", "tx"]}
+if args.format == "harsha":
+    PRESET_CHANNELS = {"callus": ["polyt", "dapi"]}
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -106,6 +113,11 @@ def synth_job(job):
         p = calibrated_params(preset, rng) if args.params == "calibrated" else sample_params(preset, rng)
         p.update(ABLATIONS[args.ablate])
         chans, t, _ = render(t, preset, PRESET_CHANNELS[preset], rng, params=p)
+    if args.format == "harsha":
+        name = f"{i:05d}"
+        tifffile.imwrite(OUT / f"{name}_img.tif", np.stack([to_uint16(chans["polyt"]), to_uint16(chans["dapi"])]))
+        tifffile.imwrite(OUT / f"{name}_masks.tif", t.astype(np.uint16))
+        return [dict(id=name, preset=preset, mask_source=origin, cells=int(t.max()))]
     if args.tx:  # one 2-channel image (C, H, W)
         chans = {"polyt+tx": np.stack([to_uint16(chans["polyt"]), to_uint16(chans["tx"])])}
     for c, img in chans.items():
@@ -148,7 +160,7 @@ def real_tiles():
 if args.kind == "real":
     rows = real_tiles()
 else:
-    CAL = {o: json.load(open(f"results/calibrated_{o}.json"))["accepted"] for o in PRESET_CHANNELS}
+    CAL = {o: json.load(open(args.calib.format(o)))["accepted"] for o in PRESET_CHANNELS}
     BANK = {o: sorted(Path(args.bank).glob(f"{o}__*.npz")) for o in PRESET_CHANNELS}
     REALMASK = {o: [(o, s) for s in SPLITS[o]["train"]] for o in PRESET_CHANNELS}
     for o in PRESET_CHANNELS:  # warm the downscaled-mask cache before forking
@@ -162,8 +174,12 @@ else:
             if k % 500 == 0:
                 print(f"{args.name}: {k}/{len(jobs)} tiles", flush=True)
 
-with open(OUT / "manifest.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(rows[0]))
-    w.writeheader()
-    w.writerows(rows)
+if args.format == "harsha":  # train_arms.py waits on the line count, so write it last
+    rows.sort(key=lambda r: r["id"])
+    (OUT / "manifest.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+else:
+    with open(OUT / "manifest.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
 print(f"{args.name}: wrote {len(rows)} image/mask pairs to {OUT}", flush=True)
