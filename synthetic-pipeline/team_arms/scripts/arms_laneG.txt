@@ -1,0 +1,3 @@
+# Lane G (replaces transcript pretraining): PolyT + synthetic transcripts, 50 epochs x 200 images, TF32.
+--name i_pre_synth_tx_e50 --channels polyt+tx --synth data/ours_v2_sections_tx:3000 --synth-zoom 1.333333 --epochs 50 --nimg-per-epoch 200 --eval-factors 3 --factor 3 --val 1,2
+--name i_pt_synth_tx_e50_real5_e100 --channels polyt+tx --init-model runs/i_pre_synth_tx_e50/models/i_pre_synth_tx_e50 --real-dev 9,3,4,6,10 --epochs 100 --nimg-per-epoch 100 --eval-factors 3,6 --factor 3 --val 1,2

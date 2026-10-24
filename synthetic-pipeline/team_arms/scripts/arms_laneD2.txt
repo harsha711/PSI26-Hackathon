@@ -1,0 +1,1 @@
+--name i_refined_v1_600 --channels polyt --synth data/refined_v1_sections:600 --synth-zoom 1.333333 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

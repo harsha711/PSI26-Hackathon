@@ -32,3 +32,27 @@ Under the team split this means:
 None of these models, calibrations or numbers are used for callus in the team results. The calibration and synthetic
 sets above were rebuilt from dev only, and test 5, 7, 8, 11 will be scored once at the end with settings frozen on val.
 The old-split models are used only for the other organs (im, nodule, leaf), whose splits the team pipeline does not cover.
+
+## Improvement round (Sat Oct 24, ~11 am - 2 pm EDT)
+All numbers: VALIDATION callus 1+2 pooled, team `evalkit` (native-resolution AP = TP/(TP+FP+FN)), PolyT, 3x unless noted.
+Training real data = dev 9,3,4 (+ train_extra 6,10 where marked "real5"). Test 5,7,8,11 untouched by this round.
+
+| change | result | verdict |
+|---|---|---|
+| real5 (add spares 6,10), 30 epochs | 0.400 (real 3 samples, 3-seed mean 0.380) | +0.020, mostly small cells |
+| real5, 100 epochs | 0.409, AP75 0.206 | +0.009 |
+| 3-scale merge: 3x + 6x giants (>= 50k px^2) + 2x cells on >= 80% background (`merge_23.py`) | 0.409 -> **0.442** | +0.033, all size bins; robust for cover 0.5-0.8 |
+| Cellpose-DINO base (`cpdino`, Python 3.11 env) instead of cpsam_v2 | 0.431; merged **0.453** (AP75 0.225) | +0.022; stock cpdino 0.165 vs cpsam_v2 0.150 |
+| generator v2 (texture-calibrated, realistic photon noise, many meristem 3D shapes) | synthetic-only 0.170 vs v1 0.216 | more realistic by statistics (distance 0.91 -> 0.86, speckle 1.75x -> 1.23x real) but worse training data |
+| v2 look + v1 shapes (callus/leaf/root sections only) | 0.192 | geometry explains part of the v2 drop |
+| GAN refiner (pix2pix, trained on dev 9,3,4 pairs) | v2 0.170 -> 0.201; v1 0.216 -> **0.235** | helps both generators; best synthetic-only |
+| transcript-density channel (PolyT + tx, unfiltered transcripts) | 0.383 vs 0.409 | hurts; transcript pretraining lane cancelled |
+
+Runs not pursued / lost, with reasons:
+- `i_pre_synth_v2_e50` (cpsam) and `i_dino_pre_synth_v2_e50`: killed by system out-of-memory (5000 pairs ~ >100 GB RAM while
+  other lanes trained). The cpsam follow-up fine-tune silently fell back to stock weights; it was killed and deleted, and
+  `train_arms_v3.py` now refuses a missing `--init-model`. Not rerun: v2 was the weakest synthetic set.
+- big GAN-refined-v2 pretraining: replaced by DINO + GAN-refined v1 (better set, better base).
+
+Implementation notes: TF32 matmuls for arms started after ~12:15 pm EDT (1.5x faster, recorded in config.json);
+parallel lanes on one H100 give ~serial throughput (GPU saturated), so pruning was the effective speed-up.

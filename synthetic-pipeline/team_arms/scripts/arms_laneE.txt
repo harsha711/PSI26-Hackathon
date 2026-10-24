@@ -1,0 +1,5 @@
+# Lane E (replaces lane A big pretraining): 50 epochs x 200 images, TF32. Pretraining set may be switched by the geometry test.
+--name i_pre_synth_v2_e50 --channels polyt --synth data/ours_v2_sections:5000 --synth-zoom 1.333333 --epochs 50 --nimg-per-epoch 200 --eval-factors 3 --factor 3 --val 1,2
+--name i_pt_synth_v2_e50_real5_e100 --channels polyt --init-model runs/i_pre_synth_v2_e50/models/i_pre_synth_v2_e50 --real-dev 9,3,4,6,10 --epochs 100 --nimg-per-epoch 100 --eval-factors 2,3,6 --factor 3 --val 1,2
+--name i_pre_refined_v2_e50 --channels polyt --synth data/refined_v2_sections:5000 --synth-zoom 1.333333 --epochs 50 --nimg-per-epoch 200 --eval-factors 3 --factor 3 --val 1,2
+--name i_pt_refined_v2_e50_real5_e100 --channels polyt --init-model runs/i_pre_refined_v2_e50/models/i_pre_refined_v2_e50 --real-dev 9,3,4,6,10 --epochs 100 --nimg-per-epoch 100 --eval-factors 2,3,6 --factor 3 --val 1,2

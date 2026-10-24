@@ -55,6 +55,9 @@ p.add_argument('--synth', action='append', default=[], help='DIR[:N] of syntheti
 p.add_argument('--synth-zoom', type=float, default=1.0, help='resize synthetic pairs, e.g. 4/3 to go from 4x to 3x scale')
 p.add_argument('--real-dev', default='', help='DEV samples used as real training crops, e.g. 9,3,4')
 p.add_argument('--real-max', type=int, default=0, help='cap on the number of real crops (0 = all)')
+p.add_argument('--min-train-masks', type=int, default=1, help='v3: 0 keeps crops without cells (pure background)')
+p.add_argument('--min-fg', type=float, default=0.2,
+               help='v3: min annotated fraction of a real crop; lower keeps tissue-edge / background crops (fewer false cells)')
 p.add_argument('--real-frac', type=float, default=None,
                help='expected fraction of real crops among sampled training images (default: uniform over all pairs)')
 p.add_argument('--factor', type=int, default=3, help='downsampling factor for real crops and validation')
@@ -71,6 +74,23 @@ p.add_argument('--dry-run', action='store_true', help='load data, print counts a
 p.add_argument('--skip-eval', action='store_true', help='train only (smoke tests)')
 p.add_argument('--wait-hours', type=float, default=3.0, help='max wait for synthetic sets still being built')
 args = p.parse_args()
+
+# v3 parallel lanes: arms listed in scripts/lane_<X>.txt belong to the chain started with LANE=<X>; other chains skip them.
+for lane_file in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lane_*.txt')):
+    lane = os.path.basename(lane_file)[5:-4]
+    if args.name in open(lane_file).read().split() and os.environ.get('LANE') != lane:
+        print(f'[{args.name}] skipped here: owned by parallel lane {lane}', flush=True)
+        sys.exit(0)
+# cellpose silently falls back to stock weights when a model path is missing (e.g. its pretraining run was killed):
+# that would mislabel a real-only run as "pretrained", so stop instead.
+if args.init_model and args.init_model not in models.MODEL_NAMES and not os.path.exists(args.init_model):
+    sys.exit(f'[{args.name}] --init-model {args.init_model} not found (did its pretraining run fail?); not training')
+
+# v3 on H100: TF32 matrix multiplies (fp32 storage, 10-bit mantissa inside matmuls), ~1.5x faster per step measured;
+# recorded in config.json. PSI_STRICT_FP32=1 restores full fp32 (as on hack04's T4, where TF32 does not exist).
+args.tf32 = os.environ.get('PSI_STRICT_FP32') != '1'
+torch.backends.cuda.matmul.allow_tf32 = args.tf32
+torch.backends.cudnn.allow_tf32 = args.tf32
 
 rng = np.random.default_rng(args.seed)
 torch.manual_seed(args.seed)
@@ -185,7 +205,9 @@ for spec in args.synth:
     sources[spec] = len(x)
 n_synth = len(X)
 if args.real_dev:
-    x, y = real_crops([int(s) for s in args.real_dev.split(',')], args.factor, args.crop)
+    # default (min-fg 0.2) keeps the original filter exactly (>= 3 cells); lower values admit edge / background crops
+    min_cells = 3 if args.min_fg >= 0.2 else (1 if args.min_fg > 0 else 0)
+    x, y = real_crops([int(s) for s in args.real_dev.split(',')], args.factor, args.crop, min_fg=args.min_fg, min_cells=min_cells)
     if args.real_max and len(x) > args.real_max:
         keep = sorted(rng.choice(len(x), size=args.real_max, replace=False))
         x, y = [x[i] for i in keep], [y[i] for i in keep]
@@ -223,7 +245,7 @@ path, tr_loss, _ = train.train_seg(
     model.net,     train_data=X, train_labels=Y, train_probs=train_probs, channel_axis=0,
     normalize={'normalize': False},  # a dict: normalize=False would also overwrite models.normalize_default, used by eval
     n_epochs=args.epochs, nimg_per_epoch=args.nimg_per_epoch, batch_size=1,
-    learning_rate=args.lr, weight_decay=0.1, min_train_masks=1,
+    learning_rate=args.lr, weight_decay=0.1, min_train_masks=args.min_train_masks,
     save_path=out_dir, model_name=args.name, save_every=args.epochs)  # final save only: the disk is slow
 train_sec = time.time() - t
 print(f'trained in {train_sec / 60:.1f} min, peak GPU {torch.cuda.max_memory_allocated() / 1e9:.1f} GB, '

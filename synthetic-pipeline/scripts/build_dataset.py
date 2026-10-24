@@ -48,6 +48,7 @@ ap.add_argument("--format", choices=["ours", "harsha"], default="ours",
 ap.add_argument("--out_root", default="/ephemeral/work/datasets")
 ap.add_argument("--calib", default="results/calibrated_{}.json", help="calibration file per preset")
 ap.add_argument("--preset", default="callus", help="harsha format: generator preset (callus or callus2)")
+ap.add_argument("--sources", default="", help="keep only mask-bank sections from these 3D sources, e.g. callus,leaf,root")
 args = ap.parse_args()
 OUT = Path(args.out_root) / args.name
 if args.tx:
@@ -164,6 +165,10 @@ if args.kind == "real":
 else:
     CAL = {o: json.load(open(args.calib.format(o)))["accepted"] for o in PRESET_CHANNELS}
     BANK = {o: sorted(Path(args.bank).glob(f"{o}__*.npz")) for o in PRESET_CHANNELS}
+    if args.sources:  # section stems look like <preset>__<source file stem>__<k>_<i>
+        keep = tuple(args.sources.split(","))
+        BANK = {o: [f for f in fs if f.stem.split("__")[1].startswith(keep)] for o, fs in BANK.items()}
+        print({o: len(fs) for o, fs in BANK.items()}, "sections after --sources filter", flush=True)
     REALMASK = {o: [(ORGAN.get(o, o), s) for s in SPLITS[ORGAN.get(o, o)]["train"]] for o in PRESET_CHANNELS}
     for o in PRESET_CHANNELS:  # warm the downscaled-mask cache before forking
         for organ, s in REALMASK[o]:
