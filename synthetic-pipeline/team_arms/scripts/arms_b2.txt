@@ -1,0 +1,1 @@
+--name b_dino_w9_e100 --init-model cpdino --boundary-weight 9 --epochs 100 --channels polyt --real-dev 9,3,4,6,10 --factor 3 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6

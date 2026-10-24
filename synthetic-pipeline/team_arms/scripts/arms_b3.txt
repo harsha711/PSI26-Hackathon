@@ -1,0 +1,1 @@
+--name b_ftbest_w4_e50 --init-model runs/i_dino_real5_e100/models/i_dino_real5_e100 --boundary-weight 4 --epochs 50 --channels polyt --real-dev 9,3,4,6,10 --factor 3 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
