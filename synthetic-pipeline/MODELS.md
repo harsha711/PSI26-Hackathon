@@ -24,7 +24,16 @@ masks = model.eval(polyt_3x, diameter=None)[0]   # then the same at 6x and 2x, m
 ```
 Note: `/tmp` on the VM is cleared on reboot; a copy also stays on the Brev H100 (`~/psi_work/runs/i_dino_real5_e100/`).
 
-## Final candidate: adit_v2 (Sat Oct 24, 7:00 pm EDT) — use this one
+## Final candidate: adit_v3 (Sat Oct 24, 7:55 pm EDT) — use this one
+Cellpose-DINO pretrained on 1,200 GAN-refined synthetic sections (50 epochs), then the same real fine-tune as adit;
+adit_v2 inference pipeline. VAL 1+2 strict evalkit: AP@0.5 0.487, AP@0.75 0.235 (callus_1 0.515, callus_2 0.458),
+reproduced end to end by its `predict.py`. Weights sha256 `cf73145cd0b2...`.
+Same pipeline, real-only weights (adit_v2): 0.481. Synthetic pretraining adds +0.006 pooled (single pass 3x: +0.010).
+- folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v3/` (model.pt, card.txt, predict.py, README.txt)
+- single file for upload: `/tmp/psi26_models/adit_v3.zip` (1.2 GB)
+- card, predict.py, README in git: `final_candidate_v3/`
+
+## Previous candidate: adit_v2 (Sat Oct 24, 7:00 pm EDT)
 Same weights as adit_v1; better inference: plain + CLAHE input averaged, an extra 4x pass on free pixels, and 2x cells
 limited to >= 4,000 px^2. VAL 1+2 strict evalkit: AP@0.5 0.481, AP@0.75 0.240 (callus_1 0.497, callus_2 0.464),
 reproduced end to end by its `predict.py`. Error analysis and every rejected idea: `team_arms/final/v2_analysis/`.

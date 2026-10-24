@@ -1,0 +1,3 @@
+# order test from adit weights (cpdino real5): real -> synthetic, then real -> synthetic -> real (branches off the first)
+--name o_real_then_synth_e40 --init-model runs/i_dino_real5_e100/models/i_dino_real5_e100 --synth data/refined_v1_sections:1200 --synth-zoom 1.333333 --factor 3 --epochs 40 --nimg-per-epoch 100 --val 1,2 --eval-factors 3
+--name o_real_synth_real_e60 --init-model runs/o_real_then_synth_e40/models/o_real_then_synth_e40 --real-dev 9,3,4,6,10 --factor 3 --epochs 60 --nimg-per-epoch 100 --val 1,2 --eval-factors 3
