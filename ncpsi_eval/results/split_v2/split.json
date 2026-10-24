@@ -1,0 +1,10 @@
+{
+  "train": ["callus_9", "callus_3", "callus_4",
+            "im_1", "im_2", "im_3", "im_4", "im_5", "im_6", "im_7", "im_8", "im_9",
+            "im_10", "im_11", "im_12", "im_13", "im_14",
+            "nodule_1", "nodule_2", "nodule_3", "sam_1", "sam_2",
+            "root_1", "root_3", "root_4", "root_5", "root_6"],
+  "val": ["callus_1", "callus_2", "callus_6", "callus_10"],
+  "test": ["callus_5", "callus_7", "callus_8", "callus_11"],
+  "test_organs": ["leaf"]
+}

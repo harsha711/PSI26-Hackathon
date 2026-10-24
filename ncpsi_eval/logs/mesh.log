@@ -1,0 +1,124 @@
+2026-10-24 03:47:15 slicing at the ds3 scale (targets = 10th-50th pct of whole real TRAIN cells)
+Submitted batch job 1531425
+2026-10-24 03:50:07 slices: 318
+2026-10-24 03:50:07 rendering 300 plant-aware + 300 naive from the same slices (same seed = same mask per image)
+Submitted batch job 1531462
+2026-10-24 03:55:07 rendered: 300 plant-aware, 300 naive
+2026-10-24 03:55:07 fine-tunes (same budget: 100 epochs x 100 patches), concurrently on GPU 1526979
+patch share per group: {np.str_('callus_3'): 0.3333, np.str_('callus_4'): 0.3333, np.str_('callus_9'): 0.3333}
+saved models/models/mesh_real_only in 63.1 min
+[1/18] callus_10_y0_x3072_img.tif: 47 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 129 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 565 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 648 cells (4s)
+[5/18] callus_10_y6144_x3072_img.tif: 285 cells (4s)
+[6/18] callus_10_y6144_x6144_img.tif: 311 cells (5s)
+[7/18] callus_1_y3072_x3072_img.tif: 325 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 142 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 68 cells (8s)
+[10/18] callus_1_y6144_x6144_img.tif: 29 cells (9s)
+[11/18] callus_2_y3072_x3072_img.tif: 267 cells (9s)
+[12/18] callus_2_y3072_x6144_img.tif: 155 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 128 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 176 cells (12s)
+[15/18] callus_6_y3072_x3072_img.tif: 88 cells (13s)
+[16/18] callus_6_y3072_x6144_img.tif: 212 cells (14s)
+[17/18] callus_6_y6144_x3072_img.tif: 78 cells (14s)
+[18/18] callus_6_y6144_x6144_img.tif: 74 cells (15s)
+predictions -> preds/crops_callus_ds3/mesh_real_only
+patch share per group: {np.str_('callus_3'): 0.1667, np.str_('callus_4'): 0.1667, np.str_('callus_9'): 0.1667, np.str_('synth:synth/mesh_plant_ds3'): 0.5}
+saved models/models/mesh_plant50 in 64.1 min
+[1/18] callus_10_y0_x3072_img.tif: 44 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 122 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 557 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 654 cells (3s)
+[5/18] callus_10_y6144_x3072_img.tif: 295 cells (4s)
+[6/18] callus_10_y6144_x6144_img.tif: 311 cells (5s)
+[7/18] callus_1_y3072_x3072_img.tif: 336 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 141 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 77 cells (7s)
+[10/18] callus_1_y6144_x6144_img.tif: 26 cells (8s)
+[11/18] callus_2_y3072_x3072_img.tif: 264 cells (9s)
+[12/18] callus_2_y3072_x6144_img.tif: 149 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 119 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 162 cells (11s)
+[15/18] callus_6_y3072_x3072_img.tif: 80 cells (12s)
+[16/18] callus_6_y3072_x6144_img.tif: 218 cells (13s)
+[17/18] callus_6_y6144_x3072_img.tif: 81 cells (14s)
+[18/18] callus_6_y6144_x6144_img.tif: 71 cells (15s)
+predictions -> preds/crops_callus_ds3/mesh_plant50
+patch share per group: {np.str_('callus_3'): 0.1667, np.str_('callus_4'): 0.1667, np.str_('callus_9'): 0.1667, np.str_('synth:synth/mesh_naive_ds3'): 0.5}
+saved models/models/mesh_naive50 in 63.5 min
+[1/18] callus_10_y0_x3072_img.tif: 49 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 125 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 578 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 680 cells (3s)
+[5/18] callus_10_y6144_x3072_img.tif: 297 cells (4s)
+[6/18] callus_10_y6144_x6144_img.tif: 320 cells (5s)
+[7/18] callus_1_y3072_x3072_img.tif: 349 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 146 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 72 cells (7s)
+[10/18] callus_1_y6144_x6144_img.tif: 29 cells (8s)
+[11/18] callus_2_y3072_x3072_img.tif: 279 cells (9s)
+[12/18] callus_2_y3072_x6144_img.tif: 157 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 129 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 178 cells (12s)
+[15/18] callus_6_y3072_x3072_img.tif: 84 cells (12s)
+[16/18] callus_6_y3072_x6144_img.tif: 219 cells (13s)
+[17/18] callus_6_y6144_x3072_img.tif: 83 cells (14s)
+[18/18] callus_6_y6144_x6144_img.tif: 73 cells (15s)
+predictions -> preds/crops_callus_ds3/mesh_naive50
+2026-10-24 05:01:33 results (VAL)
+             run  note  AP@0.5  AP@0.75  AP@0.5_sample_mean  recall@0.5_small  recall@0.5_medium  recall@0.5_large  AP@0.5_small  n_merges  n_splits
+    mesh_naive50  mesh   0.480    0.221               0.458             0.303              0.632             0.792         0.229       294       263
+    mesh_plant50  mesh   0.478    0.222               0.456             0.289              0.621             0.792         0.225       305       222
+   pilot_naive50 pilot   0.474    0.220               0.451             0.273              0.612             0.767         0.222       309       206
+ pilot_real_only pilot   0.474    0.221               0.451             0.294              0.623             0.818         0.220       309       239
+  mesh_real_only  mesh   0.472    0.224               0.454             0.286              0.618             0.799         0.221       312       243
+   pilot_plant50 pilot   0.468    0.220               0.450             0.277              0.605             0.780         0.220       313       208
+pilot_synth_only pilot   0.300    0.115               0.291             0.140              0.399             0.761         0.107       201       213
+2026-10-24 05:01:46 compare.py: pilot_real_only vs mesh_real_only
+A = preds/crops_callus_ds3/pilot_real_only
+B = preds/crops_callus_ds3/mesh_real_only
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.451   0.454  +0.003   [-0.008, +0.018]      2/2/0
+AP@0.5_small               0.136   0.143  +0.007   [-0.006, +0.027]      2/2/0
+AP@0.5_medium              0.470   0.470  -0.001   [-0.011, +0.012]      2/2/0
+AP@0.5_large               0.735   0.724  -0.011   [-0.073, +0.051]      2/2/0
+recall@0.5_large           0.801   0.787  -0.014   [-0.038, +0.020]      1/3/0
+AP@0.75                    0.220   0.225  +0.005   [-0.002, +0.014]      3/1/0
+2026-10-24 05:01:47 compare.py: mesh_real_only vs mesh_plant50
+A = preds/crops_callus_ds3/mesh_real_only
+B = preds/crops_callus_ds3/mesh_plant50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.454   0.456  +0.002   [-0.014, +0.014]      3/1/0
+AP@0.5_small               0.143   0.152  +0.009   [-0.012, +0.026]      3/1/0
+AP@0.5_medium              0.470   0.472  +0.003   [-0.016, +0.019]      2/2/0
+AP@0.5_large               0.724   0.729  +0.005   [-0.044, +0.044]      3/1/0
+recall@0.5_large           0.787   0.781  -0.006   [-0.021, +0.008]      1/2/1
+AP@0.75                    0.225   0.224  -0.001   [-0.010, +0.005]      3/1/0
+2026-10-24 05:01:47 compare.py: mesh_real_only vs mesh_naive50
+A = preds/crops_callus_ds3/mesh_real_only
+B = preds/crops_callus_ds3/mesh_naive50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.454   0.458  +0.003   [-0.004, +0.011]      2/2/0
+AP@0.5_small               0.143   0.143  -0.001   [-0.023, +0.016]      3/1/0
+AP@0.5_medium              0.470   0.473  +0.003   [-0.009, +0.016]      2/2/0
+AP@0.5_large               0.724   0.728  +0.004   [-0.029, +0.026]      3/1/0
+recall@0.5_large           0.787   0.781  -0.006   [-0.020, +0.008]      1/2/1
+AP@0.75                    0.225   0.216  -0.009   [-0.012, -0.005]      0/4/0  <-- B worse
+2026-10-24 05:01:47 compare.py: mesh_naive50 vs mesh_plant50
+A = preds/crops_callus_ds3/mesh_naive50
+B = preds/crops_callus_ds3/mesh_plant50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.458   0.456  -0.001   [-0.011, +0.012]      1/3/0
+AP@0.5_small               0.143   0.152  +0.009   [-0.002, +0.018]      3/1/0
+AP@0.5_medium              0.473   0.472  -0.001   [-0.016, +0.014]      2/2/0
+AP@0.5_large               0.728   0.729  +0.000   [-0.016, +0.021]      1/2/1
+recall@0.5_large           0.781   0.781  +0.000   [-0.001, +0.001]      1/1/2
+AP@0.75                    0.216   0.224  +0.007   [+0.000, +0.012]      3/1/0  <-- B better
+2026-10-24 05:01:48 mesh done

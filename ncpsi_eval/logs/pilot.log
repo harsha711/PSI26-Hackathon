@@ -1,0 +1,230 @@
+2026-10-24 02:20:48 rendering pilot sets (CPU, 8 workers)
+2026-10-24 02:20:48 3-pass check on VAL (native + 2x + ~4.3x coarser = ~13x total from native)
+Submitted batch job 1530016
+Submitted batch job 1530017
+[1/18] callus_10_y0_x3072_img.tif: 18 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 86 cells (3s)
+[3/18] callus_10_y3072_x3072_img.tif: 488 cells (4s)
+[4/18] callus_10_y3072_x6144_img.tif: 555 cells (5s)
+[5/18] callus_10_y6144_x3072_img.tif: 224 cells (6s)
+[6/18] callus_10_y6144_x6144_img.tif: 196 cells (7s)
+[7/18] callus_1_y3072_x3072_img.tif: 95 cells (8s)
+[8/18] callus_1_y3072_x6144_img.tif: 82 cells (10s)
+[9/18] callus_1_y6144_x3072_img.tif: 23 cells (11s)
+[10/18] callus_1_y6144_x6144_img.tif: 13 cells (12s)
+[11/18] callus_2_y3072_x3072_img.tif: 115 cells (13s)
+[12/18] callus_2_y3072_x6144_img.tif: 88 cells (14s)
+[13/18] callus_2_y6144_x3072_img.tif: 46 cells (15s)
+[14/18] callus_2_y6144_x6144_img.tif: 219 cells (16s)
+[15/18] callus_6_y3072_x3072_img.tif: 54 cells (17s)
+[16/18] callus_6_y3072_x6144_img.tif: 132 cells (18s)
+[17/18] callus_6_y6144_x3072_img.tif: 35 cells (19s)
+[18/18] callus_6_y6144_x6144_img.tif: 44 cells (21s)
+predictions -> preds/crops_callus_ds3/cpsam_v2_2p
+[1/18] callus_10_y0_x3072_img.tif: 18 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 86 cells (3s)
+[3/18] callus_10_y3072_x3072_img.tif: 485 cells (4s)
+[4/18] callus_10_y3072_x6144_img.tif: 554 cells (6s)
+[5/18] callus_10_y6144_x3072_img.tif: 229 cells (7s)
+[6/18] callus_10_y6144_x6144_img.tif: 198 cells (8s)
+[7/18] callus_1_y3072_x3072_img.tif: 114 cells (10s)
+[8/18] callus_1_y3072_x6144_img.tif: 87 cells (11s)
+[9/18] callus_1_y6144_x3072_img.tif: 23 cells (13s)
+[10/18] callus_1_y6144_x6144_img.tif: 13 cells (14s)
+[11/18] callus_2_y3072_x3072_img.tif: 126 cells (15s)
+[12/18] callus_2_y3072_x6144_img.tif: 97 cells (16s)
+[13/18] callus_2_y6144_x3072_img.tif: 46 cells (18s)
+[14/18] callus_2_y6144_x6144_img.tif: 220 cells (19s)
+[15/18] callus_6_y3072_x3072_img.tif: 54 cells (21s)
+[16/18] callus_6_y3072_x6144_img.tif: 132 cells (22s)
+[17/18] callus_6_y6144_x3072_img.tif: 38 cells (24s)
+[18/18] callus_6_y6144_x6144_img.tif: 42 cells (25s)
+predictions -> preds/crops_callus_ds3/cpsam_v2_3p
+[1/18] callus_10_y0_x3072_img.tif: 45 cells (2s)
+[2/18] callus_10_y0_x6144_img.tif: 112 cells (3s)
+[3/18] callus_10_y3072_x3072_img.tif: 521 cells (5s)
+[4/18] callus_10_y3072_x6144_img.tif: 596 cells (6s)
+[5/18] callus_10_y6144_x3072_img.tif: 282 cells (8s)
+[6/18] callus_10_y6144_x6144_img.tif: 298 cells (10s)
+[7/18] callus_1_y3072_x3072_img.tif: 290 cells (11s)
+[8/18] callus_1_y3072_x6144_img.tif: 136 cells (12s)
+[9/18] callus_1_y6144_x3072_img.tif: 64 cells (14s)
+[10/18] callus_1_y6144_x6144_img.tif: 28 cells (15s)
+[11/18] callus_2_y3072_x3072_img.tif: 271 cells (17s)
+[12/18] callus_2_y3072_x6144_img.tif: 153 cells (18s)
+[13/18] callus_2_y6144_x3072_img.tif: 128 cells (20s)
+[14/18] callus_2_y6144_x6144_img.tif: 137 cells (22s)
+[15/18] callus_6_y3072_x3072_img.tif: 87 cells (23s)
+[16/18] callus_6_y3072_x6144_img.tif: 204 cells (25s)
+[17/18] callus_6_y6144_x3072_img.tif: 81 cells (26s)
+[18/18] callus_6_y6144_x6144_img.tif: 75 cells (28s)
+predictions -> preds/crops_callus_ds3/real_only_both_ds3_2p
+[1/18] callus_10_y0_x3072_img.tif: 44 cells (2s)
+[2/18] callus_10_y0_x6144_img.tif: 108 cells (4s)
+[3/18] callus_10_y3072_x3072_img.tif: 490 cells (6s)
+[4/18] callus_10_y3072_x6144_img.tif: 588 cells (9s)
+[5/18] callus_10_y6144_x3072_img.tif: 269 cells (11s)
+[6/18] callus_10_y6144_x6144_img.tif: 289 cells (13s)
+[7/18] callus_1_y3072_x3072_img.tif: 291 cells (15s)
+[8/18] callus_1_y3072_x6144_img.tif: 129 cells (17s)
+[9/18] callus_1_y6144_x3072_img.tif: 64 cells (19s)
+[10/18] callus_1_y6144_x6144_img.tif: 27 cells (22s)
+[11/18] callus_2_y3072_x3072_img.tif: 259 cells (24s)
+[12/18] callus_2_y3072_x6144_img.tif: 147 cells (26s)
+[13/18] callus_2_y6144_x3072_img.tif: 128 cells (28s)
+[14/18] callus_2_y6144_x6144_img.tif: 132 cells (31s)
+[15/18] callus_6_y3072_x3072_img.tif: 83 cells (34s)
+[16/18] callus_6_y3072_x6144_img.tif: 203 cells (36s)
+[17/18] callus_6_y6144_x3072_img.tif: 79 cells (38s)
+[18/18] callus_6_y6144_x6144_img.tif: 75 cells (40s)
+predictions -> preds/crops_callus_ds3/real_only_both_ds3_3p
+[1/18] callus_10_y0_x3072_img.tif: 44 cells (2s)
+[2/18] callus_10_y0_x6144_img.tif: 104 cells (3s)
+[3/18] callus_10_y3072_x3072_img.tif: 522 cells (5s)
+[4/18] callus_10_y3072_x6144_img.tif: 582 cells (6s)
+[5/18] callus_10_y6144_x3072_img.tif: 275 cells (8s)
+[6/18] callus_10_y6144_x6144_img.tif: 306 cells (9s)
+[7/18] callus_1_y3072_x3072_img.tif: 318 cells (10s)
+[8/18] callus_1_y3072_x6144_img.tif: 140 cells (12s)
+[9/18] callus_1_y6144_x3072_img.tif: 67 cells (13s)
+[10/18] callus_1_y6144_x6144_img.tif: 29 cells (15s)
+[11/18] callus_2_y3072_x3072_img.tif: 272 cells (16s)
+[12/18] callus_2_y3072_x6144_img.tif: 155 cells (18s)
+[13/18] callus_2_y6144_x3072_img.tif: 129 cells (19s)
+[14/18] callus_2_y6144_x6144_img.tif: 178 cells (21s)
+[15/18] callus_6_y3072_x3072_img.tif: 84 cells (22s)
+[16/18] callus_6_y3072_x6144_img.tif: 191 cells (24s)
+[17/18] callus_6_y6144_x3072_img.tif: 70 cells (25s)
+[18/18] callus_6_y6144_x6144_img.tif: 80 cells (27s)
+predictions -> preds/crops_callus_ds3/real_only_polyt_ds3_2p
+[1/18] callus_10_y0_x3072_img.tif: 44 cells (2s)
+[2/18] callus_10_y0_x6144_img.tif: 102 cells (4s)
+[3/18] callus_10_y3072_x3072_img.tif: 495 cells (6s)
+[4/18] callus_10_y3072_x6144_img.tif: 572 cells (8s)
+[5/18] callus_10_y6144_x3072_img.tif: 267 cells (10s)
+[6/18] callus_10_y6144_x6144_img.tif: 295 cells (13s)
+[7/18] callus_1_y3072_x3072_img.tif: 315 cells (14s)
+[8/18] callus_1_y3072_x6144_img.tif: 130 cells (16s)
+[9/18] callus_1_y6144_x3072_img.tif: 71 cells (18s)
+[10/18] callus_1_y6144_x6144_img.tif: 40 cells (21s)
+[11/18] callus_2_y3072_x3072_img.tif: 261 cells (23s)
+[12/18] callus_2_y3072_x6144_img.tif: 150 cells (25s)
+[13/18] callus_2_y6144_x3072_img.tif: 128 cells (27s)
+[14/18] callus_2_y6144_x6144_img.tif: 177 cells (29s)
+[15/18] callus_6_y3072_x3072_img.tif: 83 cells (32s)
+[16/18] callus_6_y3072_x6144_img.tif: 188 cells (34s)
+[17/18] callus_6_y6144_x3072_img.tif: 69 cells (36s)
+[18/18] callus_6_y6144_x6144_img.tif: 84 cells (38s)
+predictions -> preds/crops_callus_ds3/real_only_polyt_ds3_3p
+2026-10-24 02:25:14 rendered: 150 plant-aware, 150 naive
+2026-10-24 02:25:14 fine-tunes (same budget: 100 epochs x 100 patches), run concurrently on GPU 1526979
+patch share per group: {np.str_('callus_3'): 0.3333, np.str_('callus_4'): 0.3333, np.str_('callus_9'): 0.3333}
+saved models/models/pilot_real_only in 59.5 min
+[1/18] callus_10_y0_x3072_img.tif: 45 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 126 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 566 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 656 cells (4s)
+[5/18] callus_10_y6144_x3072_img.tif: 335 cells (5s)
+[6/18] callus_10_y6144_x6144_img.tif: 310 cells (6s)
+[7/18] callus_1_y3072_x3072_img.tif: 330 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 145 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 70 cells (8s)
+[10/18] callus_1_y6144_x6144_img.tif: 28 cells (9s)
+[11/18] callus_2_y3072_x3072_img.tif: 273 cells (10s)
+[12/18] callus_2_y3072_x6144_img.tif: 160 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 136 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 188 cells (12s)
+[15/18] callus_6_y3072_x3072_img.tif: 79 cells (13s)
+[16/18] callus_6_y3072_x6144_img.tif: 217 cells (14s)
+[17/18] callus_6_y6144_x3072_img.tif: 79 cells (15s)
+[18/18] callus_6_y6144_x6144_img.tif: 72 cells (16s)
+predictions -> preds/crops_callus_ds3/pilot_real_only
+patch share per group: {np.str_('callus_3'): 0.1667, np.str_('callus_4'): 0.1667, np.str_('callus_9'): 0.1667, np.str_('synth:synth/pilot_plant_ds3'): 0.5}
+saved models/models/pilot_plant50 in 59.3 min
+[1/18] callus_10_y0_x3072_img.tif: 45 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 123 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 556 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 621 cells (4s)
+[5/18] callus_10_y6144_x3072_img.tif: 298 cells (4s)
+[6/18] callus_10_y6144_x6144_img.tif: 308 cells (5s)
+[7/18] callus_1_y3072_x3072_img.tif: 310 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 139 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 69 cells (8s)
+[10/18] callus_1_y6144_x6144_img.tif: 28 cells (8s)
+[11/18] callus_2_y3072_x3072_img.tif: 264 cells (9s)
+[12/18] callus_2_y3072_x6144_img.tif: 158 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 116 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 150 cells (11s)
+[15/18] callus_6_y3072_x3072_img.tif: 77 cells (12s)
+[16/18] callus_6_y3072_x6144_img.tif: 201 cells (13s)
+[17/18] callus_6_y6144_x3072_img.tif: 77 cells (14s)
+[18/18] callus_6_y6144_x6144_img.tif: 71 cells (15s)
+predictions -> preds/crops_callus_ds3/pilot_plant50
+patch share per group: {np.str_('callus_3'): 0.1667, np.str_('callus_4'): 0.1667, np.str_('callus_9'): 0.1667, np.str_('synth:synth/pilot_naive_ds3'): 0.5}
+saved models/models/pilot_naive50 in 59.3 min
+[1/18] callus_10_y0_x3072_img.tif: 41 cells (1s)
+[2/18] callus_10_y0_x6144_img.tif: 116 cells (2s)
+[3/18] callus_10_y3072_x3072_img.tif: 544 cells (3s)
+[4/18] callus_10_y3072_x6144_img.tif: 625 cells (3s)
+[5/18] callus_10_y6144_x3072_img.tif: 269 cells (4s)
+[6/18] callus_10_y6144_x6144_img.tif: 310 cells (5s)
+[7/18] callus_1_y3072_x3072_img.tif: 311 cells (6s)
+[8/18] callus_1_y3072_x6144_img.tif: 148 cells (7s)
+[9/18] callus_1_y6144_x3072_img.tif: 67 cells (7s)
+[10/18] callus_1_y6144_x6144_img.tif: 29 cells (8s)
+[11/18] callus_2_y3072_x3072_img.tif: 269 cells (9s)
+[12/18] callus_2_y3072_x6144_img.tif: 161 cells (10s)
+[13/18] callus_2_y6144_x3072_img.tif: 113 cells (11s)
+[14/18] callus_2_y6144_x6144_img.tif: 156 cells (11s)
+[15/18] callus_6_y3072_x3072_img.tif: 78 cells (12s)
+[16/18] callus_6_y3072_x6144_img.tif: 203 cells (13s)
+[17/18] callus_6_y6144_x3072_img.tif: 81 cells (14s)
+[18/18] callus_6_y6144_x6144_img.tif: 72 cells (15s)
+predictions -> preds/crops_callus_ds3/pilot_naive50
+2026-10-24 03:26:58 results (VAL)
+                   run          note  AP@0.5  AP@0.75  AP@0.5_sample_mean  recall@0.5_small  recall@0.5_medium  recall@0.5_large  n_merges  n_splits
+         pilot_naive50         pilot   0.474    0.220               0.451             0.273              0.612             0.767       309       206
+       pilot_real_only         pilot   0.474    0.221               0.451             0.294              0.623             0.818       309       239
+   real_only_polyt_ds3   trained ds3   0.472    0.223               0.447             0.316              0.619             0.780       317       241
+         pilot_plant50         pilot   0.468    0.220               0.450             0.277              0.605             0.780       313       208
+    real_only_both_ds3   trained ds3   0.462    0.220               0.442             0.294              0.606             0.774       313       236
+real_only_polyt_ds3_2p multipass ds3   0.450    0.183               0.435             0.236              0.586             0.862       469       182
+ real_only_both_ds3_2p multipass ds3   0.436    0.183               0.432             0.208              0.570             0.881       459       184
+real_only_polyt_ds3_3p multipass ds3   0.419    0.145               0.407             0.217              0.550             0.849       488       172
+ real_only_both_ds3_3p multipass ds3   0.402    0.144               0.406             0.191              0.528             0.874       489       174
+           cpsam_v2_2p multipass ds3   0.237    0.080               0.201             0.140              0.324             0.491       161       213
+           cpsam_v2_3p multipass ds3   0.220    0.064               0.196             0.134              0.307             0.491       157       232
+2026-10-24 03:27:08 compare.py: pilot_real_only vs pilot_plant50
+A = preds/crops_callus_ds3/pilot_real_only
+B = preds/crops_callus_ds3/pilot_plant50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.451   0.450  -0.001   [-0.019, +0.012]      2/2/0
+AP@0.5_small               0.136   0.146  +0.010   [+0.002, +0.019]      3/1/0  <-- B better
+AP@0.5_medium              0.470   0.461  -0.009   [-0.030, +0.006]      1/3/0
+AP@0.5_large               0.735   0.709  -0.026   [-0.109, +0.057]      2/2/0
+recall@0.5_large           0.801   0.770  -0.031   [-0.073, +0.011]      1/3/0
+AP@0.75                    0.220   0.216  -0.004   [-0.017, +0.007]      2/2/0
+2026-10-24 03:27:09 compare.py: pilot_real_only vs pilot_naive50
+A = preds/crops_callus_ds3/pilot_real_only
+B = preds/crops_callus_ds3/pilot_naive50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.451   0.451  +0.000   [-0.016, +0.012]      3/1/0
+AP@0.5_small               0.136   0.139  +0.003   [-0.007, +0.013]      2/2/0
+AP@0.5_medium              0.470   0.471  +0.001   [-0.012, +0.016]      1/3/0
+AP@0.5_large               0.735   0.710  -0.025   [-0.095, +0.046]      2/2/0
+recall@0.5_large           0.801   0.762  -0.040   [-0.078, +0.007]      1/3/0
+AP@0.75                    0.220   0.217  -0.003   [-0.014, +0.006]      2/2/0
+2026-10-24 03:27:09 compare.py: pilot_naive50 vs pilot_plant50
+A = preds/crops_callus_ds3/pilot_naive50
+B = preds/crops_callus_ds3/pilot_plant50
+18 crops, 4 samples
+metric                         A       B     B-A   95% CI (by sample)    wins/losses/ties
+AP@0.5                     0.451   0.450  -0.001   [-0.004, +0.002]      2/2/0
+AP@0.5_small               0.139   0.146  +0.007   [+0.002, +0.010]      3/1/0  <-- B better
+AP@0.5_medium              0.471   0.461  -0.010   [-0.018, -0.003]      0/4/0  <-- B worse
+AP@0.5_large               0.710   0.709  -0.001   [-0.030, +0.019]      3/1/0
+recall@0.5_large           0.762   0.770  +0.009   [-0.013, +0.030]      2/2/0
+AP@0.75                    0.217   0.216  -0.002   [-0.004, +0.001]      1/3/0
+2026-10-24 03:27:10 pilot done
