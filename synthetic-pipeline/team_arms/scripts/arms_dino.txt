@@ -1,0 +1,4 @@
+# Second architecture: Cellpose-DINO (cpdino, ViT-L), Python 3.11 env. Same recipes as the cpsam_v2 arms.
+--name i_dino_real5_e100 --channels polyt --init-model cpdino --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_dino_pre_synth_v2_big --channels polyt --init-model cpdino --synth data/ours_v2_sections:5000 --synth-zoom 1.333333 --factor 3 --epochs 100 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_dino_pt_synth_real5_e100 --channels polyt --init-model runs/i_dino_pre_synth_v2_big/models/i_dino_pre_synth_v2_big --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

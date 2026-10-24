@@ -26,6 +26,16 @@ SOURCES = (
     + [(p, "callus", 35, 40) for p in sorted((D / "leaf/3d").glob("leaf_*.ply"))]
     + [(D / "callus/3d/callus.ply", "callus", 35, 40)]
 )
+# v2 (callus2 preset): many more shapes, weighted towards small cells. Meristem tissues (SAM, IM) are packed with
+# small cytoplasm-rich cells, the shapes v1 lacked; they are cut at a small target diameter.
+SOURCES_V2 = (
+    [(p, "callus2", 22, 20) for p in sorted((D / "im/3d").glob("im_tip_*_masks_stack.tif"))]
+    + [(p, "callus2", 22, 15) for p in sorted((D / "im/3d").glob("im_tip_*.ply"))]
+    + [(D / "sam/3d/sam_1.ply", "callus2", 22, 120), (D / "sam/3d/sam_2.ply", "callus2", 22, 120)]
+    + [(D / "root/3d/root.ply", "callus2", 28, 150)]
+    + [(p, "callus2", 35, 100) for p in sorted((D / "leaf/3d").glob("leaf_*.ply"))]
+    + [(D / "callus/3d/callus.ply", "callus2", 35, 80)]
+)
 
 
 def run(job):
@@ -36,7 +46,7 @@ def run(job):
     made, tries = 0, 0
     while made < n and tries < 4 * n:
         tries += 1
-        m, meta = src.section(rng, target_diam=diam * rng.uniform(0.7, 1.4))
+        m, meta = src.section(rng, target_diam=diam * rng.uniform(0.7, 1.4))  # v2 targets already skew small
         if m is None or m.max() < 30 or min(m.shape) < 128:
             continue
         name = f"{preset}__{path.stem}__{k}_{made:03d}"
@@ -47,7 +57,10 @@ def run(job):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="/ephemeral/work/maskbank")
+ap.add_argument("--set", choices=["v1", "v2"], default="v1")
 ARGS = ap.parse_args()
+if ARGS.set == "v2":
+    SOURCES = SOURCES_V2
 Path(ARGS.out).mkdir(parents=True, exist_ok=True)
 jobs = sorted(enumerate(SOURCES), key=lambda j: -j[1][0].stat().st_size)  # biggest meshes first
 with Pool(20) as pool:

@@ -7,6 +7,7 @@ Computed identically for real and synthetic images so they can be compared:
   - between-cell heterogeneity: coefficient of variation of per-cell means.
   - background ratio: median outside-tissue intensity / median in-cell intensity.
   - sharpness: fraction of spectral energy above a fixed spatial frequency.
+  - texture: mean |Laplacian of Gaussian| inside cells / mean in-cell intensity (speckle).
 """
 import numpy as np
 from scipy import ndimage as ndi
@@ -45,7 +46,11 @@ def image_stats(img, mask):
     fy = np.fft.fftfreq(img.shape[0])[:, None]
     fx = np.fft.rfftfreq(img.shape[1])[None, :]
     hi = np.hypot(fy, fx) > 0.15
+    inside = mask > 0
+    lap = np.abs(ndi.gaussian_laplace(img, 1.0))
     return {
+        # fine-scale texture inside cells (speckle) relative to in-cell brightness
+        "texture": float(lap[inside].mean() / max(img[inside].mean(), 1e-8)),
         "radial": radial_profile(img, mask).round(3).tolist(),
         "cell_cv": float(np.std(means) / max(np.mean(means), 1e-8)),
         "bg_ratio": float(np.median(bg) / max(np.median(img[mask > 0]), 1e-8)) if bg.size > 100 else float("nan"),

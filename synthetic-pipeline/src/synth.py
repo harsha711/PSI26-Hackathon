@@ -60,6 +60,16 @@ PRESETS = {
         psf_sigma=(0.5, 1.2), photons=(100, 2000), read_sigma=(0.001, 0.01),
     ),
 }
+# v2 callus: v1 renders were too speckled and small cells too dim (validation overlays, Pj's small-cell recall).
+# Smoother, coarser granules; brighter cytoplasm-rich small cells. Fitted with the extra texture statistic.
+PRESETS["callus2"] = {
+    **PRESETS["callus"],
+    "tex_amp": (0.05, 0.3), "p_gran": (0.0, 0.4), "gran_level": (0.1, 1.0), "gran_sigma": (1.0, 3.0),
+    "fill_level": (0.5, 1.2),
+    # real eval-scale images are 4x4 block means of native pixels, which cuts shot noise ~4x: v1's photon range
+    # (20-500) left synthetic speckle 1.7x above real (scripts/compare_calib.py)
+    "photons": (300, 8000), "read_sigma": (0.0005, 0.008),
+}
 
 
 def sample_params(preset, rng, overrides=None):

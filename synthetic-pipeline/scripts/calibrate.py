@@ -24,7 +24,11 @@ ap.add_argument("--n", type=int, default=600)
 ap.add_argument("--keep", type=float, default=0.15)
 ap.add_argument("--crop", type=int, default=512)
 ap.add_argument("--crops_per_sample", type=int, default=3)
+ap.add_argument("--preset", default="", help="generator preset to fit (default: the organ name)")
+ap.add_argument("--texture_weight", type=float, default=0.0, help="weight of the in-cell speckle statistic (v2: 0.3)")
+ap.add_argument("--out", default="", help="default: results/calibrated_<preset>.json")
 args = ap.parse_args()
+PRESET = args.preset or args.organ
 
 cfg = SPLITS[args.organ]
 S = args.crop
@@ -55,14 +59,15 @@ def distance(a, b):
     d += 0.5 * np.abs(np.cumsum(a["hist"]) - np.cumsum(b["hist"])).mean() / 20
     if np.isfinite(a["bg_ratio"]) and np.isfinite(b["bg_ratio"]):
         d += 0.5 * abs(a["bg_ratio"] - b["bg_ratio"])
+    d += args.texture_weight * abs(np.log(a["texture"] + 1e-4) - np.log(b["texture"] + 1e-4))
     return float(d)
 
 
 def trial(i):
     rng = np.random.default_rng(1000 + i)
     s, mc, real = CROPS[rng.integers(len(CROPS))]
-    p = sample_params(args.organ, rng)
-    syn, m2, _ = render(mc, args.organ, cfg["channels"], rng, params=p)
+    p = sample_params(PRESET, rng)
+    syn, m2, _ = render(mc, PRESET, cfg["channels"], rng, params=p)
     dist = np.mean([distance(image_stats(normalize(syn[c]), m2), real[c]) for c in cfg["channels"]])
     return float(dist), p
 
@@ -82,7 +87,7 @@ accepted = results[: max(1, int(len(results) * args.keep))]
 prior_d = np.array([r[0] for r in results])
 print(f"distance: prior median={np.median(prior_d):.3f}  accepted median={np.median([a[0] for a in accepted]):.3f}")
 Path("results").mkdir(exist_ok=True)
-json.dump({"organ": args.organ, "n": args.n, "keep": args.keep,
+json.dump({"organ": args.organ, "preset": PRESET, "texture_weight": args.texture_weight, "n": args.n, "keep": args.keep,
            "prior_distances": prior_d.round(4).tolist(),
            "accepted": [{"distance": d, "params": p} for d, p in accepted]},
-          open(f"results/calibrated_{args.organ}.json", "w"), indent=1)
+          open(args.out or f"results/calibrated_{PRESET}.json", "w"), indent=1)

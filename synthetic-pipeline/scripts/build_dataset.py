@@ -47,12 +47,14 @@ ap.add_argument("--format", choices=["ours", "harsha"], default="ours",
                      "the layout read by the team's train_arms.py")
 ap.add_argument("--out_root", default="/ephemeral/work/datasets")
 ap.add_argument("--calib", default="results/calibrated_{}.json", help="calibration file per preset")
+ap.add_argument("--preset", default="callus", help="harsha format: generator preset (callus or callus2)")
 args = ap.parse_args()
 OUT = Path(args.out_root) / args.name
 if args.tx:
     PRESET_CHANNELS = {"callus": ["polyt", "tx"]}
-if args.format == "harsha":
-    PRESET_CHANNELS = {"callus": ["polyt", "dapi"]}
+if args.format == "harsha":  # with --tx: (3, H, W) = [polyt, dapi, tx], read by train_arms_v3.py
+    PRESET_CHANNELS = {args.preset: ["polyt", "dapi"] + (["tx"] if args.tx else [])}
+ORGAN = {"callus2": "callus"}  # presets whose real masks and split come from another organ
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -115,7 +117,7 @@ def synth_job(job):
         chans, t, _ = render(t, preset, PRESET_CHANNELS[preset], rng, params=p)
     if args.format == "harsha":
         name = f"{i:05d}"
-        tifffile.imwrite(OUT / f"{name}_img.tif", np.stack([to_uint16(chans["polyt"]), to_uint16(chans["dapi"])]))
+        tifffile.imwrite(OUT / f"{name}_img.tif", np.stack([to_uint16(chans[c]) for c in PRESET_CHANNELS[preset]]))
         tifffile.imwrite(OUT / f"{name}_masks.tif", t.astype(np.uint16))
         return [dict(id=name, preset=preset, mask_source=origin, cells=int(t.max()))]
     if args.tx:  # one 2-channel image (C, H, W)
@@ -162,10 +164,10 @@ if args.kind == "real":
 else:
     CAL = {o: json.load(open(args.calib.format(o)))["accepted"] for o in PRESET_CHANNELS}
     BANK = {o: sorted(Path(args.bank).glob(f"{o}__*.npz")) for o in PRESET_CHANNELS}
-    REALMASK = {o: [(o, s) for s in SPLITS[o]["train"]] for o in PRESET_CHANNELS}
+    REALMASK = {o: [(ORGAN.get(o, o), s) for s in SPLITS[ORGAN.get(o, o)]["train"]] for o in PRESET_CHANNELS}
     for o in PRESET_CHANNELS:  # warm the downscaled-mask cache before forking
-        for _, s in REALMASK[o]:
-            load_mask(o, s, SPLITS[o]["factor"])
+        for organ, s in REALMASK[o]:
+            load_mask(organ, s, SPLITS[organ]["factor"])
     jobs = [(i, o) for o in PRESET_CHANNELS for i in range(args.n if o != "nodule" else args.n // 2)]
     rows = []
     with Pool(24) as pool:

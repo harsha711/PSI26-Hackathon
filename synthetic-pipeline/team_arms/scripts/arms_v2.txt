@@ -1,0 +1,19 @@
+# Improvement round (train_arms_v3.py). Real = dev 9,3,4 + train_extra 6,10. Chosen on validation 1,2 only.
+# D1-D2: more real data, longer training
+--name i_real5_e30 --channels polyt --real-dev 9,3,4,6,10 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
+--name i_real5_e100 --channels polyt --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
+# D3-D4: synthetic only, generator v2 vs GAN-refined v2 (same 600 masks; compare v1 0.216)
+--name i_synth_v2_600 --channels polyt --synth data/ours_v2_sections:600 --synth-zoom 1.333333 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_refined_v2_600 --channels polyt --synth data/refined_v2_sections:600 --synth-zoom 1.333333 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# D5-D6: big synthetic pretraining (5000 pairs) then real5 fine-tuning, procedural vs refined
+--name i_pre_synth_v2_big --channels polyt --synth data/ours_v2_sections:5000 --synth-zoom 1.333333 --factor 3 --epochs 100 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_pre_refined_v2_big --channels polyt --synth data/refined_v2_sections:5000 --synth-zoom 1.333333 --factor 3 --epochs 100 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_pt_synth_real5_e100 --channels polyt --init-model runs/i_pre_synth_v2_big/models/i_pre_synth_v2_big --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
+--name i_pt_refined_real5_e100 --channels polyt --init-model runs/i_pre_refined_v2_big/models/i_pre_refined_v2_big --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6
+# E: transcripts (PolyT + transcript density from UNFILTERED files)
+--name i_real5_tx_e100 --channels polyt+tx --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_pre_synth_tx --channels polyt+tx --synth data/ours_v2_sections_tx:3000 --synth-zoom 1.333333 --factor 3 --epochs 100 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_pt_synth_tx_real5_e100 --channels polyt+tx --init-model runs/i_pre_synth_tx/models/i_pre_synth_tx --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# Augmentation control: real5 + photometrically augmented real crops vs real5 + our synthetic, same 50/50 mixing.
+--name i_aug_mix_real5_e100 --channels polyt --synth data/realaug_dev5:2000 --real-dev 9,3,4,6,10 --real-frac 0.5 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_synth_mix_real5_e100 --channels polyt --synth data/ours_v2_sections:2000 --synth-zoom 1.333333 --real-dev 9,3,4,6,10 --real-frac 0.5 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
