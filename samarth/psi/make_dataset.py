@@ -44,7 +44,8 @@ def _init(specs):
 
 
 def _one(args):
-    i, seed, out, cfg, size, tiles_per_section, names, weights, size_mult = args
+    i, seed, out, cfg, size, tiles_per_section, names, weights, size_mult, edge = args
+    min_tissue, min_cells, edge_share = edge
     rng = np.random.default_rng([seed, i])
     mesh = names[rng.choice(len(names), p=weights)]
     V, F, L, base = _MESHES[mesh]
@@ -56,13 +57,18 @@ def _one(args):
         res = render.render(mask, cfg, rng)
         made = []
         H, W = mask.shape
-        tries = 0
-        while len(made) < tiles_per_section and tries < tiles_per_section * 8 and H >= size and W >= size:
+        tries, max_tries = 0, tiles_per_section * (8 if edge_share == 0 else 40)
+        want_edge = edge_share > 0 and rng.random() < edge_share
+        while len(made) < tiles_per_section and tries < max_tries and H >= size and W >= size:
             tries += 1
             y, x = rng.integers(0, H - size + 1), rng.integers(0, W - size + 1)
             m = mask[y:y + size, x:x + size]
-            # ≥ 80 % tissue: real annotated crops are ~fully covered (v1 audit: 87 % vs ~100 %)
-            if (m > 0).mean() < 0.8 or len(np.unique(m)) - 1 < 5:
+            # default ≥ 80 % tissue (real annotated crops are ~fully covered, v1 audit). With edge_share > 0,
+            # that share of tiles must instead sit on the section edge (min_tissue..80 % tissue), so the model
+            # also sees empty slide: job 6 showed background-free training draws cells on background.
+            fg = (m > 0).mean()
+            if (fg < min_tissue or (want_edge and fg >= 0.8) or (not want_edge and fg < 0.8)
+                    or len(np.unique(m)) - 1 < min_cells):
                 continue
             name = f"s{seed}_{i:05d}_{len(made)}"
             img = np.stack([res["polyt"][y:y + size, x:x + size], res["dapi"][y:y + size, x:x + size]], -1)
@@ -73,15 +79,20 @@ def _one(args):
             (out / f"{name}.json").write_text(json.dumps(dict(seed=seed, index=i, mesh=mesh, crop=[int(y), int(x)],
                                                               section=meta, params=p, layers=cfg["layers"])))
             made.append(name)
+            if edge_share > 0:
+                want_edge = rng.random() < edge_share
         if made:
             return made
     return []
 
 
-def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=None, log=print, size_mult=1.0):
+def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=None, log=print, size_mult=1.0,
+          min_tissue=0.8, min_cells=5, edge_share=0.0):
     """Generate the dataset; returns the list of tile names. Reusable from job scripts.
     size_mult scales every cell (after per-mesh calibration); it draws no extra random numbers,
-    so the same seed gives the same sections and render parameters, only resized."""
+    so the same seed gives the same sections and render parameters, only resized.
+    edge_share > 0: that share of tiles is cut at the section edge (min_tissue to 80 % tissue, the rest
+    empty slide). The defaults (0.8, 5, 0.0) reproduce the earlier sets exactly."""
     global _MESHES
     workers = workers or max(1, (os.cpu_count() or 2) - 2)
     cfg = render.default_cfg(p_wild=p_wild)
@@ -93,13 +104,15 @@ def build(specs, n, out, seed=0, tiles=2, size=256, off=(), p_wild=0.2, workers=
     w = np.array([wt for _, wt in specs], float)
     w /= w.sum()
     (out / "config.json").write_text(json.dumps(dict(meshes=specs, n=n, seed=seed, tiles=tiles, size=size,
-                                                     p_wild=p_wild, size_mult=size_mult, cfg=cfg), indent=1))
+                                                     p_wild=p_wild, size_mult=size_mult, min_tissue=min_tissue,
+                                                     min_cells=min_cells, edge_share=edge_share, cfg=cfg), indent=1))
     t = time.time()
     # fork (Linux) shares the already-loaded meshes with every worker; macOS falls back to spawn + reload
     ctx = mp.get_context("fork" if hasattr(os, "fork") and os.uname().sysname == "Linux" else "spawn")
     if ctx.get_start_method() == "fork":
         _MESHES = load_meshes(specs, log)
-    jobs = [(i, seed, out, cfg, size, tiles, names, w, size_mult) for i in range(n)]
+    edge = (min_tissue, min_cells, edge_share)
+    jobs = [(i, seed, out, cfg, size, tiles, names, w, size_mult, edge) for i in range(n)]
     with ctx.Pool(workers, initializer=_init, initargs=(specs,)) as pool:
         made = [m for ms in pool.imap_unordered(_one, jobs, chunksize=4) for m in ms]
     log(f"{len(made)} tiles from {n} sections in {time.time() - t:.0f}s with {workers} workers → {out}")

@@ -1,6 +1,35 @@
 # Samarth's findings (PSI26, Team 4)
 
-Snapshot: Sat Oct 24, ~1:15 am EDT; latest update ~11:50 am (top section). Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+Snapshot: Sat Oct 24, ~1:15 am EDT; latest update ~4:05 pm (top section). Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+
+## Update Sat Oct 24, ~4:05 pm: jobs 7–8 results (VAL 1+2, strict team metric, PolyT 3×; details in research/RESULTS.md E15–E19)
+**Best setup so far: 0.435.** Recipe v2 (0.401) + merging 2×/3×/6× passes + tuned thresholds + a lone-cell filter. Every real callus cell touches a neighbour, so the filter deletes isolated predictions; it removed 122 of 184 cells drawn on empty background and lost 1 true cell.
+
+| ladder | AP@0.5 |
+|---|---|
+| stock | 0.150 |
+| real-only, recipe v2 (team crops + batch 8) | 0.401 |
+| + 2×3×6 merge | 0.415 |
+| + tuned thresholds + lone-cell filter | **0.435** |
+
+**Synthetic data: it helps only when real annotation is scarce.**
+
+| real annotation | real only | synthetic-only pretraining → real |
+|---|---|---|
+| all 87 crops | 0.401 | 0.401 (no gain) |
+| 10 % strip (11 % of cells) | 0.404 | 0.409 (within noise) |
+| **3 crops (≈ 3 %)** | 0.277 | **0.337 (+0.060, rule met; replication running)** |
+
+- The synthetic data is our learned painter, retrained to include background, on mesh-slice masks. On its own it scores 0.264, about the same as the old painter (0.277).
+- This agrees with Harsha's two-stage result (three seeds, +0.038 / +0.031 / +0.003): pretraining is the only way synthetic data has helped anyone. Mixing never helps.
+
+**Annotation: there is a cliff between 3 % and 11 %.** 3 crops → 0.277, 9 crops (11 % of cells) → 0.404, all → 0.401. Scattered patches vs one strip makes no difference (0.394 vs 0.404).
+
+**Zero human labels works.** Stock Cellpose labels the DEV images itself (2×3×6 merge + lone-cell filter), retrains on its own confident cells, twice: 0.150 → 0.205 → **0.221**, still rising. Self-training from a weak 3 % model does not help (0.258 vs 0.277): it misses big cells and teaches "big cell = background".
+
+**Instrument bug found and fixed:** our paired CIs counted only false positives on annotated tissue (lenient), so they were blind to cells drawn on background. Strict CIs are now saved (`evaluate.block_counts(strict=True)`), and job 9 re-checks the final candidates with them.
+
+**Final TEST run (job 9):** every team candidate goes in `psi_hackathon/final_candidates/<name>/card.json` (format in `final_candidates/README.md`, including a `script` mode for teammates' own predictors). It is checked on VAL first, then scored once on TEST after the freeze. `segment.py` runs any card on a new image.
 
 ## Update Sat Oct 24, ~11:50 am: recipe fixed, our best real-only is now 0.401 (VAL 1+2, team metric, PolyT 3×; details in research/RESULTS.md E11)
 **1. The training patches were the problem.** Job 6 crossed tile selection with training settings:

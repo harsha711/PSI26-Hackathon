@@ -243,3 +243,152 @@ Everything uses recipe v2: team crops (512 px, ≥20 % annotated, ≥3 cells, mi
     - Team question: v2_d2bg_real vs r3_tiles.
   - Mechanism: count of cells drawn off the annotation, v2_d2bg vs ft_d2. This is direction only, because painter minutes (30 vs 40) and the tile rule both differ.
 - One run per arm; VAL picks the final configuration, which is then frozen and scored once on TEST 5, 7, 8, 11.
+
+## E13 Job 5 outcome + job 8 design and pre-registered rules (written 2026-10-24 ~12:30, BEFORE any job 8 result)
+- **Job 5 (1534798) hit the 1:55 limit before training anything.** Its size fit sliced 300 mesh sections serially (~100 min, plus ~13 min of mesh loading).
+  - Kept: real DEV per-cell equivalent diameter p5/25/50/75/95 = 19.0 / 28.9 / 39.3 / 58.4 / 147.8 vs synth v3 19.2 / 30.7 / 45.9 / 76.4 / 183.9 → size_mult 0.857.
+  - **Not resubmitted:** small-cell work is capped at ~+0.01 (E10), and job 7's size rule falls back to 1.0 without ft_d2v4 (as pre-registered in E12).
+  - Lesson: never sample sections serially on Hazel; use `make_dataset.build` (process pool).
+- **Job 8 (`hazel/job8.py`, three independent menus, recipe v2):**
+  - **clean** (no training):
+    - r3_tiles inference grid on SPARE 6,10 (first use): cellprob {−1, 0, 1} × flow {0.4, 0.6} × isolation-filter gap {off, 2, 5} working px. The filter (`cp.drop_isolated`) removes predicted cells with no neighbour within the gap; it removes 0 of 1,885 true cells on DEV callus_9.
+    - The SPARE-best setting is applied once to VAL, at plain 3× and on the 2×3×6 merge.
+  - **zero** (no human labels):
+    - Teacher = stock 2×3×6 merge + filter (gap 2) on the DEV images, annotations ignored.
+    - Pseudo-label crops: 256-px windows, stride 128, ≥50 % covered by pseudo cells (30 % if that gives < 16 crops), ≥3 cells. Amended at ~12:45, before any Hazel run: the Mac rehearsal showed 512-px crops at ≥50 % give ~0 crops from a stock teacher with recall ~0.2.
+    - st1 (fresh) → teacher st1 at 3× → st2. Pseudo-label precision/recall vs the DEV masks is logged as a diagnostic only.
+  - **less:**
+    - v2_low03 = 1 top crop per DEV sample.
+    - v2_scat10 = 10 % of crops at random (seed 0).
+    - v2_low03_st = teacher v2_low03 pseudo-labels all DEV images, with true labels inside the annotated crop.
+  - A brightness-based "tissue mask" for the crop rule was tried and dropped: it found only 40–100 % of the annotated cells depending on the sample.
+- **Rules** (nf = max(|v2_rep − r3_tiles|, 0.01) from job 7):
+  - **clean:** adopt the SPARE-best setting only if the VAL ΔF1 CI vs the default excludes 0.
+  - **zero:** "works with zero labels" if st1 or st2 beats stock ms236 by > nf AP with the ΔF1 CI excluding 0. ft_d2 (0.277) is the fake-data bar.
+  - **less:**
+    - scattered beats strip if v2_scat10 − v2_low10 > nf with the CI excluding 0;
+    - "3 % is enough" if the ΔF1 CI of v2_low03 vs r3_tiles lies above −0.02;
+    - self-training helps if v2_low03_st − v2_low03 > nf with the CI excluding 0.
+  - The final candidate (best VAL configuration) is frozen and scored once on TEST.
+
+## E14 Teammates' updates (read 2026-10-24 ~12:55) + amendments to E12/E13 (before any job 7/8 result)
+**Harsha (`origin/harsha`, HANDOFF 12:45):**
+- **Two-stage beats real-only on one seed:** synthetic-only pretraining → fine-tune on the 87 real crops. cal_then_real_both 0.438 at 3× / 0.450 two-pass vs real_only_both 0.402 / 0.412 (same seed). real_only at 2× epochs scores 0.400, so extra updates don't explain the gain. Seeds 1 and 2 decide (~1:45 pm).
+- Mixing synthetic into real never beat real-only (8 runs, 0.335–0.380), which matches our E06 / E11.
+- Their real_only_both (team crops, batch 1) 0.402–0.406 ≈ our r3_tiles 0.401 (PolyT, team crops + batch 8). PolyT+DAPI was +0.02 over PolyT under their optimizer.
+- Their best synthetic-only is 0.275–0.280 (calibrated renderer), ≈ our learned painter ft_d2 0.277. Their pix2pix is blurry with a checkerboard artifact and has never been trained on.
+- **Seeding bug they found:** Cellpose reseeds NumPy each epoch with the epoch number, so nonzero seeds replayed seed 0. Properly seeded repeats vary **0.017** (real-only) to **0.035** (pretrain → real) (Adit).
+  - Consequence for us: our "reordered tiles" repeats (rep_synth: 0.164 / 0.168 / 0.172) underestimate training noise.
+- All 11 masks look complete (agrees with E10).
+
+**Pratham (`origin/pratham`, EXPERIMENT_LOG 12:35):** his 0.47 is not comparable with ours.
+- His VAL is callus 1, 2, 6, 10, scored on 1024-px crops with edge cells skipped, and it **ignores predictions > 25 px from a labelled cell**.
+- On callus 1 and 2 his real-only scores 0.352 / 0.411 under that looser metric.
+- His results confirm ours: mixing stays within noise; synthetic-only beats stock (0.291 vs 0.174); a 2×+3× merge gives +0.011 AP and small-cell recall 0.29 → 0.36.
+
+**Amendments (written before any job 7 or job 8 result):**
+- Noise floor for every job 7/8 rule: nf = max(|v2_rep − r3_tiles|, **0.02**), not 0.01. Job 7's printed RULE lines use 0.01, so re-read them with 0.02.
+- New job 8 `less` arm: **v2_d2bg_low03** = Harsha's two-stage idea at 3 % annotation. It starts from job 7 synth's v2_d2bg (synthetic-only, background-aware painter), then trains on 1 crop per DEV sample. Rule: helps if v2_d2bg_low03 − v2_low03 > nf with the CI excluding 0. Its starting model comes from job 7 synth, so it runs on a re-submit after job 7 synth finishes.
+- Our job 7 synth arm v2_d2bg_real is the same two-stage design with our painter, an independent replication of Harsha's 0.438.
+
+## E15 Job 7 real (1536021, 42 min; VAL 1+2 pooled, strict AP@0.5, PolyT 3×, recipe v2)
+| run | AP@0.5 | AP@0.75 | recall S/M/L | outside | FP in | P strict | R |
+|---|---|---|---|---|---|---|---|
+| r3_tiles (all 87 DEV crops) | 0.401 | 0.196 | 0.16 / 0.48 / 0.75 | 100 | 287 | 0.735 | 0.470 |
+| v2_rep (same crops, reordered) | 0.387 | 0.193 | 0.13 / 0.47 / 0.75 | 141 | 278 | 0.714 | 0.459 |
+| v2_low10 (top 10 % strip) | 0.404 | 0.169 | 0.23 / 0.53 / 0.63 | 35 | 587 | 0.653 | 0.514 |
+| v2_low25 (top 25 % strip) | 0.398 | 0.185 | 0.19 / 0.51 / 0.72 | 66 | 489 | 0.671 | 0.495 |
+| **r3_tiles 2×3×6 merge** | **0.415** | 0.196 | 0.23 / 0.52 / 0.90 | | | | |
+| r3_tiles 2×6 merge | 0.408 | 0.195 | 0.22 / 0.50 / 0.91 | | | | |
+
+- **Noise:** v2_rep − r3_tiles = −0.014 AP (ΔF1 CI [−0.020, +0.002]). That is within the amended nf = 0.02 (E14).
+- **Annotation amounts:** v2_low10 = 9 crops (3 / 2 / 4 from callus 9 / 3 / 4) = **661 of 6,197 annotated cells (11 %)**. v2_low25 = 22 crops = 1,476 cells (24 %). Per sample, v2_low10 scores callus_1 0.445 and callus_2 0.362; v2_rep scores 0.395 / 0.380.
+- **Annotation: a 10 % strip gives the same AP as all of it, for the second time** (old recipe 0.336 vs 0.341; recipe v2 0.404 vs 0.401). The pre-registered equivalence test is **not met**: ΔF1 CI [−0.041, +0.018] reaches below −0.02, so "no loss" can't be claimed at the 0.02 margin. The job prints this as "measurable loss", but the honest reading is "same point estimate, equivalence unproven".
+  - The error profile shifts with less annotation: fewer cells on background (35 vs 100), more extra cells inside tissue (587 vs 287, likely split large cells), higher recall (0.514 vs 0.470), lower large-cell recall (0.63 vs 0.75) and AP@0.75 (0.169 vs 0.196).
+- **Multi-scale on recipe v2: 0.401 → 0.415** (ΔF1 CI [+0.010, +0.047], better). Large-cell recall 0.75 → 0.90, small 0.16 → 0.23, AP@0.75 unchanged. **Current best VAL configuration: r3_tiles + 2×3×6 merge = 0.415.** For reference, Harsha has real_only_both two-pass 0.412 and two-stage 0.450 (seed 0, seeds 1–2 pending).
+
+## E16 Job 8 clean (1536552, 31 min) + job 8 zero (1536553, 34 min); VAL 1+2 pooled, strict AP@0.5, PolyT 3×
+**Clean (r3_tiles; tuned on SPARE 6,10):**
+- SPARE grid: default 0.430, best = cellprob +1 / flow 0.4 / isolation gap 2 at 0.434. Every setting is within 0.434–0.430 except flow 0.6, which is worse on callus_6. The isolation filter gives small consistent gains on SPARE.
+- VAL (applied once):
+
+| run | AP@0.5 | AP@0.75 | outside | FP in | TP | P strict | R |
+|---|---|---|---|---|---|---|---|
+| r3_tiles 3× default | 0.401 | 0.196 | 100 | 287 | 1072 | 0.735 | 0.470 |
+| r3_tiles 3× tuned | 0.410 | 0.200 | 36 | 279 | 1065 | 0.772 | 0.466 |
+| r3_tiles 2×3×6 default | 0.415 | 0.196 | 184 | 444 | 1209 | 0.658 | 0.530 |
+| **r3_tiles 2×3×6 tuned** | **0.435** | 0.202 | **62** | 433 | 1208 | 0.709 | 0.529 |
+
+- Tuning on the merge removes 122 of 184 cells drawn off the tissue and loses 1 true cell. Per sample: callus_1 0.448 → 0.464, callus_2 0.382 → 0.404.
+- The printed rule said "keep default" (ΔF1 CI [−0.002, +0.005]). **This exposed an instrument bug:** the bootstrap blocks (`evaluate.block_counts`) count only false positives ≥ 50 % on annotated tissue (`fp_pred`, the ignore rule). So **every paired CI since job 2 is a CI of ignore-rule F1, not of the strict team metric.** It is blind to changes in cells drawn on background, which is exactly what the filter removes.
+  - Earlier decisions in the light of this:
+    - recipe v2 (job 6): the strict gain (+0.060) is larger than the ignore-rule gain, so the decision stands.
+    - multi-scale (E15): the ignore-rule CI excluded 0, but the strict gain is only +0.014 (outside 100 → 184); multi-scale alone is not proven under strict.
+    - Combined with the filter, 0.401 → 0.435 strict.
+  - Fix: score files will also save strict blocks (every unmatched prediction counts). The freeze step (job 9) re-scores the final candidates and decides with strict-metric CIs.
+
+**Zero (no human labels; teacher stock 2×3×6 + isolation filter on the DEV images):**
+
+| run | AP@0.5 | AP@0.75 | recall S/M/L | P strict | R |
+|---|---|---|---|---|---|
+| stock 3× | 0.150 | 0.071 | 0.02 / 0.18 / 0.44 | 0.441 | 0.184 |
+| stock 2×3×6 (teacher) | 0.177 | 0.083 | 0.08 / 0.22 / 0.68 | | |
+| st1 (round 1) | 0.205 | 0.102 | 0.04 / 0.23 / 0.69 | 0.522 | 0.252 |
+| **st2 (round 2, 517 crops)** | **0.221** | 0.110 | 0.03 / 0.25 / 0.68 | 0.590 | 0.261 |
+| ft_d2 (learned painter; its painter saw DEV annotations) | 0.277 | 0.100 | 0.22 / 0.39 / 0.60 | 0.477 | 0.397 |
+
+- Rule met for both rounds: st2 − teacher = +0.044 AP (> nf 0.02), ΔF1 CI [+0.013, +0.086] (ignore-rule F1; the strict gain is larger because outside cells fell 212 → 199 while TP rose).
+- **With zero human annotation: 0.150 → 0.221 (+47 %), still climbing at round 2.** It is precision-led (0.44 → 0.59). Small-cell recall did not improve.
+
+## E17 Job 8 less (1536564, 44 min; VAL 1+2 pooled, strict AP@0.5, PolyT 3×, recipe v2)
+| annotation | run | AP@0.5 | AP@0.75 | recall S/M/L | outside | FP in | R |
+|---|---|---|---|---|---|---|---|
+| 1 crop per DEV sample (3 crops, ≈ 3 %) | v2_low03 | 0.277 | 0.106 | 0.05 / 0.34 / 0.42 | 57 | 342 | 0.325 |
+| same + self-training on all DEV images | v2_low03_st | 0.258 | 0.100 | 0.02 / 0.33 / 0.43 | 278 | 242 | 0.317 |
+| 10 % scattered (9 random crops) | v2_scat10 | 0.394 | 0.168 | 0.14 / 0.50 / 0.70 | 95 | 409 | 0.481 |
+| 10 % strip (11 % of cells, E15) | v2_low10 | 0.404 | 0.169 | 0.23 / 0.53 / 0.63 | 35 | 587 | 0.514 |
+| all 87 crops | r3_tiles | 0.401 | 0.196 | 0.16 / 0.48 / 0.75 | 100 | 287 | 0.470 |
+
+- **The annotation curve has a cliff between 3 % and 11 %:** 0.277 → 0.404, then flat to 100 %. 3 % is clearly worse (ΔF1 CI [−0.194, −0.099]).
+- **Scattered vs strip: no difference** (−0.009 AP, CI [−0.027, +0.036]). The literature's "scattered is better" does not show here.
+- **Self-training from the 3 % model does not help** (−0.019, CI [−0.019, +0.030]) and draws more cells on background (57 → 278). Contrast job 8 zero, where self-training from the stock 2×3×6 teacher helped (+0.044). The 3 % teacher misses most large cells (recall 0.42), so its pseudo-labels teach "large cell = background".
+- Coincidence worth stating: **learned-painter fake data alone (ft_d2, 0.277) = 3 annotated crops (0.277).**
+- v2_d2bg_low03 (fake pretraining → 3 %) was skipped as designed; re-submit job8_less after job 7 synth. It sits exactly at the cliff, so this is the most informative remaining arm.
+
+## E18 Job 7 synth (1536024 + resubmit 1537857; VAL 1+2 pooled, strict AP@0.5, PolyT 3×, recipe v2) + Harsha's two-stage seeds
+| run | AP@0.5 | AP@0.75 | recall S/M/L | outside | P strict | R |
+|---|---|---|---|---|---|---|
+| ft_d2 (old painter, ≥ 80 % tissue tiles) | 0.277 | 0.100 | 0.22 / 0.39 / 0.60 | 465 | 0.477 | 0.397 |
+| v2_d2bg (background-aware painter + edge tiles, synthetic only) | 0.264 | 0.102 | 0.15 / 0.34 / 0.64 | 390 | 0.527 | 0.345 |
+| v2_low10 (10 % strip) | 0.404 | 0.169 | 0.23 / 0.53 / 0.63 | 35 | 0.653 | 0.514 |
+| v2_d2bg_low10 (synthetic → 10 % strip) | 0.409 | 0.166 | 0.23 / 0.53 / 0.65 | 43 | 0.659 | 0.519 |
+| r3_tiles (all crops) | 0.401 | 0.196 | 0.16 / 0.48 / 0.75 | 100 | 0.735 | 0.470 |
+| v2_d2bg_real (synthetic → all crops) | 0.401 | 0.203 | 0.15 / 0.47 / 0.75 | 99 | 0.743 | 0.466 |
+
+- **Pre-registered rules: "no clear help" on both** (+0.005, CI [−0.007, +0.022]; −0.000, CI [−0.018, +0.014]). One seed each.
+- The background-aware painter did not improve synthetic-only (0.264 vs 0.277, CI [−0.051, +0.007]). It draws fewer cells on background (465 → 390) but recalls fewer cells.
+  - The audit says what still differs from real: fewer cells per tile (15 vs 26), bigger cells (eqd 44 vs 36) and fainter walls (edge contrast 1.13 vs 1.55–1.66).
+- The painter step and mesh slicing took 30 + 47 min on Hazel (callus mesh load 11 min).
+- **Harsha's two-stage, seeds 0–2 (NOTES 1:48 pm, two-pass, paired vs real_only_both same seed):** +0.038, +0.031, +0.003. Mean real_only_both 0.407 ± 0.011 vs cal_then_real_both 0.431 ± 0.016. His 11:31 am rule picks cal_then_real_both. His setup differs from ours: calibrated hand renderer, both channels, team optimizer (batch 1, 3,000 steps).
+- **Team reading:** two-stage pretraining is the only way synthetic data has helped anyone. The gain is small (~+0.02 mean, 2 of 3 seeds clear), and our single painter-based replication shows 0.000.
+
+## E19 Job 8 less re-submit (1538456): synthetic pretraining at 3 % annotation — first clear synthetic win
+| run | AP@0.5 | AP@0.75 | recall S/M/L | per sample (callus 1 / 2) |
+|---|---|---|---|---|
+| v2_low03 (3 real crops) | 0.277 | 0.106 | 0.05 / 0.34 / 0.42 | |
+| **v2_d2bg_low03 (synthetic-only v2_d2bg → the same 3 crops)** | **0.337** | 0.131 | 0.12 / 0.42 / 0.61 | 0.370 / 0.301 |
+| v2_low10 (9 crops, 11 % of cells) | 0.404 | 0.169 | 0.23 / 0.53 / 0.63 | 0.445 / 0.362 |
+
+- **Pre-registered rule met:** +0.060 AP (> nf 0.02), ΔF1 CI [+0.043, +0.102] (lenient-F1 CI; strict ignore-rule gap is small for both). One run.
+- Reading: synthetic pretraining recovers about half of the drop from 11 % to 3 % annotation (0.277 → 0.337, vs 0.404). Small, medium and large recall all rise.
+  - Where real data is plentiful (10 %, 100 %) it adds nothing (E18). Where real data is scarce it helps, consistent with the scout's note and Harsha's two-stage.
+- Needs replication: one 3 % pick (the top crop of each sample), one run. Next: different 3 % picks × {real only, synthetic → real}.
+
+## E20 Job 10: design + pre-registered rules (written 2026-10-24 ~15:50, BEFORE any job 10 result)
+- **rep1–3** replicate E19. For each seed k, draw 1 random team crop per DEV sample (≈ 3 %) and train the pair on exactly those crops:
+  - v2_r03_s{k} = real only;
+  - v2_d2bg_r03_s{k} = start from v2_d2bg, then those crops.
+  - **Rule:** "synthetic pretraining helps at 3 %" holds if the mean Δ over the 4 pairs (job 8's top-crop pair + seeds 1–3) is > 0.02 AP AND ≥ 3 of 4 pairs are positive. Strict CIs are reported per pair.
+- **both:** r3_tiles_both = recipe v2 on PolyT+DAPI.
+  - It is scored at 3× and with the best inference (2×3×6 merge, cellprob 1, flow 0.4, gap 2), next to PolyT r3_tiles re-scored identically.
+  - **Rule:** adopt PolyT+DAPI for our TEST candidate only if the best-inference Δ > 0 with the strict ΔF1 CI excluding 0. It writes the card `final_candidates/samarth_v2_both`.

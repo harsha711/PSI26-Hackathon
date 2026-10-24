@@ -84,19 +84,20 @@ def to_arrays(pairs):
 
 
 # ---------------------------------------------------------------- data
-def pairs(samples, f=io.F, stride=192, holdout=0.1, log=print):
+def pairs(samples, f=io.F, stride=192, holdout=0.1, log=print, **tile_kw):
     """Real DEV (image, mask) tiles split per sample into train and held-out bottom rows.
-    Training tiles that overlap the held-out rows are dropped. A sample that fails to load is skipped."""
+    Training tiles that overlap the held-out rows are dropped. A sample that fails to load is skipped.
+    tile_kw goes to cp.real_tiles (e.g. min_fg=0.2, min_cells=3 so the painter also sees background)."""
     from . import cp
     train, held = [], []
     for n in samples:
         try:
-            xs, ys, where = cp.real_tiles("callus", [n], f=f, stride=stride, channels="both", pos=True)
+            xs, ys, where = cp.real_tiles("callus", [n], f=f, stride=stride, channels="both", pos=True, **tile_kw)
         except Exception as e:
             log(f"!! callus_{n} failed to load ({e!r}); continuing without it")
             continue
         if not xs:
-            log(f"!! callus_{n}: no window is ≥ 90 % annotated; skipped")
+            log(f"!! callus_{n}: no window passes the tile rule {tile_kw or '(≥ 90 % annotated)'}; skipped")
             continue
         cut = sorted(y for _, y, _ in where)[int(len(where) * (1 - holdout))]
         tr = [(x, m) for x, m, (_, y, _) in zip(xs, ys, where) if y + SIZE <= cut]
