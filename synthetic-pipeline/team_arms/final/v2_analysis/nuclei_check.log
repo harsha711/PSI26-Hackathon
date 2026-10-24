@@ -1,0 +1,44 @@
+== nuclei: sigma 2, min distance 6 px (2x grid), threshold 1.0 x Otsu
+  callus_1: 983 nuclei (95% inside GT cells, GT cells 1240)
+     GT matched    n= 679  nuclei 0/1/2/3+: 0.94 0.03 0.01 0.02
+     GT missed     n= 253  nuclei 0/1/2/3+: 0.85 0.06 0.02 0.08
+     pred TP       n= 679  nuclei 0/1/2/3+: 0.93 0.04 0.01 0.02
+     pred merge-FP n=  43  nuclei 0/1/2/3+: 0.95 0.02 0.00 0.02
+  callus_2: 942 nuclei (97% inside GT cells, GT cells 1081)
+     GT matched    n= 589  nuclei 0/1/2/3+: 0.95 0.03 0.01 0.01
+     GT missed     n= 239  nuclei 0/1/2/3+: 0.83 0.01 0.03 0.13
+     pred TP       n= 589  nuclei 0/1/2/3+: 0.95 0.02 0.02 0.02
+     pred merge-FP n=  22  nuclei 0/1/2/3+: 1.00 0.00 0.00 0.00
+== nuclei: sigma 3, min distance 8 px (2x grid), threshold 1.0 x Otsu
+  callus_1: 508 nuclei (93% inside GT cells, GT cells 1240)
+     GT matched    n= 679  nuclei 0/1/2/3+: 0.94 0.04 0.01 0.02
+     GT missed     n= 253  nuclei 0/1/2/3+: 0.87 0.04 0.02 0.08
+     pred TP       n= 679  nuclei 0/1/2/3+: 0.94 0.04 0.01 0.02
+     pred merge-FP n=  43  nuclei 0/1/2/3+: 0.95 0.02 0.00 0.02
+  callus_2: 544 nuclei (96% inside GT cells, GT cells 1081)
+     GT matched    n= 589  nuclei 0/1/2/3+: 0.96 0.02 0.01 0.01
+     GT missed     n= 239  nuclei 0/1/2/3+: 0.84 0.03 0.02 0.12
+     pred TP       n= 589  nuclei 0/1/2/3+: 0.96 0.02 0.01 0.01
+     pred merge-FP n=  22  nuclei 0/1/2/3+: 1.00 0.00 0.00 0.00
+== nuclei: sigma 2, min distance 6 px (2x grid), threshold 0.7 x Otsu
+  callus_1: 1136 nuclei (92% inside GT cells, GT cells 1240)
+     GT matched    n= 679  nuclei 0/1/2/3+: 0.89 0.06 0.02 0.03
+     GT missed     n= 253  nuclei 0/1/2/3+: 0.80 0.08 0.04 0.09
+     pred TP       n= 679  nuclei 0/1/2/3+: 0.89 0.06 0.02 0.03
+     pred merge-FP n=  43  nuclei 0/1/2/3+: 0.84 0.09 0.02 0.05
+  callus_2: 1022 nuclei (94% inside GT cells, GT cells 1081)
+     GT matched    n= 589  nuclei 0/1/2/3+: 0.93 0.04 0.02 0.02
+     GT missed     n= 239  nuclei 0/1/2/3+: 0.80 0.04 0.02 0.14
+     pred TP       n= 589  nuclei 0/1/2/3+: 0.94 0.03 0.01 0.02
+     pred merge-FP n=  22  nuclei 0/1/2/3+: 0.95 0.05 0.00 0.00
+== nuclei: sigma 4, min distance 12 px (2x grid), threshold 1.0 x Otsu
+  callus_1: 240 nuclei (90% inside GT cells, GT cells 1240)
+     GT matched    n= 679  nuclei 0/1/2/3+: 0.95 0.04 0.01 0.00
+     GT missed     n= 253  nuclei 0/1/2/3+: 0.86 0.06 0.02 0.05
+     pred TP       n= 679  nuclei 0/1/2/3+: 0.94 0.03 0.01 0.01
+     pred merge-FP n=  43  nuclei 0/1/2/3+: 0.95 0.02 0.00 0.02
+  callus_2: 265 nuclei (93% inside GT cells, GT cells 1081)
+     GT matched    n= 589  nuclei 0/1/2/3+: 0.96 0.02 0.01 0.01
+     GT missed     n= 239  nuclei 0/1/2/3+: 0.85 0.04 0.03 0.08
+     pred TP       n= 589  nuclei 0/1/2/3+: 0.96 0.02 0.01 0.01
+     pred merge-FP n=  22  nuclei 0/1/2/3+: 1.00 0.00 0.00 0.00

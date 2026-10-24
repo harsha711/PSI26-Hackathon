@@ -1,0 +1,56 @@
+  results = [sum_labels(input * grids[dir].astype(float), labels, index) / normalizer
+{"sample": 1, "n_gt": 1240, "n_pred": 824, "tp": 679, "fn": 561, "fp": 145, "gt_fg_frac": 0.31454225, "pred_fg_on_gt_bg": 0.032659232899131654, "fn_missed": 253, "fn_merged": 209, "fn_split": 34, "fn_boundary": 65, "fp_background": 7, "fp_merge": 43, "fp_fragment": 72, "fp_boundary": 23, "src2_tp": 58, "src2_fp": 35, "src3_tp": 482, "src3_fp": 94, "src6_tp": 139, "src6_fp": 16, "gt_hist": [19, 9, 100, 664, 375, 73], "gt_hist_matched": [0, 1, 27, 345, 237, 69], "fn_by_size_cause": {"missed": [1, 3, 22, 148, 78, 1], "merged": [16, 4, 42, 116, 30, 1], "split": [2, 1, 4, 17, 10, 0], "boundary": [0, 0, 5, 38, 20, 2]}}
+{"sample": 2, "n_gt": 1081, "n_pred": 856, "tp": 589, "fn": 492, "fp": 267, "gt_fg_frac": 0.31493916666666666, "pred_fg_on_gt_bg": 0.04857813667130639, "fn_missed": 239, "fn_merged": 129, "fn_split": 44, "fn_boundary": 80, "fp_background": 20, "fp_merge": 22, "fp_fragment": 173, "fp_boundary": 52, "src2_tp": 43, "src2_fp": 89, "src3_tp": 405, "src3_fp": 163, "src6_tp": 141, "src6_fp": 15, "gt_hist": [39, 12, 55, 530, 346, 99], "gt_hist_matched": [0, 2, 13, 281, 204, 89], "fn_by_size_cause": {"missed": [3, 3, 20, 134, 72, 7], "merged": [32, 7, 18, 58, 12, 2], "split": [2, 0, 2, 23, 17, 0], "boundary": [2, 0, 2, 34, 41, 1]}}
+
+POOLED  GT=2321 pred=1680  TP=1268 FP=412 FN=1053  AP50=0.464
+FN causes: {'missed': 492, 'merged': 338, 'split': 78, 'boundary': 145}
+FP causes: {'background': 27, 'merge': 65, 'fragment': 245, 'boundary': 75}
+by source scale (TP/FP): {2: (101, 124), 3: (887, 257), 6: (280, 31)}
+GT size hist [0,1k,2.5k,5k,20k,100k,inf]: [58, 21, 155, 1194, 721, 172]  matched: [0, 3, 40, 626, 441, 158]
+  FN missed    by size: [4, 6, 42, 282, 150, 8]
+  FN merged    by size: [48, 11, 60, 174, 42, 3]
+  FN split     by size: [4, 1, 6, 40, 27, 0]
+  FN boundary  by size: [2, 0, 7, 72, 61, 3]
+
+WHAT-IF (AP50 if this were fixed perfectly):
+  drop all background FPs:          0.469
+  drop all fragment FPs:            0.510
+  merged FNs found (merge FPs gone): 0.602
+  missed FNs found:                 0.644
+  boundary FNs fixed:               0.532
+  sample 1: GT labels cover 0.31 of the image; 0.03 of predicted cell pixels lie on unlabelled GT pixels
+  sample 2: GT labels cover 0.31 of the image; 0.05 of predicted cell pixels lie on unlabelled GT pixels
+
+PRED FEATURES (median [p10, p90])  TP vs background-FP vs other-FP:
+  area     TP       n= 1268   19348.00 [  7473.60, 124800.80]
+  area     bgFP     n=   27   69760.00 [ 13648.00, 157958.40]
+  area     otherFP  n=  385    9628.00 [  2284.00,  38848.00]
+  mean_cp  TP       n= 1268       6.50 [     4.62,      7.36]
+  mean_cp  bgFP     n=   27       2.32 [     1.48,      4.83]
+  mean_cp  otherFP  n=  385       6.54 [     4.88,      7.57]
+  mean_img TP       n= 1268       0.43 [     0.28,      0.60]
+  mean_img bgFP     n=   27       0.29 [     0.23,      0.37]
+  mean_img otherFP  n=  385       0.50 [     0.34,      1.41]
+  d_gt     TP       n= 1268       0.00 [     0.00,      0.00]
+  d_gt     bgFP     n=   27      96.54 [    46.49,    272.18]
+  d_gt     otherFP  n=  385       0.00 [     0.00,      0.00]
+
+FILTER RULES (drop predictions with feature < cut): pooled AP50, then sample 1 / sample 2
+  mean_cp  <    0.50: 0.464   (0.490 / 0.437)
+  mean_cp  <    1.00: 0.463   (0.490 / 0.436)
+  mean_cp  <    1.50: 0.463   (0.490 / 0.435)
+  mean_cp  <    2.00: 0.462   (0.490 / 0.434)
+  mean_cp  <    2.50: 0.461   (0.486 / 0.434)
+  mean_cp  <    3.00: 0.456   (0.480 / 0.431)
+  mean_cp  <    4.00: 0.442   (0.470 / 0.413)
+  mean_img <    0.02: 0.464   (0.490 / 0.437)
+  mean_img <    0.05: 0.464   (0.490 / 0.437)
+  mean_img <    0.08: 0.464   (0.490 / 0.437)
+  mean_img <    0.10: 0.464   (0.490 / 0.437)
+  mean_img <    0.15: 0.464   (0.490 / 0.437)
+  mean_img <    0.20: 0.462   (0.490 / 0.432)
+  area     <  100.00: 0.464   (0.490 / 0.437)
+  area     <  200.00: 0.464   (0.491 / 0.437)
+  area     <  400.00: 0.465   (0.491 / 0.439)
+  area     <  800.00: 0.466   (0.491 / 0.440)
+  area     < 1500.00: 0.468   (0.491 / 0.444)

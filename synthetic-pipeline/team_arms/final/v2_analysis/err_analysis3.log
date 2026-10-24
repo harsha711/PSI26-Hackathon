@@ -1,0 +1,28 @@
+callus_1 f=2 ft=0.0: 5071 cells
+callus_1 f=2 ft=0.8: 1888 cells
+callus_1 f=2 ft=1.2: 3912 cells
+callus_1 f=2 ft=0.4: 803 cells
+callus_1 f=3 ft=0.0: 2288 cells
+callus_1 f=3 ft=0.8: 1449 cells
+callus_1 f=3 ft=1.2: 2211 cells
+callus_1 f=3 ft=0.4: 723 cells
+callus_2 f=2 ft=0.0: 5832 cells
+callus_2 f=2 ft=0.8: 2159 cells
+callus_2 f=2 ft=1.2: 4726 cells
+callus_2 f=2 ft=0.4: 822 cells
+callus_2 f=3 ft=0.0: 2645 cells
+callus_2 f=3 ft=0.8: 1522 cells
+callus_2 f=3 ft=1.2: 2391 cells
+callus_2 f=3 ft=0.4: 722 cells
+[recover f=3 ft=1.2 cover=0.8] added=2231 TP=1438 FP=2473 FN=883 AP50=0.300 AP75=0.143 per-sample [0.345, 0.259]
+[recover f=3 ft=0.0 cover=0.6] added=2414 TP=1442 FP=2652 FN=879 AP50=0.290 AP75=0.138 per-sample [0.338, 0.248]
+[recover f=3 ft=0.8 cover=0.8] added=1109 TP=1430 FP=1359 FN=891 AP50=0.389 AP75=0.179 per-sample [0.431, 0.348]
+[recover f=3 ft=0.8 cover=0.6] added=1137 TP=1434 FP=1383 FN=887 AP50=0.387 AP75=0.178 per-sample [0.431, 0.345]
+[recover f=3 ft=1.2 cover=0.6] added=2306 TP=1442 FP=2544 FN=879 AP50=0.296 AP75=0.141 per-sample [0.342, 0.256]
+[recover f=3 ft=0.0 cover=0.8] added=2333 TP=1438 FP=2575 FN=883 AP50=0.294 AP75=0.140 per-sample [0.342, 0.251]
+[recover f=2 ft=0.0 cover=0.8] added=4541 TP=1435 FP=4786 FN=886 AP50=0.202 AP75=0.101 per-sample [0.244, 0.168]
+[recover f=2 ft=0.0 cover=0.6] added=4803 TP=1439 FP=5044 FN=882 AP50=0.195 AP75=0.098 per-sample [0.234, 0.164]
+[recover f=2 ft=0.8 cover=0.8] added=1645 TP=1431 FP=1894 FN=890 AP50=0.340 AP75=0.161 per-sample [0.381, 0.301]
+[recover f=2 ft=0.8 cover=0.6] added=1715 TP=1435 FP=1960 FN=886 AP50=0.335 AP75=0.159 per-sample [0.376, 0.297]
+[recover f=2 ft=1.2 cover=0.6] added=4428 TP=1439 FP=4669 FN=882 AP50=0.206 AP75=0.102 per-sample [0.241, 0.176]
+[recover f=2 ft=1.2 cover=0.8] added=4199 TP=1435 FP=4444 FN=886 AP50=0.212 AP75=0.105 per-sample [0.25, 0.18]

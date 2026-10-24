@@ -1,0 +1,33 @@
+[final] dino_s0        TTA=1 cellprob=+0.0 flow=0.4: AP50=0.464 AP75=0.233 recall S/M/L=0.18/0.56/0.92
+
+BEST on validation: dino_s0 TTA=1 cellprob=0.0 flow=0.4 AP50=0.464 AP75=0.233
+[final] pretrain               TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.464 AP75=0.231 recall S/M/L=0.21/0.56/0.94
+[final] seed1                  TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.457 AP75=0.226 recall S/M/L=0.17/0.54/0.91
+[final] ens_s0s1               TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.461 AP75=0.229 recall S/M/L=0.18/0.55/0.91
+[final] ens_s0s1_pt            TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.462 AP75=0.232 recall S/M/L=0.19/0.55/0.91
+
+BEST on validation: pretrain TTA=1 cellprob=0.0 flow=0.4 AP50=0.464 AP75=0.231
+[final] seed2                  TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.462 AP75=0.234 recall S/M/L=0.19/0.55/0.93
+[final] ens3_real              TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.461 AP75=0.236 recall S/M/L=0.18/0.55/0.92
+[final] ens4_real_pt           TTA=1 cellprob=+0.0 flow=0.4 niter=200: AP50=0.464 AP75=0.234 recall S/M/L=0.19/0.55/0.92
+
+BEST on validation: ens4_real_pt TTA=1 cellprob=0.0 flow=0.4 AP50=0.464 AP75=0.234
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.464 AP75=0.233 recall S/M/L=0.18/0.56/0.92 per-sample [0.49, 0.437]
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=2000: AP50=0.469 AP75=0.235 recall S/M/L=0.18/0.56/0.92 per-sample [0.491, 0.445]
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=3000: AP50=0.471 AP75=0.236 recall S/M/L=0.18/0.56/0.92 per-sample [0.491, 0.449]
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.472 AP75=0.237 recall S/M/L=0.17/0.56/0.92 per-sample [0.49, 0.453]
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=5000: AP50=0.471 AP75=0.237 recall S/M/L=0.16/0.56/0.92 per-sample [0.487, 0.454]
+[final] adit_v1                TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=6000: AP50=0.470 AP75=0.237 recall S/M/L=0.15/0.55/0.92 per-sample [0.486, 0.454]
+[final] clahe                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.464 AP75=0.229 recall S/M/L=0.20/0.56/0.94 per-sample [0.488, 0.44]
+[final] clahe                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.474 AP75=0.234 recall S/M/L=0.18/0.56/0.94 per-sample [0.489, 0.458]
+[final] gauss                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.440 AP75=0.223 recall S/M/L=0.15/0.51/0.92 per-sample [0.448, 0.431]
+[final] gauss                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.444 AP75=0.226 recall S/M/L=0.13/0.51/0.92 per-sample [0.446, 0.441]
+[final] ens_plain_clahe        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.467 AP75=0.235 recall S/M/L=0.19/0.56/0.94 per-sample [0.491, 0.442]
+[final] ens_plain_clahe        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.476 AP75=0.240 recall S/M/L=0.18/0.56/0.94 per-sample [0.491, 0.46]
+[final] ens_plain_gauss        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.446 AP75=0.228 recall S/M/L=0.16/0.53/0.91 per-sample [0.464, 0.427]
+[final] ens_plain_gauss        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.453 AP75=0.231 recall S/M/L=0.14/0.53/0.91 per-sample [0.466, 0.438]
+[final] ens_all3               TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=0: AP50=0.453 AP75=0.226 recall S/M/L=0.17/0.54/0.92 per-sample [0.468, 0.436]
+[final] ens_all3               TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000: AP50=0.460 AP75=0.230 recall S/M/L=0.15/0.54/0.92 per-sample [0.47, 0.45]
+[final] plain                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.476 AP75=0.237 recall S/M/L=0.18/0.56/0.93 per-sample [0.494, 0.458]
+[final] clahe                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.478 AP75=0.234 recall S/M/L=0.18/0.57/0.95 per-sample [0.494, 0.461]
+[final] ens_plain_clahe        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.481 AP75=0.240 recall S/M/L=0.18/0.57/0.94 per-sample [0.497, 0.464]

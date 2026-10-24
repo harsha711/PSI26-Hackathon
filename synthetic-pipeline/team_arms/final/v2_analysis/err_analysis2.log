@@ -1,0 +1,22 @@
+GT CELL FEATURES (2x grid)
+  sample 1 matched  n= 679  cellprob median   6.44 [p10   4.72, p90   7.30]  share of pixels with cellprob>0 1.00  PolyT 0.47
+  sample 1 missed   n= 253  cellprob median   5.47 [p10   2.96, p90   6.82]  share of pixels with cellprob>0 1.00  PolyT 0.57
+  sample 1 matched pairs: pred/GT area median 1.03 [p10 0.81, p90 1.38]
+  sample 2 matched  n= 589  cellprob median   6.64 [p10   4.48, p90   7.45]  share of pixels with cellprob>0 1.00  PolyT 0.40
+  sample 2 missed   n= 239  cellprob median   5.47 [p10   3.48, p90   6.65]  share of pixels with cellprob>0 1.00  PolyT 0.50
+  sample 2 matched pairs: pred/GT area median 1.01 [p10 0.77, p90 1.27]
+[recover      a=2 b=-1.0] added=   0 AP50=0.464 AP75=0.233 per-sample [0.49, 0.437]
+[recover      a=2 b=-2.0] added=   1 AP50=0.464 AP75=0.233 per-sample [0.49, 0.437]
+[recover      a=2 b=-3.0] added=   2 AP50=0.464 AP75=0.233 per-sample [0.49, 0.437]
+[grow         a=5 b=0] added=   0 AP50=0.461 AP75=0.199 per-sample [0.48, 0.442]
+[recover      a=3 b=-1.0] added=   3 AP50=0.464 AP75=0.233 per-sample [0.49, 0.437]
+[grow         a=2 b=0] added=   0 AP50=0.464 AP75=0.218 per-sample [0.487, 0.44]
+[grow         a=1 b=0] added=   0 AP50=0.465 AP75=0.224 per-sample [0.49, 0.439]
+[recover      a=3 b=-2.0] added=   1 AP50=0.464 AP75=0.233 per-sample [0.49, 0.438]
+[grow         a=3 b=0] added=   0 AP50=0.463 AP75=0.212 per-sample [0.486, 0.439]
+[grow         a=8 b=0] added=   0 AP50=0.456 AP75=0.183 per-sample [0.473, 0.438]
+[recover      a=3 b=-3.0] added=   3 AP50=0.464 AP75=0.233 per-sample [0.49, 0.437]
+[recover+grow a=2 b=-1.0] added=   3 AP50=0.464 AP75=0.218 per-sample [0.487, 0.44]
+[recover+grow a=2 b=-2.0] added=   1 AP50=0.464 AP75=0.218 per-sample [0.487, 0.441]
+[recover+grow a=3 b=-1.0] added=   3 AP50=0.463 AP75=0.211 per-sample [0.486, 0.439]
+[recover+grow a=3 b=-2.0] added=   1 AP50=0.463 AP75=0.212 per-sample [0.486, 0.44]
