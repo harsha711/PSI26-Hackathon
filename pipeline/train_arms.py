@@ -64,7 +64,17 @@ p.add_argument('--skip-eval', action='store_true', help='train only (smoke tests
 p.add_argument('--wait-hours', type=float, default=3.0, help='max wait for synthetic sets still being built')
 p.add_argument('--init-model', default='', help='start from this fine-tuned model instead of stock Cellpose-SAM '
                '(two-stage runs: synthetic first, then real; added Sat Oct 24 for the Brev lanes)')
+p.add_argument('--wait-file', default='', help="block until this file exists (e.g. the stage-1 run's summary.json, "
+               'written only after it finished and was scored), at most --wait-hours')
 args = p.parse_args()
+
+if args.wait_file:
+    _t0 = time.time()
+    while not os.path.exists(args.wait_file):
+        if time.time() - _t0 > args.wait_hours * 3600:
+            sys.exit(f'timed out waiting for {args.wait_file}')
+        print(f'waiting for {args.wait_file}', flush=True)
+        time.sleep(60)
 
 rng = np.random.default_rng(args.seed)
 torch.manual_seed(args.seed)

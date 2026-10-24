@@ -13,3 +13,12 @@
 --name real_only_both_s1b --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
 # appended 11:47 am: old-geometry seed 2 for the geometry test (moved here from lane D)
 --name synth_v3_plus_real_both_s2 --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+--name synth_v3edge_plus_real_both --channels polyt+dapi --synth data/synth_v3edge_tissue:300 --synth data/synth_v3edge_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:58 pm EDT (main agent): seed 1 of calg2_then_real_both (waits for calg2_only_both in lane B)
+--name calg2_then_real_both_s1 --init-model runs/calg2_only_both/models/calg2_only_both --wait-file runs/calg2_only_both/summary.json --wait-hours 2.5 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 1:45 pm Sat (Claude Code; proposed 12:25 pm): more paired seeds of the headline (seed 2 showed no gain at 3x),
+# then the appearance ablation for pretraining on pixel-identical masks (naive vs v3 vs pix2pix; flat shading here).
+--name real_only_both_s3 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 3
+--name real_only_both_s4 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 4
+--name naive_only_both --synth data/naive_tissue:300 --synth data/naive_sections:300 --channels polyt+dapi --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name naive_then_real_both --init-model runs/naive_only_both/models/naive_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

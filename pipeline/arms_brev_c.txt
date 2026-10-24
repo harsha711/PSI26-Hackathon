@@ -9,3 +9,5 @@
 --name synth_v3g2_only_both --channels polyt+dapi --synth data/synth_v3g2_tissue:300 --synth data/synth_v3g2_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
 # ablation (Codex: keep separate): warped DEV masks rendered with v3, 50% real
 --name synth_v3ra_plus_real_both --channels polyt+dapi --synth data/synth_v3ra:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:45 pm Sat (Claude Code): new geometry as pretraining (after synth_v3g2_only_both above); pair: v3_then_real_both
+--name v3g2_then_real_both --init-model runs/synth_v3g2_only_both/models/synth_v3g2_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

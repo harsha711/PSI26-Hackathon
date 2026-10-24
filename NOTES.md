@@ -1,5 +1,5 @@
 # Team 4 live notes
-_Last updated: Sat Oct 24, 12:45 pm EDT_
+_Last updated: Sat Oct 24, 1:57 pm EDT_
 
 Plain-language notes for Harsha. Written by the scribe agent until 10:07 pm; since then kept up by the main agent.
 All times are EDT (the VM clock is UTC, which is 4 hours ahead).
@@ -9,6 +9,9 @@ We fine-tune Cellpose-SAM on them and aim to segment real callus images better t
 Judging: 50-point rubric at 11:30 am Sunday, presentation at 1 pm.
 
 ## Right now (12:45 pm Sat)
+- **Association ablation (added 1:22 pm):** fixed tissue-edge cue adjustment improved matched-mask DEV DAPI edge contrast;
+  `synth_v3edge_plus_real_both` is queued on Brev lane A behind old-geometry seed 2. It is exploratory and cannot change
+  the frozen final-test selection rule. Details and limitations in the 1:22 pm Timeline entry.
 - **VM:** cal_then_real_both_s1 (started 12:12, done ~12:56 pm) → cal_then_real_both_s2 (~1:45 pm), window `train`,
   `scripts/arms_v3.txt`. After that the VM GPU stays free for the final test. Live: `ssh hack04 'cat ~/psi_work/STATUS.md'`.
 - **Brev A100 (`rolling-emerald-constrictor`; Harsha: never idle; AGENTS.md "Brev A100"):**
@@ -90,6 +93,159 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
     All four were killed for lack of RAM (see Timeline 10:18 pm – 12:20 am); no results from those attempts.
 
 ## Timeline (newest first)
+- **1:57 pm** **Two helper agents started (Harsha: offload work), both read-only:**
+  - (1) collect every validation result from the VM and Brev into `pipeline/results_val.csv` plus slide plots
+    (`pipeline/figs/val_ap_by_recipe.png`, `val_paired_diffs.png`, `val_size_recall.png`; numbers only, no images);
+  - (2) Codex follow-up on the laptop, DEV 9, 3, 4 and spares 6, 10 only: which local factors explain real cell-edge
+    appearance and whether v3 reproduces them (`pipeline/assoc_local.py`, summary in `localwork/assoc_local/SUMMARY.md`).
+  Neither touches queues, test data or these notes.
+- **1:55 pm** **Checked Codex's point** ("the missing piece may include sample-level imaging or biological context,
+  beyond any single edge parameter"). Read-only, laptop CPU, existing statistics. Scripts: `pipeline/assoc_levels.py`,
+  `pipeline/assoc_scene.py`. Inputs: `localwork/real_dev/windows_*.json` and Brev `~/localwork/assoc_probe/paired_v3.json`.
+  - *Real crops* (421 windows of DEV 9, 3, 4 and spares 6, 10; 23 appearance statistics): the share of variance between
+    samples has a median of **0.09**.
+    - Highest: PolyT cell brightness 0.36, DAPI–PolyT correlation 0.33, PolyT glow 0.30, PolyT wall band 0.24, DAPI wall
+      band 0.20. Most DAPI statistics are ≤ 0.10.
+    - So most variation is crop to crop within a sample. The statistics are relative, so exposure differences are
+      invisible by design.
+  - *Edge gap* (v3 minus real, same real masks): the per-sample mean is too dark in 3, 4, 6, 9 (−0.21 to −0.53, medium
+    DAPI) and near zero in 10 (−0.08 / +0.05). Correcting per sample removes little error beyond one global shift. Mean
+    per-crop error:
+    - DAPI medium edges: 0.318 uncorrected, 0.252 global, **0.245** per sample (leave-one-out);
+    - DAPI large edges: 0.250, 0.244, 0.302;
+    - PolyT medium: 0.245, 0.217, 0.223.
+  - *Simple crop descriptors* (tissue coverage, number of edge cells, edge pixels) do not explain the remaining error:
+    within-sample |Spearman| ≤ 0.33, n 23–27, none significant.
+  - **Reading:** "beyond any single edge parameter" holds. "Sample-level" holds only in part: real sample differences exist,
+    but most of the mismatch varies within samples and is not explained by coverage or edge count.
+    - Inference, not tested: local factors we do not measure (focus, local staining, cell state, distance to the tissue
+      surface) matter more.
+    - A per-sample style setting would help little. Learning appearance from the local mask layout (the diffusion model has
+      the best mask fidelity, 0.31 vs v3 0.19), or drawing whole real statistic vectors per crop, fits the data better.
+  - Small n (2–8 probe crops per sample and size bin), so these are rough. Whether appearance matters for training at all
+    is what the naive / v3 / pix2pix pretraining runs test (~3–4 pm).
+- **1:50 pm** **Freeze withdrawn (Harsha: "dont freeze it, we are still working on it").** No final test started; our
+  code has read no test data. I had already written the freeze (Decisions) and opened Adit's test numbers at 1:49 pm, so
+  those numbers are now seen before our choice; noted in Decisions for disclosure. Copies of real_only_both_s1b and _s2 to the
+  VM continue (harmless; md5-checked). Brev queues unchanged.
+- **1:48 pm** **Two-stage paired comparison, seeds 0–2: all three positive, so the 11:31 am rule picks cal_then_real_both**
+  (freeze drafted, then withdrawn at 1:50 pm; see above).
+  - Two-pass AP@0.5, cal_then_real_both minus real_only_both, same seed (same draws):
+    s0 0.450 − 0.412 = **+0.038**; s1 0.426 − 0.395 = **+0.031**; s2 0.4185 − 0.4152 = **+0.003**; mean **+0.024**.
+  - Seed 2 at 3x: 0.406 vs 0.406 (cal_then_real_both_s2, VM: AP@0.75 0.196; recall S/M/L 0.11/0.48/0.76; two-pass at
+    ≥ 100k). The gain shrinks across seeds, so it is small and uncertain; the rule still picks it (mean positive, same
+    sign three times).
+  - **Other results that arrived 1:00–1:45 pm** (3x; two-pass with its best threshold):
+    - geometry test, mixed 50% real: old v3 seed 1 **0.362 / 0.376**; old v3 seed 2 **0.363** (two-pass pending); new v3g2
+      seed 1 **0.377** (two-pass pending); new v3g2 seed 0 two-pass 0.364. Paired so far (new − old): s0 −0.008 at 3x and
+      two-pass, s1 +0.015 at 3x. Seed 2 of the new geometry runs on lane C (~2:05 pm).
+    - synth_v2b_plus_real_both_s1 **0.366 / 0.379** (seed 0: 0.376 / 0.384).
+    - real_only_both_s1b two-pass 0.395; real_only_both_e60 two-pass 0.411; v2b_then_real_both two-pass **0.422**;
+      cal_plus_real_both_rf80m two-pass 0.390.
+  - **This session was paused ~12:50–1:40 pm; another agent session worked meanwhile** (Timeline 1:05–2:00 pm: hybrid check,
+    edge-cue ablation, calg2). Its "1:45 pm" and "2:00 pm" labels were written before those times.
+  - **Appended at 1:44 pm** (my 12:25 pm proposal; it sits behind that session's calg2 lines):
+    - lane A: real_only_both_s3, s4 → naive_only_both → naive_then_real_both;
+    - lane B: cal_then_real_both_s3, s4 → v3_then_real_both;
+    - lane C: v3g2_then_real_both;
+    - lane D: p2p_only_both → p2p_then_real_both.
+    The naive, v3 and pix2pix sets share pixel-identical masks (checked 12:45 pm), so the pretraining comparison differs
+    only in appearance. Report only; the frozen choice does not change. Laptop queue copies synced from Brev (md5 match).
+- **~1:47 pm** **Two-stage seed 2: no gain.** VM cal_then_real_both_s2 0.406 at 3x / **0.4185** two-pass (≥ 100k; AP@0.75
+  0.196; recall S/M/L 0.11/0.48/0.76) vs real_only_both_s2 0.406 / **0.4152**.
+  - Paired two-pass differences, seeds 0 / 1 / 2: **+0.038 / +0.031 / +0.003**, mean **+0.024** (sd 0.018; paired t ≈ 2.3,
+    df 2, p ≈ 0.15 two-sided: suggestive, not significant).
+  - **The 11:31 am rule's condition is met for cal_then_real_both** (mean > 0, all three the same sign). Not frozen yet: the
+    rule allows candidates with three seeds by ~4 pm, and freezing is Harsha's call. **Harsha (~1:50 pm): wait until ~4 pm,
+    then freeze by the rule.** Adit's test numbers stay closed until then.
+  - calg2 sets built: tissue 300 / 2,121 (14.1%), sections 300 / 2,868 (10.5%); originals 12.7% / 9.6%. calg2_only_both
+    started on lane B at 1:52 pm; fine-tunes ~2:50–3:30 pm (estimates).
+  - (Clock labels of this session's 1:33–1:47 pm entries corrected at 1:58 pm; they had been written ahead of the real time.)
+- **~1:40 pm** **calg2 runs queued on Brev; generative variant 2 started.**
+  - Threshold: Harsha 1:50 pm, proceed; stop only below the original sets' rate (~10%). Geometry v2 tissue accepted 14%,
+    sections ~11% partway (original 12.7% / 9.6%).
+  - `train_arms.py` gains `--wait-file PATH` (block until the file exists, at most `--wait-hours`). Brev md5 02ed46cc…; VM
+    still 48b5cc23… (it doesn't need the flag). Tested on Brev: missing file → "timed out", exit 1; existing file → normal
+    dry run.
+  - Appended (all chains alive, files ended in a newline): lane B calg2_only_both (waits for the sets) → calg2_then_real_both
+    (seed 0); lane A calg2_then_real_both_s1; lane D calg2_then_real_both_s2. The fine-tunes wait for
+    `runs/calg2_only_both/summary.json` (≤ 2.5 h). Pairs: cal_then_real_both seeds 0, 1, 2 (only the geometry differs).
+  - Generative variant 2 (Brev tmux `geneta`, log `logs/check_eta1.log`, `check_eta1.json`, ~2:30 pm): stochastic
+    sampling `--eta 1.0` for ddpm_dev, hyb35, hyb50 (+ v3 reference). Same tiles, judge and pass rule as 1:05 pm (PolyT
+    noise ≤ 2× real, KS median ≤ v3, judge > v3).
+- **~1:33 pm** **Calibrated appearance on geometry v2: build started** (Harsha OK 1:40 pm: build, pretrain, fine-tune
+  seeds 0–2 on Brev; report only, 11:31 am rule unchanged; keep trying generative variants in spare GPU time).
+  - Brev tmux `calg2`, log `logs/calg2.log` → `~/psi_work/data/synth_calg2_{tissue,sections}`. Same `calibrate_synth.py`
+    arguments as `synth_cal_*` (from its `calibration_summary.json`) except `--masks` (laptop `localwork/geo2/`, uploaded,
+    md5 of all 100 masks matches) and `--mask-zoom 1.0` (geo2 masks are already zoomed: tissue 2731² = 2048 × 4/3, as
+    for synth_v3g2). `stat_range_check.json` copied to Brev (md5 42904caa…).
+  - **Stop threshold corrected:** the agreed "stop if acceptance < 20%" was mis-set (taken from a looser trial rule, 60%).
+    The original calibrated builds accepted 12.7% (tissue) and 9.6% (sections). Geometry v2 tissue runs at 14%, so no
+    worse. Build left running (CPU only); training not queued until Harsha confirms.
+- **1:20 pm** **Hybrid (v3 + diffusion refinement) FAILS the pre-set rule; not trained.** `check_hybrid.json`, 94 tiles.
+  - Setup check passed: the v3 row reproduces 12:46 exactly (KS median 0.32, judge 0.188). C2ST 0.92 vs 0.90 because patch
+    positions draw from a shared RNG that the dropped ddpm variants no longer consume.
+  - KS median / PolyT noise ratio (bg, cell) / DAPI noise ratio / judge pooled AP@0.5: v3 0.32 / 1.23, 1.43 / 0.56, 0.83 /
+    0.188; hyb20 0.35 / 0.49, 0.51 / 0.19, 0.22 / 0.179; hyb35 0.35 / 0.66, 0.65 / 0.16, 0.20 / 0.178; hyb50 0.31 / 0.88,
+    0.90 / 0.18, 0.23 / 0.181.
+  - Fails on the judge at every strength (≤ v3). Refinement over-smooths (DAPI noise ~0.2× real). The diffusion model's
+    better borders in pure sampling (0.309) do not carry over: with SDEdit the layout, and so the border difficulty,
+    stays v3's (inference from the judge numbers).
+- **1:22 pm** **Image-mask association probe: tissue-edge cue mismatch and fixed ablation queued.** Harsha asked to test whether
+  correct *relationships* between geometry and appearance improve realism and segmentation. `association_probe.py` rendered v3
+  on the **same real masks** as 12 real 512²/3x crops from each of DEV 9, 3, 4 and inspected spares 6, 10 (60 paired crops;
+  no VAL/TEST read). Measured cell-background edge minus 4–8 px cell interior after per-crop p1–p99 normalisation, stratified
+  by medium/large size. On DEV, DAPI v3 edge contrast was too low by 0.20–0.31 units in each sample/size category; mean
+  absolute *sample-size mean* gap across those six groups = **0.255**. Cell-cell contact differences were much less consistent.
+  - Fixed diagnostic intervention `edge_assoc.py`: brighten only the cell-background edge with a 3 px decay, +0.20 DAPI and
+    +0.12 PolyT of each channel's p1–p99 range. On identical masks, DEV DAPI edge gap of the *group means* fell
+    **0.255 → 0.062**; inspected
+    spare 6 improved **0.379 → 0.186**, spare 10 worsened **0.063 → 0.177**. This is a measured conditional-statistic
+    improvement on DEV, **not** proof of greater overall realism; the spare-10 reversal shows sample heterogeneity.
+    Crucial stricter check: mean absolute **per-crop** DAPI edge error on sample 4 worsened **0.258 → 0.282**, even though
+    its group mean improved. A fixed edge boost misses scene-to-scene variation. Other per-crop errors: sample 3
+    0.277 → 0.147, sample 9 0.333 → 0.213, spare 6 0.476 → 0.381, spare 10 0.125 → 0.186.
+  - Built `synth_v3edge_tissue` and `synth_v3edge_sections` on Brev from the 600 existing v3 pairs. All 600 masks are
+    byte-identical to v3; image transformation only. Appended seed-0 `synth_v3edge_plus_real_both` behind lane A's existing
+    old-geometry seed-2 run. Matched control: `synth_v3_plus_real_both` seed 0, same masks, same training recipe. One A100
+    run costs ~25–30 min / ~9 GB GPU. Compare VAL 1+2 AP@0.5/0.75 and size bins; do not alter the pre-registered final
+    model selection based on this post hoc ablation. Logs/data: Brev `~/localwork/assoc_probe/` and
+    `~/psi_work/logs/build_edge_assoc.log`; code: `pipeline/association_probe.py`, `edge_assoc.py`,
+    `build_edge_assoc_set.py`, `association_summary.py`.
+  - Exposure check: 140/300 old-v3 tissue crops and 294/300 section crops contain any background, so the edge intervention
+    changes at most 434/600 training pairs; section crops have median background fraction 0.33 vs tissue 0.00.
+  - Separate paired channel check: mean DAPI–PolyT pixel correlation inside cells ranges **0.43–0.92** across the five real
+    samples, but only **0.65–0.80** across v3 renders on their masks. The edge adjustment leaves this unchanged. This is
+    descriptive evidence of sample-dependent cross-channel structure that one fixed renderer distribution misses.
+- **1:20 pm** **Two-stage seed 1 pair: +0.031 two-pass.** VM cal_then_real_both_s1 0.413 at 3x / **0.426** two-pass (≥ 50k;
+  AP@0.75 0.202; recall S/M/L 0.14/0.49/0.76) vs Brev real_only_both_s1b 0.382 / **0.395** (≥ 50k; AP@0.75 0.195; recall
+  0.11/0.45/0.74). Seed 0 was +0.038. Cross-platform pair (seed-0 platform check 0.403 vs 0.402). Seed 2 decides: VM
+  cal_then_real_both_s2 (started 12:56, ~1:45 pm) vs real_only_both_s2 0.406 / 0.415 (≥ 100k).
+  - Also in: lane C synth_v3g2_plus_real_both seed 0 **0.355** at 3x (new geometry, mixed) vs synth_v3_plus_real_both 0.363
+    (old geometry, same seed and draws). Geometry decision waits for seeds 1, 2.
+- **1:05 pm** **Hybrid generator check started** (Brev tmux `hybchk`, log `logs/check_hybrid.log`, output
+  `~/localwork/gen_runs/ddpm_a100/check_hybrid.json`, done ~1:25 pm). Hybrid = the tile's v3 render refined by the diffusion
+  model (SDEdit: noise the render to t_start, denoise with the mask + a real DEV statistics vector). Variants v3, hyb20, hyb35,
+  hyb50 (t_start 0.20 / 0.35 / 0.50), same 94 held-out tiles of 6, 10 and same judge as the 12:46 check.
+  - **Decision (Harsha, 12:55 pm):** check only; train only if a strength passes. A winner is reported as an extra
+    experiment, **not** eligible as the final model (11:31 am rule unchanged).
+  - **Pass rule, set before any result:** PolyT noise ratio (bg and cell) ≤ 2× real, KS median ≤ v3's in the same run,
+    judge pooled AP@0.5 > v3's in the same run. If several pass, take the lowest KS median.
+  - Code: `gen_ddpm.sample` gains optional `x_init` / `t_start` (default path unchanged); `gen_ddpm_eval.py` gains `hybNN`
+    variants, `--batch`, and `--hybrid T` for `--masks-from` (refines the v3 images in that directory). Deployed md5
+    gen_ddpm 8bded485…, gen_ddpm_eval 33fb741d…. Built-in check: the v3 row should reproduce 12:46 (KS 0.32, judge 0.188).
+  - 4-tile smoke test (not evidence, too few tiles): hybrid noise 0.2–0.6× real, i.e. smoother than real, unlike the
+    pure diffusion output (3.7×).
+- **12:46 pm** **Generator full check done** (10,000-step diffusion; `~/localwork/gen_runs/ddpm_a100/check_final.json` on Brev;
+  94 held-out tiles of 6, 10; real-vs-real KS floor median 0.17). Lane D started right after.
+  - KS median / classifier AUC / PolyT cell noise ratio: ddpm_dev 0.40 / 0.92 / 3.7×, v3 0.32 / 0.90 / 1.4×,
+    p2p 0.37 / 0.98 / 6.5×. ddpm_own 0.23 is diagnostic only.
+  - Mask-fidelity judge (real-trained Cellpose, AP@0.5 pooled): real 0.455, ddpm_dev 0.309, p2p 0.350, v3 0.188.
+  - Against the HANDOFF rule (at least as close to real as v3 on KS, noise and AUC), **diffusion fails**: KS and noise are
+    worse than v3. Its higher judge score means the borders are easier to find, not more realistic. Decision is Harsha's.
+- **11:18 am (VM, found at 12:51 pm)** The RAM spike killed synth_cal_plus_real_both_e60 (`Killed`, no `summary.json`).
+  synth_v3_only_both ended 8 s after starting with no result (inference: same RAM event; not checked further). Both are
+  requeued on Brev (lane D, lane B).
 - **12:45 pm** **v2b_then_real_both 0.412 at 3x** (two-stage from the UNcalibrated synthetic-only model
   synth_v2b_only_both; seed 0; AP@0.75 0.199; recall S/M/L 0.14/0.49/0.77; 6x 0.325; trained 24.6 min).
   - Same real stage and seed as cal_then_real_both (0.438) and real_only_both_brev (0.402), so the same draws.
@@ -584,6 +740,41 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
   - Disk contention found. hacker_02 stopped their job; hacker_04's rsync copy continues. Added the image cache in response.
 
 ## Decisions and why
+- **WITHDRAWN: freeze drafted 1:49 pm Sat, cancelled at 1:50 pm** (Harsha: "dont freeze it, we are still working on
+  it"). Not in effect; no final test was run, and our code has read no test data. Kept as the record of what the 11:31 am
+  rule picked from the three seeds available at 1:48 pm:
+  - **Recipe: cal_then_real_both.** Start from the VM's synth_cal_only_both (calibrated two-channel synthetic: 600 pairs,
+    30 epochs). Then fine-tune on the 87 real DEV crops (9, 3, 4): PolyT + DAPI, 3x, 30 epochs × 100 images.
+  - *Why:* paired two-pass gains over real_only_both, by seed: +0.038, +0.031, +0.003. The mean is +0.024 and all three
+    are positive.
+    - No other synthetic recipe has three seeds with a positive mean: every mixed recipe is below real-only on every seed.
+    - calg2, the hybrid, edge-cue and diffusion variants are report-only (Harsha, 12:55 pm and 1:40 pm).
+  - *Caveats:* seed 2's gain is only +0.003, so the gain is small and uncertain. Seed pairs 1 and 2 cross platforms
+    (cal_then_real_both on the T4, real-only on the A100).
+  - **Frozen settings:**
+    - Channels polyt+dapi; two-pass 3x + 6x. Each model uses its own best validation area threshold:
+      - cal_then_real_both: s0 50k, s1 50k, s2 100k;
+      - real_only_both: s0 100k, s1b 50k, s2 100k;
+      - stock two-channel: 30k.
+    - Models (md5 prefixes): cal_then_real_both 377635f1, _s1 8ce87e65, _s2 66bbdbd0; real_only_both_brev 786c7f6a,
+      real_only_both_s1b 13a31fc7, real_only_both_s2 cdc0414e.
+    - Scoring code (VM = laptop md5 prefixes): eval_test.py 1554661f, merge_passes.py 39368900, evalkit.py d6e9d697,
+      final_test_v2.sh 05e4eb5a. Stock threshold source: baseline/merge_val_polyt+dapi.json ccae512f.
+  - **Test list** (one run of `final_test_v2.sh` on the VM):
+    - stock two-channel (built in);
+    - cal_then_real_both seeds 0, 1, 2;
+    - real_only_both seeds 0 (real_only_both_brev), 1 (s1b), 2.
+    Stock PolyT is Adit's result, reused (identical weights and protocol). Report per-seed paired differences and means
+    on test, including decreases.
+  - Adit's test numbers are opened only after this entry.
+- **Adit's test numbers: seen 1:49 pm Sat, kept in `ADIT_TEST_NUMBERS.md`** (moved out of these notes at 1:51 pm, Harsha:
+  "separate"). I opened them right after drafting the freeze above, which Harsha withdrew a minute later. So the team has
+  seen his test results before our final choice; disclose that on the slides. The final choice still follows validation
+  and the 11:31 am rule only; nobody should consult that file until our own test has run.
+- **Association ablation (1:22 pm):** test one fixed cell-background edge correction on pixel-identical v3 masks because
+  paired real/synthetic measurements found a consistent DAPI edge deficit on DEV. Judge the hypothesis separately on
+  matched VAL training, and keep it outside the pre-registered final model selection because the intervention was designed
+  after inspecting the mismatch. The inspected spare 10 reversed under the correction, so do not claim universal realism.
 - **Final test plan, recorded 11:31 am Sat BEFORE opening any test numbers (Harsha's instruction):**
   - *Disclosure:* Adit's branch `synthetic-pipeline` (commit acccd16, 8:58 am EDT) already scored test samples
     5, 7, 8, 11. I read only its file names and its script `team_arms/scripts/test_h100.sh`, no result files.
@@ -635,6 +826,8 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
   DAPI realism before/after calibration, two-channel results next to PolyT, decreases included).
 
 ## Next up
+- Check Brev lane A `synth_v3edge_plus_real_both` after its `summary.json` exists; compare with seed-0 old-v3 control at
+  3x and 6x, AP@0.5/0.75 and size bins. Treat a one-seed difference as exploratory.
 - ~2 am: **verify the RAM fix** on synth_plus_real_polyt_rf25 (peak RAM after training ~6.5 GB, not ~9; no `Killed`).
 - **Proposed in the 12:50 am review, awaiting Harsha:** RAM watchdog before ~2 am (kill only our training if available RAM < 1 GB);
   Cellpose threshold sweep (cellprob / flow) on validation for every model incl. stock, while real-only runs leave RAM free;

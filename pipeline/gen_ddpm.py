@@ -226,14 +226,19 @@ def ac(t):
 
 
 @torch.no_grad()
-def sample(net, cond, sv, steps=50, eta=0.0, guidance=1.0, gen=None):
-    """DDIM sampler. cond (B, 4, H, W), sv (B, k+1) -> x0 (B, 2, H, W) in [-1, 1] (= [0, 1.5] normalised intensity)."""
+def sample(net, cond, sv, steps=50, eta=0.0, guidance=1.0, gen=None, x_init=None, t_start=1.0):
+    """DDIM sampler. cond (B, 4, H, W), sv (B, k+1) -> x0 (B, 2, H, W) in [-1, 1] (= [0, 1.5] normalised intensity).
+    x_init (B, 2, H, W) in [-1, 1] with t_start < 1: SDEdit refinement, i.e. noise x_init to time t_start and denoise from
+    there, so the layout of x_init is kept and only detail at noise levels below sin(t_start * pi / 2) is redrawn."""
     B, _, H, W = cond.shape
     dev = cond.device
     x = torch.randn(B, 2, H, W, device=dev, generator=gen)
+    if x_init is not None:
+        a0, s0 = ac(torch.tensor(float(t_start), device=dev))
+        x = a0 * x_init + s0 * x
     null = torch.zeros_like(sv)
     null[:, -1] = 1.0
-    ts = torch.linspace(1, 0, steps + 1, device=dev)
+    ts = torch.linspace(t_start, 0, steps + 1, device=dev)
     for i in range(steps):
         a_t, s_t = ac(ts[i])
         a_s, s_s = ac(ts[i + 1])

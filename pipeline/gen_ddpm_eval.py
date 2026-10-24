@@ -8,6 +8,8 @@ masks, and dataset generation from synthetic masks.
     ddpm_none  diffusion model, no statistics (flag): does the vector matter?
     v3         render_v3 with random parameters (px_scale 4/3, as for 3x masks)
     p2p        the pix2pix model (gen_runs/p2p_v1/G.pt)
+    hybNN      hybrid: the v3 render of the tile refined by the diffusion model (SDEdit from t_start = NN / 100,
+               statistics vector of a random real DEV window); same v3 render as the v3 variant, so the pair is matched
   and compared with the real tile:
     KS distance per statistic over the tiles (generated vs real, same masks) for the 23 gen_ddpm.STATS; floor = real DEV
       windows vs the real held-out tiles (sample-to-sample variation);
@@ -56,6 +58,9 @@ p.add_argument('--out-json', default='')
 p.add_argument('--fig', default='')
 p.add_argument('--judge', default='', help='fine-tuned Cellpose model: segments every tile (real and generated) '
                'and scores it against the tile mask (mask fidelity: do the generated borders follow the labels?)')
+p.add_argument('--batch', type=int, default=4, help='tiles per diffusion batch (lower = less GPU memory)')
+p.add_argument('--hybrid', type=float, default=0.0, help='--masks-from: refine the v3 images in that directory '
+               '(SDEdit from this t_start) instead of sampling from noise')
 p.add_argument('--masks-from', default='')
 p.add_argument('--out', default='')
 p.add_argument('--seed', type=int, default=0)
@@ -76,18 +81,38 @@ def lohi(n):
     return {ch: D.norm_sample(z[ch], fg)[1] for ch in ('polyt', 'dapi')}
 
 
-def ddpm(masks, svs, seed):
-    """masks: list of (H, W) label arrays (same shape) -> list of (polyt, dapi) in normalised units [0, 1.5]."""
+def ddpm(masks, svs, seed, inits=None, t_start=1.0):
+    """masks: list of (H, W) label arrays (same shape) -> list of (polyt, dapi) in normalised units [0, 1.5].
+    inits: optional list of (polyt, dapi) in the same units to refine from t_start (SDEdit)."""
     H, W = masks[0].shape
     Hp, Wp = -(-H // 16) * 16, -(-W // 16) * 16
     cond = np.zeros((len(masks), 4, Hp, Wp), np.float32)
     for i, m in enumerate(masks):
         cond[i, :, :H, :W] = D.condition(m)
+    x_init, steps = None, args.steps
+    if inits is not None:
+        x_init = np.full((len(masks), 2, Hp, Wp), -1.0, np.float32)
+        for i, (ip, idp) in enumerate(inits):
+            x_init[i, :, :H, :W] = np.stack([ip, idp]) / 0.75 - 1
+        x_init = torch.from_numpy(np.clip(x_init, -1, 1)).to(dev)
+        steps = max(1, round(args.steps * t_start))            # same step size as a full run
     g = torch.Generator(device=dev).manual_seed(seed)
-    x = D.sample(net, torch.from_numpy(cond).to(dev), torch.from_numpy(np.stack(svs)).to(dev), steps=args.steps,
-                 eta=args.eta, guidance=args.guidance, gen=g)
+    x = D.sample(net, torch.from_numpy(cond).to(dev), torch.from_numpy(np.stack(svs)).to(dev), steps=steps,
+                 eta=args.eta, guidance=args.guidance, gen=g, x_init=x_init, t_start=t_start)
     x = ((x[:, :, :H, :W] + 1) * 0.75).float().cpu().numpy()
     return [(a[0], a[1]) for a in x]
+
+
+def hybrid(masks, renders, svs, seed, t_start):
+    """Renderer v3 + diffusion refinement. renders: list of raw (polyt, dapi) -> raw (polyt, dapi), each channel mapped
+    back with the render's own normalisation range, so the renderer keeps setting the intensity scale."""
+    inits, lhs = [], []
+    for m, (rp, rd) in zip(masks, renders):
+        (np_, lp), (nd, ld) = D.norm_sample(rp, m > 0), D.norm_sample(rd, m > 0)
+        inits.append((np_, nd))
+        lhs.append((lp, ld))
+    outs = ddpm(masks, svs, seed, inits=inits, t_start=t_start)
+    return [(denorm(gp, lp), denorm(gd, ld)) for (gp, gd), (lp, ld) in zip(outs, lhs)]
 
 
 def denorm(g, lh):
@@ -173,10 +198,23 @@ if args.check:
         LH = lohi(n)
         LH_p2p = {ch: P.norm_channel(z[ch], M > 0)[1] for ch in ('polyt', 'dapi')} if G is not None else None
         tiles = HW[n][:args.max_tiles] if args.max_tiles else HW[n]
-        for b0 in range(0, len(tiles), 4):
-            batch = tiles[b0:b0 + 4]
+        for b0 in range(0, len(tiles), args.batch):
+            batch = tiles[b0:b0 + args.batch]
             ms = [M[r['y']:r['y'] + 512, r['x']:r['x'] + 512] for r in batch]
             out = {}
+            r3 = {}
+            if any(v == 'v3' or v.startswith('hyb') for v in variants):
+                for r, m in zip(batch, ms):
+                    rr = np.random.default_rng([args.seed, n, r['y'], r['x']])
+                    d3, p3, _, _ = R3.render_full(m.astype(np.int64), rr, R3.sample_params(rr, px_scale=4 / 3))
+                    r3[(r['y'], r['x'])] = (p3.astype(np.float32), d3.astype(np.float32))
+            for v in variants:
+                if v.startswith('hyb'):        # hyb35 = v3 refined from t_start 0.35, DEV-window statistics
+                    hr = np.random.default_rng([args.seed, 77, n, b0])
+                    picks = [POOL[int(hr.integers(len(POOL)))] for _ in batch]
+                    out[v] = (hybrid(ms, [r3[(r['y'], r['x'])] for r in batch],
+                                     [D.style_vec(pr['s'], MU, SD) for _, pr in picks],
+                                     args.seed * 1000 + b0 + 3, int(v[3:]) / 100), None)
             if 'ddpm_dev' in variants:
                 picks = [POOL[int(rng.integers(len(POOL)))] for _ in batch]
                 svs = [D.style_vec(r['s'], MU, SD) for _, r in picks]
@@ -200,9 +238,9 @@ if args.check:
                         (gp, gd), s_req = out[v][0][j], out[v][1][j]
                         ims[v] = (denorm(gp, LH['polyt']), denorm(gd, LH['dapi']))
                     elif v == 'v3':
-                        rr = np.random.default_rng([args.seed, n, y, x])
-                        d3, p3, _, _ = R3.render_full(m.astype(np.int64), rr, R3.sample_params(rr, px_scale=4 / 3))
-                        ims[v], s_req = (p3.astype(np.float32), d3.astype(np.float32)), None
+                        ims[v], s_req = r3[(y, x)], None
+                    elif v.startswith('hyb'):
+                        ims[v], s_req = out[v][0][j], None
                     elif v == 'p2p':
                         with torch.no_grad():
                             g = G(torch.from_numpy(P.condition(m))[None].to(dev))[0].float().cpu().numpy()
@@ -311,15 +349,23 @@ if args.masks_from:
         sid_in = os.path.basename(f)[:-len('_masks.tif')]
         mask = tifffile.imread(f).astype(np.int32)
         n, r = POOL[int(rng.integers(len(POOL)))]
-        (gp, gd), = ddpm([mask], [D.style_vec(r['s'], MU, SD)], args.seed * 100000 + i)
-        polyt = np.clip(denorm(gp, LHD[n]['polyt']), 0, 65535).astype(np.uint16)
-        dapi = np.clip(denorm(gd, LHD[n]['dapi']), 0, 65535).astype(np.uint16)
+        if args.hybrid > 0:
+            src_img = tifffile.imread(os.path.join(args.masks_from, f'{sid_in}_img.tif')).astype(np.float32)
+            (gp, gd), = hybrid([mask], [(src_img[0], src_img[1])], [D.style_vec(r['s'], MU, SD)],
+                               args.seed * 100000 + i, args.hybrid)
+        else:
+            (gp, gd), = ddpm([mask], [D.style_vec(r['s'], MU, SD)], args.seed * 100000 + i)
+            gp, gd = denorm(gp, LHD[n]['polyt']), denorm(gd, LHD[n]['dapi'])
+        polyt = np.clip(gp, 0, 65535).astype(np.uint16)
+        dapi = np.clip(gd, 0, 65535).astype(np.uint16)
         sid = f'{tag}_{i:05d}'
         tifffile.imwrite(os.path.join(args.out, f'{sid}_img.tif'), np.stack([polyt, dapi]), compression='zlib')
         tifffile.imwrite(os.path.join(args.out, f'{sid}_masks.tif'), mask.astype(np.uint16), compression='zlib')
         src = man_in.get(sid_in, {})
         man.write(json.dumps({'id': sid, 'mask_from': sid_in, 'source': src.get('source'), 'box': src.get('box'),
-                              'n_cells': int(len(np.unique(mask)) - 1), 'renderer': 'gen_ddpm', 'model': args.model,
+                              'n_cells': int(len(np.unique(mask)) - 1),
+                              'renderer': f'v3+gen_ddpm_sdedit{args.hybrid}' if args.hybrid > 0 else 'gen_ddpm',
+                              'model': args.model,
                               'style_window': [n, r['y'], r['x']], 'steps': args.steps, 'eta': args.eta,
                               'seed': args.seed * 100000 + i}) + '\n')
         st = demo_render.measure(dapi.astype(np.float32), polyt.astype(np.float32), mask)

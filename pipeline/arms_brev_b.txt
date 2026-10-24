@@ -12,3 +12,11 @@
 --name synth_v2b_plus_real_both_s1 --channels polyt+dapi --synth data/synth_v2b_tissue:300 --synth data/synth_v2b_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
 # appended 11:47 am: rerun of the VM run lost to RAM at 11:18 am (old geometry, synthetic only; pair for synth_v3g2_only_both)
 --name synth_v3_only_both --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:58 pm EDT (main agent, Harsha OK 1:40 pm): calibrated appearance on geometry v2 as pretraining; pairs with cal_then_real_both (same renderer + rule, only the geometry differs). Report only.
+--name calg2_only_both --channels polyt+dapi --synth data/synth_calg2_tissue:300 --synth data/synth_calg2_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name calg2_then_real_both --init-model runs/calg2_only_both/models/calg2_only_both --wait-file runs/calg2_only_both/summary.json --wait-hours 2.5 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:45 pm Sat (Claude Code): partners of real_only_both_s3/_s4 (same seeds, same 87 real crops, same draws), then
+# v3 appearance as pretraining (after synth_v3_only_both above; same masks as naive_* and synth_gen_*).
+--name cal_then_real_both_s3 --init-model runs_vm/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 3
+--name cal_then_real_both_s4 --init-model runs_vm/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 4
+--name v3_then_real_both --init-model runs/synth_v3_only_both/models/synth_v3_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
