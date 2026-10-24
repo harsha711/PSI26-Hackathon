@@ -162,3 +162,84 @@ Per sample: ft_real 0.351 / 0.331 · ft_d2 0.318 / 0.235 · ft_d2mix 0.320 / 0.3
   - Read mix-mode ablation nulls as low power (gate measured under the starved recipe), and label lowdata results "old recipe".
   - VAL now picks both the recipe and the model, so the headline is the single TEST number.
 - **Pre-registered:** job4_fair and job5 run on the current recipe (valid within-recipe tests). If a recipe-v2 rerun happens (designed and on hold: recipe 2×2 test, then finals under the winner, with the pick rule = highest pooled strict AP and paired CI vs ft_real excluding 0), the v2 numbers are the ones that count.
+
+## E09 Recipe test (job 6): design + pre-registered rule (written 2026-10-24 ~10:30, BEFORE any result)
+- Question: why is our real-only 0.341 when the team's is 0.371–0.388 (E08)? It's a 2×2 on real DEV 9,3,4 only, scored on VAL 1,2 at 3×:
+
+| | our tiles (256 px, stride 192, ≥90 % annotated, ≥5 cells, min_train_masks 5) | team tiles (512 px, stride 512, ≥20 % annotated, ≥3 cells, min_train_masks 1) |
+|---|---|---|
+| our optimizer (batch 8, 10 × 800 from speedcheck.json) | ft_real (job 2: 0.341) | r3_tiles |
+| team optimizer (batch 1, 30 × 100) | r4_train | r2_team (Harsha's recipe; reproduction check, expect ~0.38) |
+
+- Readings: r3_tiles − ft_real = tile-selection effect · r4_train − ft_real = optimizer effect · r2_team vs 0.371–0.388 = reproduction.
+- **Hypothesis test (E08):** per model, strict AP, ignore-rule AP, their gap, and the number of predictions outside the annotation. Prediction: team-tile arms show far fewer outside predictions and a smaller gap, at the same recall.
+- **Pre-registered rule:** recipe v2 = the arm with the highest pooled strict AP among {ft_real, r2_team, r3_tiles, r4_train}; ties within 0.005 AP go to the faster arm. It replaces ft_real only if the paired-bootstrap 95 % CI of ΔF1 vs ft_real excludes 0. Written to `recipe_v2.json` (tile and optimizer parameters) for a later finals job.
+- One run per arm; training noise ≈ ±0.01 AP (Adit's 3 seeds), so treat |Δ| < 0.02 as noise even when the CI excludes 0.
+
+## E10 Correction to E08 + decision after three independent reviews (2026-10-24 ~10:45)
+- **Correction (neutral ML review, measured on DEV callus_9 and VAL callus_1 masks):** ≥ 99.5 % of the tissue is annotated. Outside the annotation there is only empty slide and debris. So the strict-metric false positives are **real errors (cells drawn on background or debris)**, not cells in unannotated tissue. The ignore-rule AP rewards them and is not the "fairer" number.
+- Revised explanation of our gap to the team: our training tiles (real ≥ 90 % annotated; synthetic ≥ 80 % tissue) never show the model empty background, while the team's 512-px crops do. Job 6 tests this. "Mixing hurts because of partial annotation" is **not supported** on these samples. Callus 2, 3 and 4 still need the same coverage check.
+- Other review facts:
+  - Every annotated cell touches a neighbour (1,885 / 1,885 and 1,238 / 1,238), so an isolated prediction is almost surely an error: a label-free filter.
+  - Medium cells (84 % of callus_1) dominate the misses. Small-cell work can add at most ~+0.006–0.009 AP.
+  - Synthetic pretraining raised recall in all 3 of Adit's paired seeds (+0.010–0.015).
+  - Inference settings (cellprob / flow threshold, min size) have never been tuned.
+- Literature (scout): in driving sim-to-real, **self-training on unlabeled real images** gave the largest gain (DAFormer 45.6 → 58.2 mIoU). Volume matters (50k synthetic beat 3k real; 10k did not). Scattered sparse annotation beats one dense patch (SPOCO).
+- Notes: research/notes/2026-10-24-1030-{neutral-ml-review,scout-sim2real-lessons,ps-gap-analysis}.md.
+
+## E11 Results: job 6 (recipe test) + job 4 fair / ablate_a / ablate_b / lowdata  (2026-10-24, jobs 1535170 / 1534794 / 1534647 / 1534649 / 1534507, L40S; VAL 1+2 pooled, team strict AP@0.5, PolyT 3×)
+**Job 6, the recipe 2×2 (pre-registered in E09):**
+
+| run | tiles | optimizer | AP@0.5 | AP@0.75 | P strict | R | outside (cells drawn off the annotation) | recall S/M/L |
+|---|---|---|---|---|---|---|---|---|
+| ft_real | ours | ours | 0.341 | 0.172 | 0.579 | 0.453 | 415 | 0.15 / 0.46 / 0.71 |
+| r4_train | ours | team | 0.359 | 0.177 | 0.627 | 0.457 | 325 | 0.20 / 0.46 / 0.71 |
+| r2_team | team | team | 0.376 | 0.185 | 0.773 | 0.423 | 21 | 0.11 / 0.43 / 0.75 |
+| **r3_tiles** | **team** | **ours** | **0.401** | **0.196** | 0.735 | 0.470 | 100 | 0.16 / 0.48 / 0.75 |
+
+- **Recipe v2 = r3_tiles** (rule met: ΔF1 vs ft_real CI [+0.009, +0.034]). Tile effect +0.061 AP, optimizer effect +0.018 (CI includes 0), both +0.035. Reproduction: r2_team 0.376 is inside the team's 0.371–0.388.
+- **Mechanism confirmed (E10):** tiles that include empty slide cut the cells drawn on background from 415 to 100 (21 with the team optimizer). "Undertrained" was a small part.
+- Every synthetic set so far has the same flaw: `make_dataset` kept tiles with ≥80 % tissue, and job 3's painter trained on ≥90 %-annotated tiles only. All ft_synth / ft_mix / ft_d2 / ft_d2mix numbers are therefore "background-free" results.
+
+**Noise floor (fair):** three identical ft_synth draws give 0.168 / 0.164 / 0.172 → differences under ~0.02 AP are noise.
+
+**Multi-scale (fair):** real but small for fine-tuned models.
+- ft_real: 3× 0.341 → ms236 0.347 (ΔF1 CI [+0.018, +0.056]). Recall S 0.15 → 0.22 and L 0.71 → 0.90, but AP@0.75 drops 0.172 → 0.159.
+- stock: 0.150 → 0.177.
+- ft_mix: 0.302 → 0.307. ft_d2mix: 0.321 → 0.322.
+
+**Size fusion (E07 rule):** ft_real_ms236_fuse_d2small 0.345 vs ft_real ms236 0.347, ΔF1 CI [−0.008, +0.002] → **fails, dropped.**
+
+**Ablations (mix mode, old recipe):** abl_full 0.302 = ft_mix. Every one-layer-off arm stays within noise:
+- no_rim 0.320, no_nuclei 0.293 (CI [−0.025, +0.001], the only hint), no_clutter 0.312, no_optics 0.327, no_brightness 0.320, no_wild 0.306.
+- **Reading:** no hand-built layer matters measurably. Stop tuning the hand-built painter; the learned painter is the realism lever (0.168 → 0.277).
+
+**Lowdata (old recipe; strip = top rows of each DEV sample):**
+- low10_real 0.336 and low25_real 0.354 vs ft_real (100 %) 0.341. **10 % of the annotation ≈ all of it** under the old recipe.
+- Synthetic did not help at low data: low10_mix 0.306, low25_mix 0.304. The pre-registered "less annotation" rule fails.
+- Needs a recheck under recipe v2 (job 7 real).
+
+**Struck:** hand-built layer tuning, size fusion, "train longer". **Kept:** the learned painter, background in training tiles, multi-scale as an option, the annotation-savings question.
+
+## E12 Job 7: design + pre-registered rules (written 2026-10-24 ~11:50, BEFORE any job 7 result)
+Everything uses recipe v2: team crops (512 px, ≥20 % annotated, ≥3 cells, min_train_masks 1) + our optimizer (batch 8, 10 × 800). `hazel/job7.py`; two menus that can run in parallel.
+
+- **job7_real:**
+  - v2_rep: r3_tiles' crops in another order (noise floor under v2).
+  - v2_low10 / v2_low25: the top 10 % / 25 % of each sample's crops (one strip). The log reports the share of annotated cells.
+  - Multi-scale for r3_tiles.
+- **job7_synth:**
+  - painter_bg: pix2pix retrained 30 min on DEV tiles ≥20 % annotated, so it sees background.
+  - size_rule.
+  - synth_bg: 1,600 sections × 2 tiles; half cut at the section edge (20–80 % tissue), half ≥80 %.
+  - paint_bg.
+  - Arms: v2_d2bg (synthetic only), v2_d2bg_low10 (start from v2_d2bg → 10 % strip), v2_d2bg_real (start from v2_d2bg → all crops).
+- **Rules:**
+  - Noise floor nf = max(|v2_rep − r3_tiles|, 0.01) AP.
+  - size_rule: size_mult 0.853 if job 5's ft_d2v4 beats ft_d2 by > 0.01 AP with the ΔF1 CI excluding 0; else 1.0 (also 1.0 if job 5's scores are missing at that step).
+  - **"A 10 % strip is enough":** the ΔF1 CI of v2_low10 vs r3_tiles lies above −0.02 (equivalence margin).
+  - **"Synthetic data helps":** ΔAP > nf AND the paired ΔF1 CI excludes 0.
+    - Headline: v2_d2bg_low10 vs v2_low10.
+    - Team question: v2_d2bg_real vs r3_tiles.
+  - Mechanism: count of cells drawn off the annotation, v2_d2bg vs ft_d2. This is direction only, because painter minutes (30 vs 40) and the tile rule both differ.
+- One run per arm; VAL picks the final configuration, which is then frozen and scored once on TEST 5, 7, 8, 11.

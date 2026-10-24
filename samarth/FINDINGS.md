@@ -1,6 +1,32 @@
 # Samarth's findings (PSI26, Team 4)
 
-Snapshot: Sat Oct 24, ~1:15 am EDT. Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+Snapshot: Sat Oct 24, ~1:15 am EDT; latest update ~11:50 am (top section). Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+
+## Update Sat Oct 24, ~11:50 am: recipe fixed, our best real-only is now 0.401 (VAL 1+2, team metric, PolyT 3×; details in research/RESULTS.md E11)
+**1. The training patches were the problem.** Job 6 crossed tile selection with training settings:
+
+| arm | patches | training settings | AP@0.5 | cells drawn on empty background |
+|---|---|---|---|---|
+| ours (old) | 256 px, ≥90 % annotated | batch 8, 1,000 steps | 0.341 | 415 |
+| team optimizer only | ours | batch 1, 3,000 steps (Harsha's) | 0.359 | 325 |
+| Harsha's full recipe (our code) | 512 px, ≥20 % annotated (Harsha's) | Harsha's | 0.376 (team: 0.371–0.388 ✔ reproduced) | 21 |
+| **team patches + our settings** | Harsha's | ours | **0.401** | 100 |
+
+- Patches that include empty slide teach the model what background looks like. Ours never showed any, so the model drew cells on background.
+- Training longer or with batch 1 adds little (+0.018, within noise).
+- **Correction to points 4–5 below:** annotation covers ≥ 99.5 % of the tissue. The extra predictions were on empty slide and debris, not in unannotated tissue.
+
+**2. All our synthetic data had the same flaw.** The fake tiles were ≥80 % tissue, and the learned painter only ever trained on ≥90 %-annotated tiles. Every synthetic or mix number so far is a "background-free" result. Job 7 (running next) retrains the painter on patches that include background, cuts fake tiles at the tissue edge, and reruns: synthetic only, synthetic → 10 % real, synthetic → all real.
+
+**3. Noise level:** retraining the same model three times gave 0.164 / 0.168 / 0.172. **Treat differences under ~0.02 AP as noise.**
+
+**4. Less annotation may be enough (old recipe):** a 10 % strip of each DEV image gave 0.336 and 25 % gave 0.354, vs 0.341 with all of it. Adding synthetic data did not help at 10 % (0.306). Job 7 rechecks this under the new recipe.
+
+**5. Ruled out:**
+- **Hand-built painter layers:** turning any one off (rim, nuclei, clutter, optics, brightness, wild) changes nothing beyond noise.
+- **Size fusion** (the learned-painter model's small cells merged into the real-only model): no gain over plain multi-scale.
+
+**6. Multi-scale (2× + 3× + 6× merged) is a small, real gain:** ft_real 0.341 → 0.347. Large-cell recall goes 0.71 → 0.90 and small 0.15 → 0.22, though AP@0.75 drops a little. Stock goes 0.150 → 0.177.
 
 ## Update Sat Oct 24, ~9:35 am: first fine-tune results (VAL 1+2, team metric, PolyT 3×; details in research/RESULTS.md E06)
 | model | AP@0.5 | small / medium / large recall |
