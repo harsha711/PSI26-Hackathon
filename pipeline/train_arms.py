@@ -62,10 +62,18 @@ p.add_argument('--seed', type=int, default=0)
 p.add_argument('--dry-run', action='store_true', help='load data, print counts and exit (no GPU needed)')
 p.add_argument('--skip-eval', action='store_true', help='train only (smoke tests)')
 p.add_argument('--wait-hours', type=float, default=3.0, help='max wait for synthetic sets still being built')
+p.add_argument('--init-model', default='', help='start from this fine-tuned model instead of stock Cellpose-SAM '
+               '(two-stage runs: synthetic first, then real; added Sat Oct 24 for the Brev lanes)')
 args = p.parse_args()
 
 rng = np.random.default_rng(args.seed)
 torch.manual_seed(args.seed)
+if args.seed:
+    # Cellpose's train_seg calls np.random.seed(iepoch) at the start of every epoch (cellpose/train.py line 441 in
+    # 4.2.1.1), so without this every --seed draws the same images and augmentations (found by Codex, Sat 11:25 am).
+    # Offset that reseed for nonzero seeds; seed 0 is left untouched, so earlier runs stay bit-comparable.
+    _np_seed = np.random.seed
+    np.random.seed = lambda s=None: _np_seed(None if s is None else s + 1000 * args.seed)   # same offset as Adit's train_arms_v2.py
 from cellpose import io as cpio  # noqa: E402
 cpio.logger_setup()  # epoch losses to stdout and ~/.cellpose/run.log (progress for status.py)
 out_dir = os.path.join(args.out, args.name)
@@ -202,7 +210,8 @@ if args.dry_run:
 with open(f'{out_dir}/config.json', 'w') as fh:
     json.dump(config, fh, indent=1)
 
-model = models.CellposeModel(gpu=True, use_bfloat16=False)
+model = (models.CellposeModel(gpu=True, pretrained_model=args.init_model, use_bfloat16=False) if args.init_model
+         else models.CellposeModel(gpu=True, use_bfloat16=False))
 torch.cuda.reset_peak_memory_stats()
 t = time.time()
 path, tr_loss, _ = train.train_seg(

@@ -1,0 +1,11 @@
+# Brev A100 lane C (Sat Oct 24; rewritten 11:40 am before its chain started; starts when the diffusion training ends).
+# Geometry test (Harsha + Codex): new geometry (geom_v2: wavy procedural walls + gap-closed interior section crops) vs old,
+# SAME renderer v3 and settings, 50% real, two channels, three seeds each, compared as paired seed differences.
+# Old geometry: seed 0 = VM synth_v3_plus_real_both; seeds 1, 2 in lane D. Nonzero seeds use the fixed seeding.
+--name synth_v3g2_plus_real_both --channels polyt+dapi --synth data/synth_v3g2_tissue:300 --synth data/synth_v3g2_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synth_v3g2_plus_real_both_s1 --channels polyt+dapi --synth data/synth_v3g2_tissue:300 --synth data/synth_v3g2_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+--name synth_v3g2_plus_real_both_s2 --channels polyt+dapi --synth data/synth_v3g2_tissue:300 --synth data/synth_v3g2_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+# synthetic only, new geometry (old geometry: synth_v3_only_both in lane D, rerun of the VM run lost to RAM)
+--name synth_v3g2_only_both --channels polyt+dapi --synth data/synth_v3g2_tissue:300 --synth data/synth_v3g2_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# ablation (Codex: keep separate): warped DEV masks rendered with v3, 50% real
+--name synth_v3ra_plus_real_both --channels polyt+dapi --synth data/synth_v3ra:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

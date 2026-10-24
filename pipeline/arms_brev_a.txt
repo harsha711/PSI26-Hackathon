@@ -1,0 +1,15 @@
+# Brev A100 lane A (Sat Oct 24, ~10:55 am EDT). Arguments identical to the VM's arms_v2.txt lines.
+# 1) real_only_both again with the VM's seed 0: does the A100 reproduce the VM's 0.403 (3x)? (platform check)
+--name real_only_both_brev --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# 2) a second seed: run-to-run noise, so differences of 0.01-0.03 between arms can be judged
+--name real_only_both_s1 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 10:58 am: real-only with 60 epochs (6,000 real draws). Fair partner for the VM run synth_cal_plus_real_both_e60, and
+# shows whether real-only itself is under-trained at 30 epochs.
+--name real_only_both_e60 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 60 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 11:00 am: third seed of real_only_both (with the VM seed 0 and Brev seeds 0, 1: run-to-run spread)
+--name real_only_both_s2 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+# appended 11:30 am: real_only_both_s1 was stopped. Cellpose reseeds NumPy every epoch (np.random.seed(iepoch)), so --seed 1
+# replayed seed 0 sampling. train_arms.py now offsets that reseed (same as Adit train_arms_v2.py); this is the valid seed-1 run.
+--name real_only_both_s1b --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 11:47 am: old-geometry seed 2 for the geometry test (moved here from lane D)
+--name synth_v3_plus_real_both_s2 --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2

@@ -1,0 +1,14 @@
+# Brev A100 lane B (Sat Oct 24, ~10:55 am EDT). Two-channel real-only on all five allowed samples (final-model candidate;
+# the PolyT version real_only_polyt_5smp scored 0.401 at 3x, 0.419 two-pass).
+--name real_only_both_5smp --channels polyt+dapi --real-dev 9,3,4,6,10 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 10:58 am: two-stage. Start from the calibrated synthetic-only model (VM run synth_cal_only_both, 0.275 at 3x), then
+# fine-tune on the same real crops as real_only_both: synthetic data as pretraining instead of mixing. Compare with real_only_both.
+--name cal_then_real_both --init-model runs_vm/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 11:00 am: lower synthetic share at MATCHED real exposure: 80% real draws x 3,750 draws = 3,000 real draws, as real_only_both
+--name cal_plus_real_both_rf80m --channels polyt+dapi --synth data/synth_cal_tissue:300 --synth data/synth_cal_sections:300 --real-dev 9,3,4 --real-frac 0.8 --factor 3 --epochs 30 --nimg-per-epoch 125 --val 1,2 --eval-factors 3,6
+# two-stage from the UNcalibrated synthetic-only model (VM synth_v2b_only_both, 0.280): does calibration matter as pretraining?
+--name v2b_then_real_both --init-model runs_vm/synth_v2b_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# second seed of a 50% mix (VM synth_v2b_plus_real_both 0.376 vs real_only_both 0.403): is the gap larger than seed noise?
+--name synth_v2b_plus_real_both_s1 --channels polyt+dapi --synth data/synth_v2b_tissue:300 --synth data/synth_v2b_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 11:47 am: rerun of the VM run lost to RAM at 11:18 am (old geometry, synthetic only; pair for synth_v3g2_only_both)
+--name synth_v3_only_both --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
