@@ -1,0 +1,15 @@
+# Public repo: keep credentials, organizer materials and real-data images out.
+Smart Hackathon VM Guide.md
+*.docx
+*.html
+0[1-3]_*.ipynb
+
+# figures that show real callus images or real masks (data must not leave the VM)
+pipeline/figs/render_*.png
+pipeline/figs/overlay_*.png
+pipeline/figs/tissue_side_by_side.png
+pipeline/figs/sections_scale.png
+pipeline/figs/tx_align_*.png
+
+__pycache__/
+*.pyc

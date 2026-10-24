@@ -1,0 +1,123 @@
+/home/hacker_03/psi_work/scripts/demo_render.py:190: RuntimeWarning: Mean of empty slice
+  print(f'{k:34s} {v:9.3f} | {np.nanmean(arr):9.3f} ({np.nanmin(arr):.3f}..{np.nanmax(arr):.3f})')
+/home/hacker_03/psi_work/scripts/demo_render.py:190: RuntimeWarning: All-NaN slice encountered
+  print(f'{k:34s} {v:9.3f} | {np.nanmean(arr):9.3f} ({np.nanmin(arr):.3f}..{np.nanmax(arr):.3f})')
+
+=== core: callus 9 y0=3000 x0=3400 (native)  load 0.3s  cells=1254 median_diam=26.4px  bg_frac=0.00  nuclei(seed0)=164
+metric                                  real | synth mean (min..max over 4 seeds)
+dapi.raw_p1                         4464.812 |  4542.500 (3826.000..5159.000)
+dapi.raw_p99/p1                        3.959 |     2.261 (1.619..2.761)
+dapi.cell_mean                         0.145 |     0.431 (0.336..0.503)
+dapi.bg_mean                             nan |       nan (nan..nan)
+dapi.glow(near-far bg)                   nan |       nan (nan..nan)
+dapi.wall-inner(2-4px)                -0.012 |     0.095 (0.052..0.146)
+dapi.wallband(0-2)-inner(4-8)         -0.017 |     0.153 (0.126..0.186)
+dapi.small.profile                 real  [ 0.14  0.14  0.14  0.15  0.15  0.17  0.10]
+                                   synth [ 0.60  0.57  0.54  0.49  0.44  0.39  0.31]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.small.rim-core                   -0.001 |     0.075 (0.039..0.105)
+dapi.small.cellmean_iqr                0.047 |     0.191 (0.125..0.231)
+dapi.large.profile                 real  [ 0.12  0.12  0.12  0.12  0.11  0.09  0.06]
+                                   synth [ 0.44  0.41  0.36  0.30  0.23  0.18  0.10]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.large.rim-core                    0.048 |     0.252 (0.215..0.271)
+dapi.large.cellmean_iqr                0.025 |     0.149 (0.096..0.207)
+dapi.noise_bg                            nan |       nan (nan..nan)
+dapi.noise_cell                        0.009 |     0.014 (0.008..0.024)
+polyt.raw_p1                        6421.797 |  3142.438 (2568.000..3700.750)
+polyt.raw_p99/p1                       6.269 |     4.186 (3.304..5.298)
+polyt.cell_mean                        0.365 |     0.364 (0.344..0.408)
+polyt.bg_mean                            nan |       nan (nan..nan)
+polyt.glow(near-far bg)                  nan |       nan (nan..nan)
+polyt.wall-inner(2-4px)               -0.021 |     0.011 (-0.011..0.047)
+polyt.wallband(0-2)-inner(4-8)         0.002 |     0.081 (0.068..0.105)
+polyt.small.profile                real  [ 0.40  0.41  0.42  0.42  0.40  0.36  0.17]
+                                   synth [ 0.46  0.47  0.47  0.45  0.40  0.34  0.29]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.small.rim-core                  -0.010 |     0.033 (0.025..0.042)
+polyt.small.cellmean_iqr               0.283 |     0.263 (0.233..0.304)
+polyt.large.profile                real  [ 0.31  0.31  0.32  0.31  0.29  0.25  0.13]
+                                   synth [ 0.28  0.27  0.25  0.23  0.18  0.14  0.07]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.large.rim-core                   0.070 |     0.146 (0.096..0.176)
+polyt.large.cellmean_iqr               0.124 |     0.143 (0.096..0.194)
+polyt.noise_bg                           nan |       nan (nan..nan)
+polyt.noise_cell                       0.003 |     0.008 (0.004..0.012)
+corr(dapi,polyt) cells                 0.507 |     0.512 (0.226..0.746)
+render time seed0..: 1.09, 1.03, 1.16, 0.98 s; naive 0.23 s
+
+=== giant: callus 9 y0=3300 x0=7600 (native)  load 0.2s  cells=192 median_diam=30.5px  bg_frac=0.27  nuclei(seed0)=36
+metric                                  real | synth mean (min..max over 4 seeds)
+dapi.raw_p1                         3844.875 |  3837.000 (2542.000..4513.000)
+dapi.raw_p99/p1                        3.360 |     2.773 (2.159..3.648)
+dapi.cell_mean                         0.226 |     0.473 (0.358..0.587)
+dapi.bg_mean                           0.112 |     0.174 (0.065..0.301)
+dapi.glow(near-far bg)                 0.050 |     0.098 (0.051..0.140)
+dapi.wall-inner(2-4px)                 0.008 |     0.146 (0.047..0.287)
+dapi.wallband(0-2)-inner(4-8)          0.021 |     0.201 (0.089..0.288)
+dapi.small.profile                 real  [ 0.32  0.32  0.32  0.34  0.36  0.29  0.20]
+                                   synth [ 0.91  0.88  0.83  0.77  0.72  0.71  0.75]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.small.rim-core                    0.001 |     0.094 (0.025..0.163)
+dapi.small.cellmean_iqr                0.060 |     0.174 (0.147..0.217)
+dapi.large.profile                 real  [ 0.35  0.34  0.33  0.32  0.28  0.22  0.14]
+                                   synth [ 0.68  0.64  0.59  0.52  0.47  0.42  0.36]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.large.rim-core                    0.160 |     0.221 (0.142..0.271)
+dapi.large.cellmean_iqr                0.080 |     0.109 (0.067..0.146)
+dapi.noise_bg                          0.010 |     0.012 (0.005..0.022)
+dapi.noise_cell                        0.011 |     0.015 (0.008..0.026)
+polyt.raw_p1                        5539.750 |  2534.500 (2421.000..2606.000)
+polyt.raw_p99/p1                       5.765 |     6.054 (3.545..9.185)
+polyt.cell_mean                        0.322 |     0.208 (0.175..0.245)
+polyt.bg_mean                          0.051 |     0.053 (0.015..0.110)
+polyt.glow(near-far bg)                0.071 |     0.045 (0.016..0.076)
+polyt.wall-inner(2-4px)                0.026 |     0.047 (0.041..0.059)
+polyt.wallband(0-2)-inner(4-8)         0.051 |     0.128 (0.096..0.181)
+polyt.small.profile                real  [ 0.64  0.65  0.66  0.67  0.66  0.60  0.27]
+                                   synth [ 0.65  0.67  0.67  0.65  0.61  0.62  0.75]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.small.rim-core                  -0.018 |     0.026 (0.020..0.036)
+polyt.small.cellmean_iqr               0.232 |     0.303 (0.240..0.368)
+polyt.large.profile                real  [ 0.34  0.33  0.33  0.32  0.30  0.26  0.20]
+                                   synth [ 0.28  0.28  0.27  0.24  0.20  0.15  0.08]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.large.rim-core                   0.105 |     0.161 (0.102..0.223)
+polyt.large.cellmean_iqr               0.132 |     0.101 (0.065..0.146)
+polyt.noise_bg                         0.001 |     0.003 (0.001..0.007)
+polyt.noise_cell                       0.002 |     0.004 (0.002..0.008)
+corr(dapi,polyt) cells                 0.577 |     0.785 (0.606..0.923)
+render time seed0..: 0.96, 0.98, 1.00, 0.92 s; naive 0.24 s
+
+=== stalk: callus 9 y0=7900 x0=4700 (native)  load 0.3s  cells=74 median_diam=107.4px  bg_frac=0.14  nuclei(seed0)=11
+metric                                  real | synth mean (min..max over 4 seeds)
+dapi.raw_p1                         3988.500 |  4642.000 (2534.000..5660.000)
+dapi.raw_p99/p1                        2.113 |     2.536 (1.980..3.590)
+dapi.cell_mean                         0.372 |     0.578 (0.369..0.669)
+dapi.bg_mean                           0.237 |     0.128 (0.074..0.163)
+dapi.glow(near-far bg)                 0.157 |     0.087 (0.028..0.157)
+dapi.wall-inner(2-4px)                 0.011 |     0.096 (0.059..0.136)
+dapi.wallband(0-2)-inner(4-8)          0.049 |     0.154 (0.076..0.250)
+dapi.small.profile                 real  [ 0.59  0.58  0.57  0.56  0.53  0.44  0.33]
+                                   synth [ 0.91  0.90  0.89  0.86  0.81  0.73  0.68]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.small.rim-core                    0.033 |     0.070 (0.028..0.111)
+dapi.small.cellmean_iqr                0.085 |     0.181 (0.084..0.315)
+dapi.large.profile                 real  [ 0.48  0.47  0.47  0.45  0.42  0.38  0.32]
+                                   synth [ 0.80  0.79  0.76  0.70  0.62  0.55  0.51]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+dapi.large.rim-core                    0.127 |     0.261 (0.161..0.403)
+dapi.large.cellmean_iqr                0.107 |     0.119 (0.087..0.171)
+dapi.noise_bg                          0.022 |     0.016 (0.007..0.033)
+dapi.noise_cell                        0.024 |     0.020 (0.010..0.037)
+polyt.raw_p1                        6318.000 |  3520.500 (2465.000..5191.000)
+polyt.raw_p99/p1                       4.560 |     4.717 (3.704..6.647)
+polyt.cell_mean                        0.223 |     0.260 (0.206..0.329)
+polyt.bg_mean                          0.295 |     0.049 (0.016..0.105)
+polyt.glow(near-far bg)                0.083 |     0.064 (0.036..0.092)
+polyt.wall-inner(2-4px)                0.028 |     0.062 (-0.002..0.134)
+polyt.wallband(0-2)-inner(4-8)         0.074 |     0.145 (0.041..0.257)
+polyt.small.profile                real  [ 0.93  0.91  0.89  0.85  0.76  0.64  0.34]
+                                   synth [ 0.61  0.61  0.61  0.57  0.50  0.40  0.30]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.small.rim-core                   0.085 |     0.074 (0.008..0.147)
+polyt.small.cellmean_iqr               0.552 |     0.284 (0.086..0.651)
+polyt.large.profile                real  [ 0.35  0.34  0.33  0.31  0.28  0.23  0.14]
+                                   synth [ 0.47  0.48  0.46  0.40  0.31  0.24  0.18]   (d bins 0 1 2 3-4 5-8 9-16 >16)
+polyt.large.rim-core                   0.174 |     0.248 (0.153..0.368)
+polyt.large.cellmean_iqr               0.196 |     0.156 (0.099..0.222)
+polyt.noise_bg                         0.003 |     0.005 (0.002..0.009)
+polyt.noise_cell                       0.003 |     0.007 (0.004..0.012)
+corr(dapi,polyt) cells                 0.657 |     0.680 (0.576..0.779)
+render time seed0..: 0.93, 0.94, 0.88, 0.90 s; naive 0.23 s
+
+render(): mean 0.98s  max 1.16s per 1024^2 mask (12 renders, 1 core)

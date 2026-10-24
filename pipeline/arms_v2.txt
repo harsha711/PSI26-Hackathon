@@ -1,0 +1,14 @@
+# Overnight arms v2 (cached inputs, precomputed flows). Main synthetic set = recursive-division tissues +
+# callus mesh sections, rendered with renderer v1: no real annotations used. Real crops = development
+# samples 9,3,4 at 3x. All arms: PolyT unless noted, 30 epochs x 100 images, scored on validation 1,2 at 3x and 6x.
+--name synth_only_polyt --channels polyt --synth data/synth_tissue:300 --synth data/synth_sections:300 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name real_only_polyt --channels polyt --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synth_plus_real_polyt --channels polyt --synth data/synth_tissue:300 --synth data/synth_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name naive_plus_real_polyt --channels polyt --synth data/naive_tissue:300 --synth data/naive_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synthrg_plus_real_polyt --channels polyt --synth data/synth_tissue:200 --synth data/synth_sections:200 --synth data/synth_realgeom:200 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name real_only_dapi --channels dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name real_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synth_plus_real_polyt_rf25 --channels polyt --synth data/synth_tissue:300 --synth data/synth_sections:300 --real-dev 9,3,4 --real-frac 0.25 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name real_only_polyt_5smp --channels polyt --real-dev 9,3,4,6,10 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 10:10 pm EDT: two-channel synthetic arm with renderer v2b (realistic-ish DAPI); compare with real_only_both
+--name synth_v2b_plus_real_both --channels polyt+dapi --synth data/synth_v2b_tissue:300 --synth data/synth_v2b_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

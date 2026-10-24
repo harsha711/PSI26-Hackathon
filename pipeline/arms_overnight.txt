@@ -1,0 +1,13 @@
+# Overnight arms (no synthetic data yet): real-only floor for each input, trained on the
+# development samples at 3x downsampling and scored on validation at 3x and 6x (for two-pass merges).
+--name real_only_polyt --channels polyt --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# synthetic arms: renderer v1, PolyT only (v1 DAPI is not realistic yet); 600 synthetic pairs, real crops sampled 50%
+--name synth_plus_real_polyt --channels polyt --synth data/synth_tissue:200 --synth data/synth_sections:200 --synth data/synth_realgeom:200 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synth_only_polyt --channels polyt --synth data/synth_tissue:200 --synth data/synth_sections:200 --synth data/synth_realgeom:200 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name naive_plus_real_polyt --channels polyt --synth data/naive_tissue:200 --synth data/naive_sections:200 --synth data/naive_realgeom:200 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# real-only floor for the other inputs
+--name real_only_dapi --channels dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name real_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# more real data (the two spare training samples), and a lower real fraction with synthetic data
+--name real_only_polyt_5smp --channels polyt --real-dev 9,3,4,6,10 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name synth_plus_real_polyt_rf25 --channels polyt --synth data/synth_tissue:200 --synth data/synth_sections:200 --synth data/synth_realgeom:200 --real-dev 9,3,4 --real-frac 0.25 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
