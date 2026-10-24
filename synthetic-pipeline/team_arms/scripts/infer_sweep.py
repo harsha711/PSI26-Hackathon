@@ -45,6 +45,8 @@ p.add_argument('--bsize', type=int, default=0, help='flows: inference tile size 
 p.add_argument('--tile-norm', type=int, default=0, help='flows: normalize in blocks of this many px (0 = whole image)')
 p.add_argument('--suffix', default='', help='flows: appended to the model name in output files, e.g. __tn512')
 p.add_argument('--save-thr', default='', help='sweep: "cpt:ft;cpt:ft" pairs whose masks are written for merging')
+p.add_argument('--pre', choices=['none', 'clahe', 'gauss'], default='none',
+               help='flows: preprocessing after percentile normalization (CLAHE, or Gaussian sigma 1 px); use with --suffix')
 args = p.parse_args()
 
 samples = [int(s) for s in args.samples.split(',')]
@@ -58,6 +60,20 @@ def flow_path(name, n, f, aug):
     return f'{OUT}/flows/{name}_callus_{n}_{args.channels}_f{f}_aug{aug}.npz'
 
 
+def preprocess(x, f):
+    """percentile normalization (1, 99.8), then CLAHE (tiles of ~1536 native px) or a mild Gaussian (sigma 1 px)"""
+    if args.pre == 'none':
+        return x
+    import cv2
+    lo, hi = np.percentile(x, [1, 99.8])
+    x = np.clip((x.astype(np.float32) - lo) / max(hi - lo, 1e-6), 0, 1)
+    if args.pre == 'gauss':
+        return cv2.GaussianBlur(x, (0, 0), 1.0)
+    tile = max(1536 // f, 64)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(max(x.shape[1] // tile, 1), max(x.shape[0] // tile, 1)))
+    return clahe.apply((x * 65535).astype(np.uint16)).astype(np.float32) / 65535
+
+
 if args.stage == 'flows':
     for spec in args.model:
         name, path = spec.split('=', 1)
@@ -65,7 +81,7 @@ if args.stage == 'flows':
                  else models.CellposeModel(gpu=True, pretrained_model=path, use_bfloat16=False))
         for n in samples:
             for f in factors:
-                x = evalkit.load_image(n, args.channels, f)
+                x = preprocess(evalkit.load_image(n, args.channels, f), f)
                 for aug in augs:
                     out = flow_path(name + args.suffix, n, f, aug)
                     if os.path.exists(out):

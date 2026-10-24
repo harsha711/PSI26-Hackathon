@@ -24,7 +24,15 @@ masks = model.eval(polyt_3x, diameter=None)[0]   # then the same at 6x and 2x, m
 ```
 Note: `/tmp` on the VM is cleared on reboot; a copy also stays on the Brev H100 (`~/psi_work/runs/i_dino_real5_e100/`).
 
-## Final candidate: adit_v1 (Sat Oct 24, 5:50 pm EDT)
+## Final candidate: adit_v2 (Sat Oct 24, 7:00 pm EDT) — use this one
+Same weights as adit_v1; better inference: plain + CLAHE input averaged, an extra 4x pass on free pixels, and 2x cells
+limited to >= 4,000 px^2. VAL 1+2 strict evalkit: AP@0.5 0.481, AP@0.75 0.240 (callus_1 0.497, callus_2 0.464),
+reproduced end to end by its `predict.py`. Error analysis and every rejected idea: `team_arms/final/v2_analysis/`.
+- folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v2/` (model.pt, card.txt, predict.py, README.txt)
+- single file for upload: `/tmp/psi26_models/adit_v2.zip` (1.2 GB)
+- card, predict.py, README in git: `final_candidate_v2/`
+
+## Previous candidate: adit_v1 (Sat Oct 24, 5:50 pm EDT)
 Cellpose-DINO, real5, 3-scale merge + test-time augmentation. VAL 1+2 strict evalkit: AP@0.5 0.464, AP@0.75 0.233
 (reproduced end to end by its `predict.py`). Same weights as above (sha256 `2021461434a3a9d6...`).
 - folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v1/` (model.pt, card.txt, predict.py, README.txt)
