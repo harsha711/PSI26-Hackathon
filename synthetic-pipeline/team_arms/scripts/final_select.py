@@ -29,6 +29,7 @@ p.add_argument('--augment', default='0,1')
 p.add_argument('--cpt', default='-0.5,0.0,0.5')
 p.add_argument('--ft', default='0.4')
 p.add_argument('--niter', type=int, default=200)
+p.add_argument('--members2', default='', help='models for the 2x pass only (e.g. a model trained at 2x); default: same as the set')
 args = p.parse_args()
 dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
@@ -75,7 +76,7 @@ for spec in args.set:
             for ft in [float(v) for v in args.ft.split(',')]:
                 rows = []
                 for n in [int(s) for s in args.samples.split(',')]:
-                    p2 = masks(members, n, 2, aug, c, ft)
+                    p2 = masks(args.members2.split(',') if args.members2 else members, n, 2, aug, c, ft)
                     m = merge(to_grid(masks(members, n, 3, aug, c, ft), p2.shape),
                               to_grid(masks(members, n, 6, aug, c, ft), p2.shape), p2)
                     rows.append(evalkit.score(evalkit.overlap(evalkit.mask_memmap(n), m.astype(np.uint32), 2)))

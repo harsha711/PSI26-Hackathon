@@ -1,0 +1,1 @@
+--name i_dino_real5_f2_e100 --channels polyt --init-model cpdino --real-dev 9,3,4,6,10 --factor 2 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2

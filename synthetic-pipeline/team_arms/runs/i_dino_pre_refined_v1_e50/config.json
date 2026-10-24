@@ -1,0 +1,29 @@
+{
+ "name": "i_dino_pre_refined_v1_e50",
+ "channels": "polyt",
+ "synth": [
+  "data/refined_v1_sections:1200"
+ ],
+ "synth_zoom": 1.333333,
+ "real_dev": "",
+ "real_max": 0,
+ "real_frac": null,
+ "factor": 3,
+ "crop": 512,
+ "epochs": 50,
+ "nimg_per_epoch": 200,
+ "lr": 1e-05,
+ "val": "1,2",
+ "eval_factors": "3",
+ "out": "runs",
+ "seed": 0,
+ "init_model": "cpdino",
+ "dry_run": false,
+ "skip_eval": false,
+ "wait_hours": 3.0,
+ "tf32": true,
+ "sources": {
+  "data/refined_v1_sections:1200": 1200
+ },
+ "n_train": 1200
+}
