@@ -1,6 +1,31 @@
 # Samarth's findings (PSI26, Team 4)
 
-Snapshot: Sat Oct 24, ~1:15 am EDT; latest update ~4:05 pm (top section). Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+Snapshot: Sat Oct 24, ~1:15 am EDT; latest update ~6:45 pm (top section). Everything here uses the **team split and metric from the `harsha` branch**: DEV 9,3,4 · VAL 1,2 · TEST 5,7,8,11 (once, at the end) · SPARE 6,10. AP = TP / (TP + FP + FN), the Cellpose definition. Size bins are < 5k / 5k–100k / > 100k native px².
+
+## Update Sat Oct 24, ~6:45 pm: synthetic win replicated; team candidates verified (VAL 1+2, strict; RESULTS E21–E22)
+**1. Synthetic pretraining helps at 3 % annotation: replicated 4 / 4 (pre-registered rule met).**
+
+| 3 % pick | real only | synthetic → real | Δ |
+|---|---|---|---|
+| top crops | 0.277 | 0.337 | +0.060 |
+| random 1 | 0.242 | 0.261 | +0.018 (strict CI [+0.001, +0.041]) |
+| random 2 | 0.336 | 0.356 | +0.020 ([+0.007, +0.039]) |
+| random 3 | 0.280 | 0.303 | +0.023 ([+0.004, +0.045]) |
+
+Mean +0.030. Caveat: which 3 % you annotate moves real-only by ±0.05, more than synthetic pretraining adds.
+
+**2. Team candidates, all reproduced by one scorer (job 9 verify, whole images, strict):**
+
+| card | VAL AP@0.5 |
+|---|---|
+| Adit, Cellpose-DINO 3-scale | 0.459 (v1 with test-time augmentation: 0.464 reported, to verify) |
+| Harsha, two-stage cal → real, both channels | 0.455 |
+| Samarth v2 | 0.435 |
+| stock | 0.150 |
+
+**3. DAPI did not help our recipe:** 0.435 → 0.422 with best inference (plain 3×: 0.401 → 0.410, n.s.).
+
+**4. Strict re-check of our ladder:** multi-scale merge alone is *not* proven (+0.014, CI [−0.005, +0.034]); the lone-cell cleanup is (+0.020 on the merge, CI [+0.010, +0.037]).
 
 ## Update Sat Oct 24, ~4:05 pm: jobs 7–8 results (VAL 1+2, strict team metric, PolyT 3×; details in research/RESULTS.md E15–E19)
 **Best setup so far: 0.435.** Recipe v2 (0.401) + merging 2×/3×/6× passes + tuned thresholds + a lone-cell filter. Every real callus cell touches a neighbour, so the filter deletes isolated predictions; it removed 122 of 184 cells drawn on empty background and lost 1 true cell.

@@ -392,3 +392,44 @@ Everything uses recipe v2: team crops (512 px, ≥20 % annotated, ≥3 cells, mi
 - **both:** r3_tiles_both = recipe v2 on PolyT+DAPI.
   - It is scored at 3× and with the best inference (2×3×6 merge, cellprob 1, flow 0.4, gap 2), next to PolyT r3_tiles re-scored identically.
   - **Rule:** adopt PolyT+DAPI for our TEST candidate only if the best-inference Δ > 0 with the strict ΔF1 CI excluding 0. It writes the card `final_candidates/samarth_v2_both`.
+
+## E21 Job 9 verify #1 (1538991, 14 min; VAL 1+2 pooled, strict AP@0.5, strict-metric paired CIs)
+| card | AP@0.5 | expected | AP@0.75 | recall S/M/L | callus 1 / 2 | outside |
+|---|---|---|---|---|---|---|
+| stock | 0.150 | 0.150 ✔ | 0.071 | 0.02 / 0.18 / 0.44 | 0.162 / 0.137 | 212 |
+| samarth_v2 | 0.435 | 0.435 ✔ | 0.202 | 0.23 / 0.52 / 0.91 | 0.464 / 0.404 | 62 |
+| adit_cpdino_real5_3scale (own script, Cellpose-DINO) | **0.459** | 0.453 ✔ | 0.227 | 0.23 / 0.56 / 0.92 | 0.492 / 0.426 | 40 |
+
+- Adit vs samarth_v2: +0.024, strict CI [+0.000, +0.048] (borderline better).
+- Harsha's card was skipped (its model was still uploading at scan time). Re-verify.
+- **Earlier decisions re-checked with strict CIs:**
+  - recipe v2 vs stock: +0.252, CI [+0.261, +0.353] ✔
+  - 3× cleanup: +0.008, CI [+0.003, +0.019]. The lenient CI had said "no".
+  - **Multi-scale merge alone: +0.014, CI [−0.005, +0.034] → not proven** (lenient had said "better").
+  - Cleanup on the merge: +0.020, CI [+0.010, +0.037]. The lenient CI had said "no".
+  - Merge + cleanup together: +0.033, CI [+0.016, +0.055] ✔
+  - Net: the final configuration stands; the order of credit changes (the cleanup filter carries the merge).
+- **Verify #2 (1539350, 2 min):** team4_cal_then_real_both_s0 (Harsha; script card following his card.txt, use_bfloat16=False, his merge code) = **0.455** (expected 0.450 ✔). Callus 1 / 2 = 0.476 / 0.433; AP@0.75 0.222; outside 24; P 0.769, R 0.527.
+  - vs samarth_v2: +0.020, strict CI [+0.002, +0.039].
+  - **VAL board:** Adit 0.459 ≈ Harsha 0.455 > samarth_v2 0.435 ≫ stock 0.150. All 4 cards are verified and ready for TEST. Pratham's card is pending.
+
+## E22 Job 10 (1539423–1539426; VAL 1+2 pooled, strict AP@0.5, recipe v2)
+**Synthetic pretraining at 3 % annotation REPLICATES** (pre-registered rule E20: mean Δ > 0.02 and ≥ 3 of 4 positive):
+
+| 3 % pick (1 crop per DEV sample) | real only | synthetic (v2_d2bg) → real | Δ | strict ΔF1 CI |
+|---|---|---|---|---|
+| top crops (job 8) | 0.277 | 0.337 | +0.060 | n/a (scored before strict blocks) |
+| random, seed 1 | 0.242 | 0.261 | +0.018 | [+0.001, +0.041] |
+| random, seed 2 | 0.336 | 0.356 | +0.020 | [+0.007, +0.039] |
+| random, seed 3 | 0.280 | 0.303 | +0.023 | [+0.004, +0.045] |
+| **mean** | 0.284 | 0.314 | **+0.030** | 4 / 4 positive; every strict CI excludes 0 |
+
+- Typical gain ≈ +0.02 (3 random picks), with +0.06 on the top-crop pick.
+- **Which 3 % you annotate matters more than synthetic pretraining:** real-only ranges 0.242–0.336 across picks. Seed 1's crops held 176 / 5 / 4 cells, seed 2's 47 / 84 / 252.
+- Synthetic pretraining adds the same ~+0.02 regardless of the pick.
+
+**PolyT + DAPI does not help our recipe:**
+- plain 3×: 0.401 → 0.410 (+0.008, CI [−0.007, +0.029]);
+- best inference: 0.435 → 0.422 (−0.013, CI [−0.028, +0.010]) → keep samarth_v2 (PolyT).
+
+Teammates saw +0.02 with batch 1 / 3,000 steps; under our recipe it does not carry over. The job still wrote a `final_candidates/samarth_v2_both` card (a code oversight: it writes the card whatever the rule says). It is **removed from the TEST set** by the rule.
