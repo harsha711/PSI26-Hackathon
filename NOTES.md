@@ -98,6 +98,8 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
     All four were killed for lack of RAM (see Timeline 10:18 pm – 12:20 am); no results from those attempts.
 
 ## Timeline (newest first)
+- **12:33 am** Team decision (Harsha): the final model is **Adit's v3** (synthetic pretraining, then fine-tuning on
+  real crops; same recipe idea as our cal_then_real_both). Its numbers are not verified in this file.
 - **12:10 am** Bonus work closed (Harsha: done; tip improvements not pursued). Landmark servers and laptop tunnels
   stopped; no processes of ours left on hack09 (tmux `psi` has only `main`) or awsbig (tmux server killed). Clicks kept in
   `hack09:~/align_work/landmarks{,2}/`. Code in `pipeline/align_*.py` not committed or pushed.
