@@ -8,7 +8,7 @@ import { Stain } from '../lib/Stain'
  *  Here outline colour means what happened to each cell, not which model drew it; the model names sit on the slider. */
 
 type Counts = { true: Record<'good' | 'loose' | 'merged' | 'split' | 'missed', number>; pred: Record<'extra_bg' | 'extra_tissue', number> & Record<string, number> }
-type Win = { id: string; split?: 'val' | 'test'; sample: number; kind: string; width_um: number; expert_cells: number; cards: Record<string, Counts> }
+type Win = { id: string; split?: 'val' | 'test' | 'leaf'; organ?: string; classified?: string; sample: number; kind: string; width_um: number; expert_cells: number; cards: Record<string, Counts> }
 type Whole = { ap50_strict: number; rna_same_cell: number; found_cells_tight: number; n_true: number
   true: Counts['true']; pred: Counts['pred']; by_bin: Record<'small' | 'medium' | 'large', Counts['true']> }
 export type CompareData = {
@@ -20,8 +20,9 @@ export type CompareData = {
 }
 
 const D = '/data/compare/'
-const KIND: Record<string, string> = { web: 'the window from step 1', dense: 'packed cells', edge: 'tissue edge' }
-const SHORT: Record<string, string> = { web: 'Segment', dense: 'packed', edge: 'edge' }
+const KIND: Record<string, string> = { web: 'packed cells', dense: 'packed cells', edge: 'tissue edge' }
+const SHORT: Record<string, string> = { web: 'packed', dense: 'packed', edge: 'edge' }
+const organOf = (x: Win) => (x.organ === 'leaf' ? 'Leaf' : 'Callus')
 // one colour per outcome, as drawn in the overlays (merged and split share orange; both extras share pink)
 export const OUTCOMES = [
   { key: 'good', label: 'Tight outline', color: '#34D399' },
@@ -33,7 +34,7 @@ export const EXTRA = '#F472B6'
 
 export function CompareModels() {
   const data = useJSON<CompareData>(D + 'compare.json')
-  const [win, setWin] = useState('callus1_web0')
+  const [win, setWin] = useState('callus1_dense1')        // PolyT and DAPI look clearly different here
   const [left, setLeft] = useState('stock')
   const [right, setRight] = useState('adit_v3')
   const [stain, setStain] = useState<'polyt' | 'dapi'>('polyt')
@@ -62,6 +63,7 @@ export function CompareModels() {
   const groups = [
     { key: 'val', title: 'Held out (VAL)', note: 'Used to pick models; never trained on.' },
     { key: 'test', title: 'Final test', note: 'Opened once, after every choice was frozen.' },
+    { key: 'leaf', title: 'Unseen tissue: leaf', note: 'No model trained on leaf. Stock vs Wallflower only, classified on this laptop.' },
   ].map((g) => ({ ...g, wins: data.windows.filter((x) => (x.split ?? 'val') === g.key) })).filter((g) => g.wins.length)
   const order = [...data.featured, ...Object.keys(data.names).filter((c) => !data.featured.includes(c))].filter((c) => c in w.cards)
   const name = (c: string) => data.names[c]?.label ?? c
@@ -81,12 +83,12 @@ export function CompareModels() {
 
       <Glass className="panel panel--left">
         <h2>Same image, two models</h2>
-        <p className="lede">Real callus that no model trained on. Drag the line, or press Space.</p>
+        <p className="lede">Real tissue that no model trained on. Drag the line, or press Space.</p>
         {groups.map((g) => <div key={g.key}>
           <h3 title={g.note}>{g.title}</h3>
           {[...new Set(g.wins.map((x) => x.sample))].map((n) => (
             <div key={n} className="winrow">
-              <span>Callus {n}</span>
+              <span>{organOf(g.wins.find((x) => x.sample === n)!)} {n}</span>
               <div className="chips">
                 {g.wins.filter((x) => x.sample === n).map((x) => (
                   <button key={x.id} type="button" className="chip" aria-pressed={x.id === w.id} onClick={() => pickWin(x)}
@@ -98,7 +100,7 @@ export function CompareModels() {
             </div>
           ))}
         </div>)}
-        <p className="src" style={{ marginTop: 4 }}>Number = cells the expert outlined. "Segment" = the window from the Segment view.</p>
+        <p className="src" style={{ marginTop: 4 }}>Number = cells the expert outlined.</p>
         <h3>Stain</h3>
         <div className="chips">
           <button type="button" className="chip" aria-pressed={stain === 'polyt'} onClick={() => setStain('polyt')}>PolyT (grey)</button>
@@ -107,7 +109,7 @@ export function CompareModels() {
       </Glass>
 
       <Glass className="panel panel--right" aria-live="polite">
-        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>Callus {w.sample} · {w.width_um} µm window · {isTest ? 'final test, opened once' : 'held out (VAL)'}</p>
+        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{organOf(w)} {w.sample} · {w.width_um} µm window · {w.split === 'leaf' ? 'leaf: no model trained on it' : isTest ? 'final test, opened once' : 'held out (VAL)'}</p>
         {([[left, setLeft], [right, setRight]] as const).map(([c, set], i) => (
           <Side key={i} label={i ? 'Right' : 'Left'} n={w.cards[c]} total={w.expert_cells} whole={whole[c]} wholeLabel={wholeLabel}
             picker={<ModelPick order={order} name={name} value={c} set={set} label={`${i ? 'Right' : 'Left'} side model`} />} />
@@ -117,7 +119,7 @@ export function CompareModels() {
           {OUTCOMES.map((o) => <span key={o.key} className="chip" aria-pressed="true"><i style={{ background: o.color }} />{o.label}</span>)}
           <span className="chip" aria-pressed="true"><i style={{ background: EXTRA }} />Extra cell</span>
         </div>
-        <p className="src">Tight = the outline overlaps the expert's by 75 % or more; loose = 50–75 %. Images at one third of full resolution · Hazel {data.job.replace('hazel/', '').replace('.py', '')}, {data.made}</p>
+        <p className="src">Tight = the outline overlaps the expert's by 75 % or more; loose = 50–75 %. Images at one third of full resolution · {w.classified ? `classified on the ${w.classified}, with the class rules of` : ''} Hazel {data.job.replace('hazel/', '').replace('.py', '')}, {data.made}</p>
       </Glass>
     </div>
   )

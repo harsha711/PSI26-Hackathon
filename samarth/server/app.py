@@ -36,7 +36,11 @@ from server.models import GPU, ROOT, Registry
 
 MAX_SIDE = 2048                               # native px per side for uploads (a ~220 µm crop)
 DISPLAY_SIDE = 800                            # images are sent back at most this wide
-SAMPLE = dict(callus_1=dict(n=1, window=(3000, 4200, 2400)))   # = the recorded window (export_assets.py)
+# Built-in real windows (y0, x0, size in native px). callus_2 is the recorded default (export_assets.py,
+# record_segment.py): its PolyT and DAPI differ visibly (tissue correlation 0.37), unlike the callus_1 window (0.97).
+SAMPLE = dict(callus_2=dict(n=2, window=(4800, 3600, 2400)),
+              callus_1=dict(n=1, window=(3000, 4200, 2400)))
+DEFAULT_SAMPLE = "callus_2"
 MESHES = {"root": ROOT / "data/3d/tutorial.npz"}
 MESHES.update({p.stem: p for p in (ROOT / "data/3d").glob("*.npz") if p.stem not in ("tutorial",)})
 DEFAULT_NORMAL = (0.35, 0.25, 1.0)
@@ -205,11 +209,15 @@ def load_sample(name):
     y0, x0, N = s["window"]
     base = ROOT / "data/callus"
     full = base / f"images/callus_{s['n']}_polyt.tif"
+    win = ROOT / f"data/demo/callus{s['n']}_y{y0}_x{x0}_{N}"          # this window, cut from the full images
     crop = ROOT / f"data/demo/callus{s['n']}_polyt_2048.tif"      # the 2,048 px top-left of the same window
     if full.exists():
         cut = lambda p: np.asarray(tifffile.memmap(p, mode="r")[y0:y0 + N, x0:x0 + N])
         polyt, dapi = cut(full), cut(base / f"images/callus_{s['n']}_dapi.tif")
         mask = cut(base / f"masks/callus_{s['n']}_masks.tif").astype(np.int32)
+    elif Path(f"{win}_polyt.tif").exists():
+        polyt, dapi, mask = (tifffile.imread(f"{win}_{k}.tif") for k in ("polyt", "dapi", "masks"))
+        mask = mask.astype(np.int32)
     elif crop.exists():
         N = 2048
         polyt, dapi, mask = (tifffile.imread(ROOT / f"data/demo/callus{s['n']}_{k}_2048.tif") for k in ("polyt", "dapi", "masks"))
@@ -226,6 +234,8 @@ def load_sample(name):
 def sample_transcripts(n):
     """(x, y, gene) of a sample's filtered MERSCOPE transcripts, native px; empty if the file isn't here."""
     p = ROOT / f"data/callus/data/callus_{n}_transcripts_merscope_filtered.txt"
+    if not p.exists():          # else a window's own rows (same columns, full-image coordinates), from data/demo/
+        p = next(iter(sorted((ROOT / "data/demo").glob(f"callus{n}_y*_transcripts_filtered.txt"))), p)
     if not p.exists():
         return np.zeros(0), np.zeros(0), np.zeros(0, str)
     g = np.loadtxt(p, skiprows=1, usecols=(0,), dtype=str)

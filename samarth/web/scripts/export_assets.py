@@ -4,7 +4,7 @@
         [--mesh callus|root] [--axes tilted,x,y,top]
 
 Writes web/public/data/:
-  segment/   callus 1 window at 1/3 size: PolyT + DAPI channels, expert / stock outline overlays,
+  segment/   the default real window (server SAMPLE, --sample) at 1/3 size: PolyT + DAPI channels, expert / stock outline overlays,
              transcript dots, uncertainty tiles, numbers (segment.json)
   mesh/      the 3D mesh decimated cell by cell → <mesh>.glb (vertex colour = cell colour)
   sweep/     30 parallel cuts through it: label mask + painted PolyT / DAPI per cut (sweep.json names the mesh)
@@ -31,33 +31,30 @@ from server.imaging import (EXPERT, STOCK, UM_PER_PX_NATIVE, cap_rgba, cell_lut,
 from server.imaging import match_counts as match_f1  # noqa: E402
 
 OUT = ROOT / "web" / "public" / "data"
-Y0, X0, N = 3000, 4200, 2400                  # dense, fully annotated callus 1 window (native px); = server SAMPLE
 F = io.F                                      # working scale (3×)
-GENES = {"gene_57": (255, 200, 40), "gene_480": (80, 200, 255), "gene_59": (140, 255, 140)}
+GENE_COLORS = [(255, 200, 40), (80, 200, 255), (140, 255, 140)]   # dots for the 3 most common genes in the window
 
 
-def segment_assets(skip_cellpose):
+def segment_assets(skip_cellpose, sample):
+    from server.app import SAMPLE, load_sample           # the same window and files a live run uses
     out = OUT / "segment"
     out.mkdir(parents=True, exist_ok=True)
-    p = tifffile.memmap(ROOT / "data/callus/images/callus_1_polyt.tif")
-    d = tifffile.memmap(ROOT / "data/callus/images/callus_1_dapi.tif")
-    m = tifffile.memmap(ROOT / "data/callus/masks/callus_1_masks.tif")
-    P = io.down_image(np.asarray(p[Y0:Y0 + N, X0:X0 + N], np.float32), F)
-    D = io.down_image(np.asarray(d[Y0:Y0 + N, X0:X0 + N], np.float32), F)
-    M = io.down_mask(np.asarray(m[Y0:Y0 + N, X0:X0 + N]), F)
+    p, d, m, (wx, wy, wg) = load_sample(sample)           # native px; transcripts in window coordinates
+    P = io.down_image(np.asarray(p, np.float32), F)
+    D = io.down_image(np.asarray(d, np.float32), F)
+    M = io.down_mask(np.asarray(m), F)
     iio.imwrite(out / "polyt.png", gray(P))
     iio.imwrite(out / "dapi.png", gray(D))
     iio.imwrite(out / "expert.png", outline_rgba(M, EXPERT))
-    info = dict(sample="callus_1", window_native=[Y0, X0, N], scale=F, size=list(P.shape),
+    info = dict(sample=sample, window_native=list(SAMPLE[sample]["window"]), scale=F, size=list(P.shape),
                 um_per_px=UM_PER_PX_NATIVE * F, expert_cells=int(len(np.unique(M)) - 1))
 
-    # transcripts: dots for the 3 most common genes + "same cell as expert" for stock
-    t = np.loadtxt(ROOT / "data/callus/data/callus_1_transcripts_merscope_filtered.txt", skiprows=1, usecols=(2, 3))
-    g = np.loadtxt(ROOT / "data/callus/data/callus_1_transcripts_merscope_filtered.txt", skiprows=1, usecols=(0,), dtype=str)
-    sel = (t[:, 0] >= X0) & (t[:, 0] < X0 + N) & (t[:, 1] >= Y0) & (t[:, 1] < Y0 + N)
-    tx, ty, tg = (t[sel, 0] - X0) / F, (t[sel, 1] - Y0) / F, g[sel]
+    # transcripts: dots for the 3 most common genes of this window + "same cell as expert" for stock
+    tx, ty, tg = wx / F, wy / F, wg
+    names, counts = np.unique(tg, return_counts=True)
+    genes = dict(zip(names[np.argsort(-counts)][:3], GENE_COLORS))
     dots = np.zeros(P.shape + (4,), np.uint8)
-    for gene, c in GENES.items():
+    for gene, c in genes.items():
         k = tg == gene
         yy, xx = ty[k].astype(int).clip(0, P.shape[0] - 2), tx[k].astype(int).clip(0, P.shape[1] - 2)
         for dy in (0, 1):
@@ -66,9 +63,9 @@ def segment_assets(skip_cellpose):
     iio.imwrite(out / "transcripts.png", dots)
     yi, xi = ty.astype(int).clip(0, M.shape[0] - 1), tx.astype(int).clip(0, M.shape[1] - 1)
     exp_lab = M[yi, xi]
-    info["transcripts"] = dict(in_window=int(sel.sum()), genes=int(len(set(tg))),
+    info["transcripts"] = dict(in_window=int(len(tg)), genes=int(len(set(tg))),
                                in_expert_cell=round(float((exp_lab > 0).mean()), 4),
-                               top=[dict(gene=k, n=int((tg == k).sum())) for k in GENES])
+                               top=[dict(gene=k, n=int((tg == k).sum())) for k in genes])
 
     if not skip_cellpose:
         from psi import cp
@@ -213,17 +210,19 @@ def main():
     ap.add_argument("--skip-cellpose", action="store_true")
     ap.add_argument("--skip-mesh", action="store_true")
     ap.add_argument("--skip-segment", action="store_true")
+    ap.add_argument("--sample", default=None, help="a server SAMPLE name; default: server DEFAULT_SAMPLE")
     ap.add_argument("--mesh", default="callus", choices=sorted(MESH_NPZ))
     ap.add_argument("--axes", default="tilted", help="comma list of " + ",".join(AXES))
     a = ap.parse_args()
     if not a.skip_segment:
-        segment_assets(a.skip_cellpose)
+        from server.app import DEFAULT_SAMPLE
+        segment_assets(a.skip_cellpose, a.sample or DEFAULT_SAMPLE)
     if not a.skip_mesh:
         c, lut = mesh_assets(a.mesh)
     else:
         z = np.load(MESH_NPZ[a.mesh])
         c, lut = z["vertices"].astype(np.float64).mean(0), mesh_lut(z)
-    for axis in a.axes.split(","):
+    for axis in filter(None, a.axes.split(",")):          # --axes "" skips the sweeps
         sweep_assets(a.mesh, c, lut, axis)
 
 

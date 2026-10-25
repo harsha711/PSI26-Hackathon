@@ -6,7 +6,7 @@ import { cancelRun, post, useLive } from '../lib/api'
 import { ALL_MODES, CAPTIONS, ChannelLayers, ChannelSwitch, STAIN_MODES, modeName, useFilledLabels, type ChannelMode } from '../lib/Channels'
 
 /** Segment: the biologist's job. Your image → cells outlined → can I trust them? → take them away.
- *  The two callus 1 runs (Wallflower = Adit's v3 model, stock) are recorded with web/scripts/record_segment.py through the same code as a live
+ *  The two runs on the built-in real window (Wallflower = Adit's v3 model, stock) are recorded with web/scripts/record_segment.py through the same code as a live
  *  run (POST /api/segment), so the page works with the server off. */
 export const SEGMENT_STEPS = ['Image', 'Outlines', 'Check', 'Export']
 
@@ -22,7 +22,7 @@ export type Run = {
   check: Check; expert?: string; expert_check?: Check; tx_dots?: string; exports: string[]
   source?: 'recorded'; label?: string; export_base?: string; recorded?: string
 }
-type RunsIndex = { sample: string; runs: { model: string; label: string; cells: number; seconds: number; file: string }[] }
+type RunsIndex = { sample: string; id?: string; runs: { model: string; label: string; cells: number; seconds: number; file: string }[] }
 
 const D = '/data/segment/'
 const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Wallflower', adit_v3: 'Wallflower' }
@@ -42,7 +42,10 @@ const EXPORTS: Record<string, [string, string]> = {
 export function Segment({ step, go }: { step: number; go: (s: number) => void }) {
   const live = useLive()
   const index = useJSON<RunsIndex>(D + 'runs.json')
-  const aditRec = useJSON<Run>(D + 'run_adit_v3_mac.json')      // the two saved callus 1 runs
+  const idx = index && !(index instanceof Error) ? index : null
+  const sampleId = idx?.id ?? 'callus_1'                          // runs.json without an id predates callus 2
+  const sampleName = idx?.sample.split(' ·')[0] ?? 'Callus 1'
+  const aditRec = useJSON<Run>(D + 'run_adit_v3_mac.json')      // the two saved runs on the built-in window
   const stockRec = useJSON<Run>(D + 'run_stock.json')
   const [left, setLeft] = useState('adit_v3_mac')                  // Outlines step: what each side of the slider shows
   const [right, setRight] = useState('expert')
@@ -87,7 +90,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
     ctl.current?.abort()
     ctl.current = new AbortController()
     setError(''); setRunning(0)
-    const label = sample ? 'Callus 1 (live)' : files.polyt?.name ?? 'Your image'
+    const label = sample ? `${sampleName} (live)` : files.polyt?.name ?? 'Your image'
     try {
       setRes(await post<Run>('/api/segment', fd, ctl.current.signal))
       setSrcName(label)
@@ -102,10 +105,10 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const stockR = stockRec && !(stockRec instanceof Error) ? stockRec : null
   const base = res ?? adit                                        // the image on screen
   const expertLabels = useFilledLabels(base?.expert, base?.um_per_px_display)   // the expert's cells, coloured by size as in Generate
-  if (!base) return <Center>{aditRec instanceof Error ? `Couldn't load the recorded run (${aditRec.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
+  if (!base) return <Center>{aditRec instanceof Error ? `Couldn't load the recorded run (${aditRec.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading the sample…'}</Center>
 
-  // everything that can sit on either side of the slider: the saved callus 1 runs only when the image is callus 1
-  const onCallus = !res || srcName === 'Callus 1 (live)'
+  // everything that can sit on either side of the slider: the saved runs only when the image is the built-in window
+  const onCallus = !res || srcName === `${sampleName} (live)`
   const sides: Side[] = [
     ...(res ? [{ id: 'live', label: `Your run · ${NAMES[res.model] ?? res.model}`, outlines: res.outlines, color: color(res.model), run: res }] : []),
     ...(onCallus && adit ? [{ id: 'adit_v3_mac', label: 'Wallflower', outlines: adit.outlines, color: 'var(--ours)', run: adit }] : []),
@@ -126,7 +129,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const stains = <ChannelLayers mode={mode} polyt={base.polyt} dapi={base.dapi} labels={expertLabels} outlines={base.expert} />
   const liveModels = live.live ? live.models.filter((m) => m.ready) : []
   const exportHref = (f: string) => (r.export_base ? r.export_base + f : `/api/export/${r.run_id}/${f}`)
-  const source = res ? srcName : index && !(index instanceof Error) ? index.sample : 'Callus 1'
+  const source = res ? srcName : index && !(index instanceof Error) ? index.sample : sampleName
 
   return (
     <div className="canvas">
@@ -149,7 +152,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
         </>}
         {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 2–3 min'} for a 2,000 px crop</span>
           <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10 }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
-        {step === 0 && <span className="tag" style={{ left: 12 }}>{res ? srcName : 'Real MERSCOPE image · callus 1'} · no cell walls are stained</span>}
+        {step === 0 && <span className="tag" style={{ left: 12 }}>{res ? srcName : `Real MERSCOPE image · ${sampleName.toLowerCase()}`} · no cell walls are stained</span>}
         {modes.length > 1 && <div className="chanbar"><ChannelSwitch modes={modes} value={mode} onChange={setView} labelsName="Expert labels" /></div>}
         <div className="scalebar"><i style={{ width: `${(barUm / widthUm) * 100}%`, minWidth: 30 }} />{barUm} µm</div>
       </div>
@@ -159,8 +162,8 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
           <h2>Your image</h2>
           <p className="lede">Outline every cell, check the result, download it.</p>
           {res
-            ? <button type="button" className="btn btn--ghost" style={{ height: 36, marginTop: 4 }} onClick={() => { setRes(null); setLeft('adit_v3_mac'); setRight('expert') }}>Back to callus 1</button>
-            : <p className="muted" style={{ fontSize: 14, margin: '4px 0 0' }}>Showing callus 1. Its outlines from Wallflower (our model), Stock Cellpose and the expert are ready on the next step.</p>}
+            ? <button type="button" className="btn btn--ghost" style={{ height: 36, marginTop: 4 }} onClick={() => { setRes(null); setLeft('adit_v3_mac'); setRight('expert') }}>Back to {sampleName.toLowerCase()}</button>
+            : <p className="muted" style={{ fontSize: 14, margin: '4px 0 0' }}>Showing {sampleName.toLowerCase()}. Its outlines from Wallflower (our model), Stock Cellpose and the expert are ready on the next step.</p>}
           <h3>Outline your own image</h3>
           {live.live ? <>
             <Dropzone files={files} setFiles={setFiles} />
@@ -171,7 +174,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
               <button type="button" className="btn" style={{ height: 40 }} disabled={running !== null || !files.polyt}
                 title={running !== null ? 'A run is in progress' : !files.polyt ? 'Add a PolyT image first' : 'Outline every cell in your image'} onClick={() => run()}>Outline</button>
             </div>
-            <button type="button" className="linkbtn" disabled={running !== null} title={running !== null ? 'A run is in progress' : undefined} onClick={() => run('callus_1')}>or run callus 1 live ({model === 'stock' ? '~15 s' : '~5 min'})</button>
+            <button type="button" className="linkbtn" disabled={running !== null} title={running !== null ? 'A run is in progress' : undefined} onClick={() => run(sampleId)}>or run {sampleName.toLowerCase()} live ({model === 'stock' ? '~15 s' : '~5 min'})</button>
             {error && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{error}</p>}
           </> : <p className="muted" style={{ fontSize: 13, margin: 0 }}>Start the server on this laptop (./demo.sh) to outline your own images. Files never leave this computer.</p>}
         </>}
