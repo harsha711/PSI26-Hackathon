@@ -1,0 +1,8 @@
+  coo = torch.sparse_coo_tensor(pt, torch.ones(pt.shape[1], device=pt.device, dtype=torch.int),
+adit_v4_check/callus_1_pred.tif: 826 cells, shape (12000, 12000)
+  coo = torch.sparse_coo_tensor(pt, torch.ones(pt.shape[1], device=pt.device, dtype=torch.int),
+adit_v4_check/callus_2_pred.tif: 819 cells, shape (12000, 12000)
+callus_1: AP50=0.483 AP75=0.236
+callus_2: AP50=0.457 AP75=0.228
+POOLED adit_v4: AP50=0.470 AP75=0.232 recall S/M/L=0.18/0.56/0.94
+=== 2026-10-25_13:45:43 VERIFY DONE
