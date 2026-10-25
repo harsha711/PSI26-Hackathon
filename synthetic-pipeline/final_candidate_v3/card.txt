@@ -7,13 +7,19 @@ MODEL
   base:         Cellpose-DINO "cpdino" (ViT-L), Cellpose 4.2.1.1; loading needs Python >= 3.11 and the dinov3 package
   training, stage 1 (synthetic only):
                 1,200 synthetic PolyT image/mask pairs (refined_v1_sections): masks are virtual 2D sections of 3D plant
-                tissue (callus, leaf, root meshes and label volumes); images rendered by our calibrated procedural
-                generator, then made realistic by our pix2pix GAN refiner (trained on dev callus 9, 3, 4 pairs only);
-                resized 4/3 to the 3x scale; 50 epochs x 200 images, lr 1e-5, weight decay 0.1, batch 1, seed 0, fp32
+                tissue meshes (MorphoGraphX .ply: callus 229, root 250, leaf 971 sections); images rendered by our
+                calibrated procedural generator, then made realistic by our pix2pix GAN refiner (masks unchanged);
+                resized 4/3 to the 3x scale; 50 epochs x 200 images, lr 1e-5, weight decay 0.1, batch 1, seed 0,
+                fp32 weights with TF32 matmuls
   training, stage 2 (real only):
-                real crops of callus 9, 3, 4 (dev) + 6, 10 (train_extra); 3x scale, 512 px crops,
-                100 epochs x 100 images, lr 1e-5, weight decay 0.1, batch 1, seed 0, fp32
-  no validation (1, 2) or test (5, 7, 8, 11) data used for training the weights, the generator or the refiner
+                real crops of callus 9, 3, 4 (dev) + 6, 10 (train_extra); 3x scale, 512 px crops (139 crops),
+                100 epochs x 100 images, lr 1e-5, weight decay 0.1, batch 1, seed 0, fp32 weights with TF32 matmuls
+  no validation (1, 2) or test (5, 7, 8, 11) data in the weights (stage 1 synthetic only, stage 2 the samples above).
+  The generator calibration and the refiner's training pairs read the train split (callus 9, 3, 4). Disclosed in
+  H100_NOTES.md: an earlier, discarded calibration used val 1, 2 and test 5, 7, and the generator's design was
+  informed by looking at crops of callus 1 and 6.
+  Independently audited (Sat Oct 24): weights hash -> this run; init chain cpdino -> synthetic stage -> real stage
+  confirmed by logs and by weight distances (child to parent 13.3, child to stock 27.7).
 
 CHANNELS AND ORDER
   1 channel: PolyT only (callus_<n>_polyt.tif). No DAPI.
@@ -55,3 +61,5 @@ WHAT THE SYNTHETIC DATA ADDS (validation AP@0.5; same real fine-tune, same pipel
   adit_v1 pipeline (3 scales + TTA)         0.464              0.464
   adit_v2 pipeline (this card)              0.481              0.487
   Synthetic data alone (stage 1 model, no real images): 0.195 single pass at 3x.
+  Caution: the gain is small. Real-only runs with seeds 1 and 2 scored 0.424 / 0.428 single pass, so +0.010 is about
+  the size of seed-to-seed noise; synthetic pretraining helps a little, it is not the main source of the score.
