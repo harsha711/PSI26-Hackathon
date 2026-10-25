@@ -41,7 +41,7 @@ export function TissueView({ normal, offset, mode, capLook, legend }: {
     {tip && <div className="celltip" style={{ transform: `translate(${tip.x + 14}px, ${tip.y + 14}px)` }}>
       <b>Cell {tip.c.label}</b>
       <span>⌀ {tip.c.diameter.toFixed(1)} µm · {Math.round(tip.c.volume).toLocaleString()} µm³</span>
-      <span>elongation {tip.c.elongation.toFixed(2)} · {tip.c.neighbours} neighbors</span>
+      <span>elongation {tip.c.elongation.toFixed(2)} · {tip.c.neighbours} neighbours</span>
       <span>{tip.c.outer ? 'on the tissue surface' : `${tip.c.depth.toFixed(1)} µm below the surface`}</span>
     </div>}
     <div className="sizelegend" aria-label={`Colour = ${m.title.toLowerCase()}, ${fmt(lo)} to ${fmt(hi)}`}>

@@ -12,59 +12,59 @@
    "src": "E21"
   },
   {
-   "label": "Fine-tuned on real images",
-   "who": "ours",
+   "label": "Samarth: fine-tuned on real images",
+   "who": "team",
    "ap": 0.401,
    "src": "E11"
   },
   {
-   "label": "+ three image sizes merged",
-   "who": "ours",
+   "label": "Samarth: + three zooms merged",
+   "who": "team",
    "ap": 0.415,
    "src": "E15"
   },
   {
-   "label": "+ lone-cell clean-up, tuned thresholds",
-   "who": "ours",
+   "label": "Samarth: + lone-cell clean-up",
+   "who": "team",
    "ap": 0.435,
    "src": "E21"
   },
   {
-   "label": "Team: synthetic first, then real",
+   "label": "Harsha: synthetic first, then real",
    "who": "team",
    "ap": 0.455,
    "src": "E21 verify #2"
   },
   {
-   "label": "Team: Cellpose-DINO",
+   "label": "Adit: Cellpose-DINO, real only",
    "who": "team",
    "ap": 0.459,
    "src": "E21 verify #1"
   },
   {
-   "label": "Team best: Wallflower, synthetic first (DINO)",
-   "who": "team",
+   "label": "Wallflower: synthetic warm-up + 4-scale inference",
+   "who": "ours",
    "ap": 0.493,
    "src": "E27 shared ruler (0.487 on Adit's scorer)"
   }
  ],
  "cliff": [
   {
-   "label": "3 %",
+   "label": "3 % annotated",
    "long": "3 % of cells outlined (mean of 4 picks)",
    "real": 0.284,
    "synth": 0.314,
    "src": "E22"
   },
   {
-   "label": "11 %",
+   "label": "11 % annotated",
    "long": "11 % of cells outlined",
    "real": 0.404,
    "synth": 0.409,
    "src": "E18"
   },
   {
-   "label": "All",
+   "label": "100 % annotated",
    "long": "Every cell outlined",
    "real": 0.401,
    "synth": 0.401,
@@ -183,7 +183,7 @@
  ],
  "limits": [
   "Small cells: only 38 % found on the sealed test, often merged with a neighbour (E32).",
-  "Unseen leaf tissue scores about 0.13 below callus for every model (E28).",
+  "Unseen leaf tissue: Wallflower 0.367 vs 0.493 on callus; stock is the exception (it does better on leaf).",
   "A classifier still tells our synthetic images from real ones (AUC 0.90).",
   "The synthetic gain is clear only when outlines are scarce: +0.030 at 3 % of labels, about +0.006 with all labels, +0.002 on the sealed test (E22, Adit, Harsha).",
   "2 check samples and 4 sealed test samples, all callus from one lab.",
@@ -362,7 +362,7 @@
    0.23,
    0.89
   ],
-  "giant_share": "6 % of cells hold 56 % of the tissue",
+  "giant_share": "9 % of cells hold 56 % of the tissue",
   "rna": [
    0.21,
    0.61
@@ -402,7 +402,57 @@
     0.242,
     0.6
    ]
-  }
+  },
+  "grid": [
+   {
+    "label": "Cells drawn correctly (F1)",
+    "stock": 0.3,
+    "ours": 0.64,
+    "fmt": "f"
+   },
+   {
+    "label": "Drawn cells that are real (precision)",
+    "stock": 0.48,
+    "ours": 0.72,
+    "fmt": "%"
+   },
+   {
+    "label": "Real cells found (recall)",
+    "stock": 0.21,
+    "ours": 0.58,
+    "fmt": "%"
+   },
+   {
+    "label": "Tight outlines (AP@0.75)",
+    "stock": 0.076,
+    "ours": 0.228,
+    "fmt": "f3"
+   },
+   {
+    "label": "Cell tissue found",
+    "stock": 0.23,
+    "ours": 0.77,
+    "fmt": "%"
+   },
+   {
+    "label": "Giant cells found (9 % of cells, 56 % of tissue)",
+    "stock": 0.31,
+    "ours": 0.87,
+    "fmt": "%"
+   },
+   {
+    "label": "RNA molecules in the right cell",
+    "stock": 0.21,
+    "ours": 0.61,
+    "fmt": "%"
+   },
+   {
+    "label": "Hardest sample (callus 8), AP",
+    "stock": 0.079,
+    "ours": 0.331,
+    "fmt": "f3"
+   }
+  ]
  },
  "robust": {
   "src": "E28",
@@ -632,5 +682,122 @@
    "Samarth",
    "Shared scorer, 3 % study, robustness, this site"
   ]
+ ],
+ "organs": {
+  "src": "Adit, synthetic-pipeline-organs: results/summary.md (per-organ held-out images, his scorer), ORGANS.md",
+  "rows": [
+   {
+    "label": "Inflorescence meristem, DAPI",
+    "stock": 0.205,
+    "ours": 0.527,
+    "how": "synthetic + real",
+    "n": "5 held-out images"
+   },
+   {
+    "label": "Callus, DAPI",
+    "stock": 0.119,
+    "ours": 0.287,
+    "how": "real only",
+    "n": "4 test samples"
+   },
+   {
+    "label": "Leaf, PolyT",
+    "stock": 0.075,
+    "ours": 0.191,
+    "how": "synthetic only",
+    "n": "1 held-out image"
+   },
+   {
+    "label": "Leaf, DAPI",
+    "stock": 0.104,
+    "ours": 0.177,
+    "how": "real only",
+    "n": "1 held-out image"
+   }
+  ],
+  "warmup": {
+   "stock": 0.15,
+   "synthetic": 0.195,
+   "organs": 0.295,
+   "src": "ORGANS.md (callus VAL, single pass 3×, no callus labels)"
+  },
+  "nodule": {
+   "stock": 0.893,
+   "tuned": "0.55–0.65"
+  }
+ },
+ "zero": {
+  "src": "E16 self-training (VAL, shared ruler) · ORGANS.md warm-up (VAL, Adit's scorer, single pass 3×)",
+  "rows": [
+   {
+    "label": "Stock Cellpose",
+    "ap": 0.15,
+    "who": "stock"
+   },
+   {
+    "label": "Stock labels its own images, 2 rounds",
+    "ap": 0.221,
+    "who": "ours"
+   },
+   {
+    "label": "Synthetic + other organs' labels",
+    "ap": 0.295,
+    "who": "ours"
+   }
+  ]
+ },
+ "stock_recall": {
+  "src": "Adit results/summary.md (stock Cellpose, recall at IoU 0.5, held-out images)",
+  "rows": [
+   {
+    "label": "Leaf, PolyT",
+    "r": 0.091
+   },
+   {
+    "label": "Leaf, DAPI",
+    "r": 0.106
+   },
+   {
+    "label": "Callus, DAPI",
+    "r": 0.126
+   },
+   {
+    "label": "Callus, PolyT",
+    "r": 0.174
+   },
+   {
+    "label": "Inflorescence meristem, DAPI",
+    "r": 0.331
+   },
+   {
+    "label": "Nodule, cell-wall stain",
+    "r": 0.912,
+    "wall": true
+   }
+  ]
+ },
+ "slide_didnt": [
+  {
+   "text": "Transcript density as an extra input channel: 0.383 vs 0.409.",
+   "src": "Pratham"
+  },
+  {
+   "text": "Adding DAPI to PolyT: +0.018 in one recipe (within seed noise), worse in another (0.435 → 0.422).",
+   "src": "Harsha NOTES, E22"
+  },
+  {
+   "text": "Switching off any single hand-built paint layer: no change beyond noise.",
+   "src": "E11"
+  },
+  {
+   "text": "Diffusion refinement of synthetic images: over-smoothed, failed its check.",
+   "src": "Adit"
+  }
+ ],
+ "slide_limits": [
+  "Small cells: only 38 % found, often merged with a neighbour.",
+  "A classifier can still tell our synthetic images from real ones (AUC 0.90).",
+  "2 check samples and 4 sealed test samples, all callus, one lab.",
+  "Some expert masks began as Cellpose output (organizer README), which may flatter Cellpose."
  ]
 }

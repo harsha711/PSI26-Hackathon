@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Glass } from '../glass/Glass'
 import type { ViewId } from '../App'
 
-/** First-run tour: one hint per question we test with biologists. */
+/** First-run tour: one hint per screen. */
 const HINTS: { view: ViewId; step: number; text: string; at: React.CSSProperties }[] = [
   { view: 'segment', step: 1, text: 'Drag the line: our model on the left, the expert (or stock Cellpose) on the right. Do the cells you care about show up?', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
-  { view: 'segment', step: 2, text: 'These are the checks you would do before trusting a segmentation: cell sizes, merged cells, RNA landing in cells. Is anything missing?', at: { right: 380, top: 120 } },
+  { view: 'segment', step: 2, text: 'These are the checks you would do before trusting a segmentation: cell sizes, merged cells, RNA landing in cells.', at: { right: 380, top: 120 } },
   { view: 'make', step: 0, text: 'Training images without hand-drawing: cut a 3D tissue, paint it like a microscope, then check it against a real image.', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
   { view: 'compare', step: 0, text: 'Any two team models on the same real image. Green = drawn right, yellow = missed, pink = a cell that isn\'t there.', at: { left: '50%', bottom: 40, transform: 'translateX(-50%)' } },
-  { view: 'results', step: 0, text: 'Each tile opens with the full explanation. Are the comparisons clear without a tech background?', at: { left: '50%', top: 90, transform: 'translateX(-50%)' } },
+  { view: 'results', step: 0, text: 'Each tile opens with the full explanation and its source.', at: { left: '50%', top: 90, transform: 'translateX(-50%)' } },
 ]
 
 export function Tour({ go, done }: { view: ViewId; go: (v: ViewId, s?: number) => void; done: () => void }) {
@@ -20,7 +20,7 @@ export function Tour({ go, done }: { view: ViewId; go: (v: ViewId, s?: number) =
         <span className="kicker kicker--mint">PSI 2026 · Team 4</span>
         <h2 style={{ fontSize: 34, marginTop: 6 }}>Welcome to Wallflower</h2>
         <p style={{ marginTop: 6, fontSize: 16 }}>Plant cells hide their walls. We find them anyway.</p>
-        <p style={{ marginTop: 10 }} className="muted">A two-minute tour of five things we'd like your opinion on. You can skip it and restart it any time from the sliders button.</p>
+        <p style={{ marginTop: 10 }} className="muted">A two-minute tour of the five screens. You can skip it and restart it any time from the sliders button.</p>
         <div className="row">
           <button type="button" className="btn btn--ghost" onClick={done}>Skip</button>
           <button type="button" className="btn" autoFocus onClick={() => { setI(0); go(HINTS[0].view, HINTS[0].step) }}>Start the tour</button>

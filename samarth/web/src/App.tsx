@@ -47,6 +47,7 @@ export default function App() {
     try { return { ...DEFAULT_DESIGN, ...JSON.parse(localStorage.getItem('cs-design') || '{}'), ...fromUrl } } catch { return { ...DEFAULT_DESIGN, ...fromUrl } }
   })
   const [showDesign, setShowDesign] = useState(false)
+  const deck = new URLSearchParams(location.search).has('deck')        // ?deck: Story as bare slides, for presentation/make_pdf.sh
   const [hide, setHide] = useState({ left: false, right: false, ui: false })
   const [tour, setTour] = useState(() => { if (location.search.includes('notour')) return false; try { return localStorage.getItem('cs-tour') !== 'done' } catch { return true } })
 
@@ -91,7 +92,7 @@ export default function App() {
     <LiveContext.Provider value={live}>
     <div className="shell" data-palette={design.palette} data-layout={design.layout} data-glass={design.glass ? 'on' : 'off'}
       data-refract={design.refract ? '1' : '0'}
-      data-hide-left={hide.left ? '1' : '0'} data-hide-right={hide.right ? '1' : '0'} data-hide-ui={hide.ui ? '1' : '0'} style={style}>
+      data-hide-left={hide.left ? '1' : '0'} data-hide-right={hide.right ? '1' : '0'} data-hide-ui={hide.ui ? '1' : '0'} data-deck={deck ? '1' : undefined} style={style}>
       <RefractionFilter />
       <StainFilters />
       <main className="stage">
@@ -102,7 +103,7 @@ export default function App() {
         {view === 'story' && <Story step={step} jump={go} />}
       </main>
 
-      <header className="topbar">
+      {!deck && <header className="topbar">
         <Glass className="brand" style={{ borderRadius: 999 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Logo />
@@ -123,9 +124,10 @@ export default function App() {
         <Glass as="button" className="iconbtn" aria-label="Design controls (D)" aria-expanded={showDesign} onClick={() => setShowDesign((x) => !x)} style={{ borderRadius: '50%' }}>
           <Sliders />
         </Glass>
-      </header>
+      </header>}
 
-      <GlassDock steps={STEPS[view]} step={step} onStep={(s) => go(view, s)} />
+      {deck ? <div className="deck-foot">PSI 2026 · Team 4 · Wallflower<span>{step + 1} / {STEPS[view].length}</span></div>
+        : <GlassDock steps={STEPS[view]} step={step} onStep={(s) => go(view, s)} />}
 
       {showDesign && (
         <DesignPanel design={design} set={setDesign} onClose={() => setShowDesign(false)}

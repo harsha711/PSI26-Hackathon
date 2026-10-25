@@ -330,7 +330,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
           </ul>
           <h3>Train Cellpose on it</h3>
           <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap', background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 8, margin: 0 }}>cellpose --train --dir pairs/ --img_filter _img --mask_filter _masks</pre>
-          <p className="src">About 0.32 µm per pixel, one third of MERSCOPE's 0.108. Our best recipe: train on these first, then on a few real outlined crops.</p>
+          <p className="src">About 0.32 µm per pixel, 3× coarser than MERSCOPE's 0.108. Our best recipe: train on these first, then on a few real outlined crops.</p>
         </>}
       </Glass>
     </div>

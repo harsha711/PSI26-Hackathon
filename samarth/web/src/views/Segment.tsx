@@ -150,7 +150,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
           <span className="tag" style={{ left: 12 }}><i style={{ background: L.color }} />{L.label} outlines</span>
           <span className="tag" style={{ right: 12 }}><i style={{ background: Rt.color }} />{Rt.label} outlines</span>
         </>}
-        {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 2–3 min'} for a 2,000 px crop</span>
+        {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 5 min'} for a 2,000 px crop</span>
           <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10 }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
         {step === 0 && <span className="tag" style={{ left: 12 }}>{res ? srcName : `Real MERSCOPE image · ${sampleName.toLowerCase()}`} · no cell walls are stained</span>}
         {modes.length > 1 && <div className="chanbar"><ChannelSwitch modes={modes} value={mode} onChange={setView} labelsName="Expert labels" /></div>}
@@ -201,7 +201,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
       </Glass>
 
       <Glass className="panel panel--right" aria-live="polite">
-        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {step === 1 ? `${L.label} vs ${Rt.label}` : name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
+        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {step === 1 ? `${L.label} vs ${Rt.label}` : name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device === 'cuda' ? 'cluster GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
         {step === 0 && <>
           <h2>What you're looking at</h2>
           <p className="lede"><b style={{ color: 'var(--polyt)' }}>Magenta</b> is RNA (PolyT stain), <b style={{ color: 'var(--dapi)' }}>blue</b> is DNA (DAPI). The walls between callus cells aren't stained, so a model has to work out where one cell ends and the next begins.</p>

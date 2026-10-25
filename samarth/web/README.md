@@ -71,22 +71,20 @@ Keys: `1–5` views · `← →` steps · `↑ ↓` move the cut · `Space` flip
 UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail` shares a look.
 
 ## What's real
-- **Real images:** the callus 1 window (PolyT, DAPI, expert outlines, 110,331 transcripts).
-- **Real model runs:** Wallflower and stock Cellpose on it, run on this laptop.
+- **Real images:** a callus 2 window in Segment (PolyT, DAPI, expert outlines, 45,500 transcripts).
+- **Real model runs:** Wallflower and stock Cellpose on it (recorded; the Wallflower run took 383 s on a cluster GPU).
 - **Real 3D tissue:** the organizers' callus mesh (`callus.ply`: MorphoGraphX surfaces of cells segmented from a 700 × 1024² confocal stack).
   - Its coordinates are voxels. Matching the median cut cell to callus 1's expert cells (112 µm²) gives 0.40 µm per voxel, the team's estimate of the stack's voxel size (the TIFF stores none).
   - Dropped: label 525 (the segmented background), label 2056 (≈ 122 µm, wraps other cells in cuts; training's cuts drop it too) and 144 cells cut off by the scan's edge, leaving 1,902 cells.
   - Each cell's surface is simplified (24 M → 3.1 M triangles). Cuts match the full mesh: same cells, 99 % outline overlap.
   - Colour = cell size (viridis, light = small). Cells grow with depth: median 12 µm at the surface, 15 / 18 µm deeper, 25 µm in the core. The 2D cut maps use the same colours, with dark walls.
   - **3D view** (`src/lib/wallLight.ts` + `src/views/TissueView.tsx`, geometry from `scripts/tissue3d_assets.py`): every cell as its own smoothed shell, cut open along Tilted, X, Y or Top. The cut face is computed from the mesh (the exact cross-section of every cell, in the same colours as the 2D map beside it, which shows that direction's recorded or live cut). Light lines where two cells meet (cell-id pass), ambient occlusion (three.js GTAO). Colour by size, elongation, depth or neighbours; hover a cell for its numbers, click to pick it out. `?still&axis=x` skips the slice-in animation (screenshots).
-- **Real comparison:** the 9-model comparison on callus 1 and 2.
+- **Real comparison:** all 8 team models + stock on 7 VAL windows (callus 1, 2) and 12 sealed-test windows (callus 5, 7, 8, 11).
 - **Generated:**
   - every image in Generate's Paint and Download steps;
   - the right side of Real vs fake.
 - **Hand-curated:** the numbers in `src/data/results.json`, each tagged with its RESULTS.md entry.
 - **Still open:**
-  - TEST numbers;
-  - team names (Story);
   - the learned painter (pix2pix; 0.277 vs 0.168 for the hand-built one). Its weights are on Hazel, so Generate uses the hand-built painter.
 
 ## Critique checklist (one per question we test)
@@ -96,5 +94,5 @@ UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail
    - Do the files open in their tools (Fiji, QuPath, Scanpy)?
 3. **Can non-tech people navigate it?** Run the tour cold with one person and count where they hesitate.
 4. **Are comparisons clear?**
-   - Red-orange = stock, green = ours, yellow = expert. In Compare, colour = result (green right, yellow missed, pink extra).
+   - Orange = stock, green = Wallflower, yellow = expert. In Compare, colour = result (green right, yellow missed, pink extra).
    - Results tiles open with the full explanation.
