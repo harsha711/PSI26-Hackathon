@@ -8,7 +8,7 @@ import { Stain } from '../lib/Stain'
  *  Here outline colour means what happened to each cell, not which model drew it; the model names sit on the slider. */
 
 type Counts = { true: Record<'good' | 'loose' | 'merged' | 'split' | 'missed', number>; pred: Record<'extra_bg' | 'extra_tissue', number> & Record<string, number> }
-type Win = { id: string; sample: number; kind: string; width_um: number; expert_cells: number; cards: Record<string, Counts> }
+type Win = { id: string; split?: 'val' | 'test'; sample: number; kind: string; width_um: number; expert_cells: number; cards: Record<string, Counts> }
 type Whole = { ap50_strict: number; rna_same_cell: number; found_cells_tight: number; n_true: number
   true: Counts['true']; pred: Counts['pred']; by_bin: Record<'small' | 'medium' | 'large', Counts['true']> }
 export type CompareData = {
@@ -16,10 +16,12 @@ export type CompareData = {
   classes: { name: string; overlay: string; meaning: string }[]
   windows: Win[]; names: Record<string, { label: string; owner: string }>; whole: Record<string, Whole>
   gallery: Record<string, Record<string, { file: string; sample: number; area_native: number }[]>>
+  whole_test?: Record<string, Whole>; featured_test?: string[]
 }
 
 const D = '/data/compare/'
 const KIND: Record<string, string> = { web: 'the window from step 1', dense: 'packed cells', edge: 'tissue edge' }
+const SHORT: Record<string, string> = { web: 'Segment', dense: 'packed', edge: 'edge' }
 // one colour per outcome, as drawn in the overlays (merged and split share orange; both extras share pink)
 export const OUTCOMES = [
   { key: 'good', label: 'Tight outline', color: '#34D399' },
@@ -49,6 +51,18 @@ export function CompareModels() {
   if (!data) return <div className="canvas"><p className="muted">Loading the model comparison…</p></div>
 
   const w = data.windows.find((x) => x.id === win) ?? data.windows[0]
+  const isTest = w.split === 'test'
+  const whole = (isTest ? data.whole_test : data.whole) ?? {}
+  const wholeLabel = isTest ? `Whole callus ${[...new Set(data.windows.filter((x) => x.split === 'test').map((x) => x.sample))].join(', ')}` : 'Whole callus 1 + 2'
+  const pickWin = (x: Win) => {         // TEST has fewer models: fall back to stock vs Wallflower when a side has none
+    setWin(x.id)
+    if (!(left in x.cards)) setLeft('stock')
+    if (!(right in x.cards)) setRight('adit_v3')
+  }
+  const groups = [
+    { key: 'val', title: 'Held out (VAL)', note: 'Used to pick models; never trained on.' },
+    { key: 'test', title: 'Final test', note: 'Opened once, after every choice was frozen.' },
+  ].map((g) => ({ ...g, wins: data.windows.filter((x) => (x.split ?? 'val') === g.key) })).filter((g) => g.wins.length)
   const order = [...data.featured, ...Object.keys(data.names).filter((c) => !data.featured.includes(c))].filter((c) => c in w.cards)
   const name = (c: string) => data.names[c]?.label ?? c
   const bg = <Stain src={`${D}${w.id}/${stain}.jpg`} color={stain === 'polyt' ? 'gray' : 'dapi'} />
@@ -68,16 +82,23 @@ export function CompareModels() {
       <Glass className="panel panel--left">
         <h2>Same image, two models</h2>
         <p className="lede">Real callus that no model trained on. Drag the line, or press Space.</p>
-        <h3>Image</h3>
-        <div className="chips">
-          {data.windows.map((x) => (
-            <button key={x.id} type="button" className="chip" aria-pressed={x.id === w.id} onClick={() => setWin(x.id)}
-              title={`${x.expert_cells} cells outlined by an expert`}>
-              Callus {x.sample} · {KIND[x.kind] ?? x.kind} <span className="muted num">{x.expert_cells}</span>
-            </button>
+        {groups.map((g) => <div key={g.key}>
+          <h3 title={g.note}>{g.title}</h3>
+          {[...new Set(g.wins.map((x) => x.sample))].map((n) => (
+            <div key={n} className="winrow">
+              <span>Callus {n}</span>
+              <div className="chips">
+                {g.wins.filter((x) => x.sample === n).map((x) => (
+                  <button key={x.id} type="button" className="chip" aria-pressed={x.id === w.id} onClick={() => pickWin(x)}
+                    title={`${KIND[x.kind] ?? x.kind}: ${x.expert_cells} cells outlined by an expert`}>
+                    {SHORT[x.kind] ?? x.kind} <span className="muted num">{x.expert_cells}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
-        </div>
-        <p className="src" style={{ marginTop: 4 }}>Number = cells the expert outlined</p>
+        </div>)}
+        <p className="src" style={{ marginTop: 4 }}>Number = cells the expert outlined. "Segment" = the window from the Segment view.</p>
         <h3>Stain</h3>
         <div className="chips">
           <button type="button" className="chip" aria-pressed={stain === 'polyt'} onClick={() => setStain('polyt')}>PolyT (grey)</button>
@@ -86,9 +107,9 @@ export function CompareModels() {
       </Glass>
 
       <Glass className="panel panel--right" aria-live="polite">
-        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>Callus {w.sample} · {w.width_um} µm window</p>
+        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>Callus {w.sample} · {w.width_um} µm window · {isTest ? 'final test, opened once' : 'held out (VAL)'}</p>
         {([[left, setLeft], [right, setRight]] as const).map(([c, set], i) => (
-          <Side key={i} label={i ? 'Right' : 'Left'} n={w.cards[c]} total={w.expert_cells} whole={data.whole[c]}
+          <Side key={i} label={i ? 'Right' : 'Left'} n={w.cards[c]} total={w.expert_cells} whole={whole[c]} wholeLabel={wholeLabel}
             picker={<ModelPick order={order} name={name} value={c} set={set} label={`${i ? 'Right' : 'Left'} side model`} />} />
         ))}
         <h3>Colours mean</h3>
@@ -110,7 +131,7 @@ function ModelPick({ order, name, value, set, label }: { order: string[]; name: 
   )
 }
 
-function Side({ label, picker, n, total, whole }: { label: string; picker: ReactNode; n?: Counts; total: number; whole?: Whole }) {
+function Side({ label, picker, n, total, whole, wholeLabel }: { label: string; picker: ReactNode; n?: Counts; total: number; whole?: Whole; wholeLabel: string }) {
   if (!n) return <div style={{ marginBottom: 14 }}><h3 style={{ marginTop: 6 }}>{label}</h3>{picker}<p className="muted">This model wasn't run on this image.</p></div>
   const t = n.true
   const parts = [t.good, t.loose, t.merged + t.split, t.missed]
@@ -129,7 +150,7 @@ function Side({ label, picker, n, total, whole }: { label: string; picker: React
         aria-label={OUTCOMES.map((o, i) => `${o.label} ${parts[i]}`).join(', ')}>
         {OUTCOMES.map((o, i) => parts[i] > 0 && <i key={o.key} title={`${o.label}: ${parts[i]}`} style={{ flex: parts[i] / sum, background: o.color }} />)}
       </div>
-      {whole && <p className="muted" style={{ fontSize: 13, margin: 0 }}>Whole callus 1 + 2: <b style={{ color: 'var(--text)' }}>{Math.round(whole.ap50_strict * 100)}</b> of 100 cells drawn correctly · <b style={{ color: 'var(--text)' }}>{pct(whole.rna_same_cell)}</b> of RNA in the same cell as the expert</p>}
+      {whole && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{wholeLabel}: <b style={{ color: 'var(--text)' }}>{Math.round(whole.ap50_strict * 100)}</b> of 100 cells drawn correctly · <b style={{ color: 'var(--text)' }}>{pct(whole.rna_same_cell)}</b> of RNA in the same cell as the expert</p>}
     </div>
   )
 }

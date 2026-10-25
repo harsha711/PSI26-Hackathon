@@ -20,8 +20,8 @@ The layout follows what these tools are actually used for (research notes in the
 | View | Who | Steps |
 |---|---|---|
 | **Segment** | biologist | **Image** (callus 1 or your PolyT TIFF, + DAPI, expert mask, transcript table) → **Outlines** (slider: model vs expert or stock) → **Check** (cell count and size histogram vs expert, unusually large cells, RNA in a cell / in the same cell as the expert, score) → **Export** (label TIFF, GeoJSON in µm, cell × gene CSV) |
-| **Generate** | model builder | **Source** (root mesh in 3D, or your `.ply`, or your 2D mask) → **Paint** (4 switch groups) → **Real vs fake** (the expert's callus 1 outlines painted by our generator, next to the real image of the same cells, with brightness histograms; or your own real image + mask) → **Download** (N image/mask pairs, Cellpose training layout) |
-| **Compare** | judges | Any two of 9 team models on 7 real held-out windows, outlines coloured by result (Hazel job 12) |
+| **Generate** | model builder | **Source** (the callus mesh in 3D, or your `.ply`, or your 2D mask) → **Paint** (4 switch groups) → **Real vs fake** (the expert's callus 1 outlines painted by our generator, next to the real image of the same cells, with brightness histograms; or your own real image + mask) → **Download** (N image/mask pairs, Cellpose training layout) |
+| **Compare** | judges | Any two team models on 7 held-out (VAL) windows (9 models) and 12 final-test windows (4 models), outlines coloured by result (Hazel job 12) |
 | **Results**, **Story** | judges | Bento of findings; presenter mode |
 
 Why things were cut:
@@ -33,10 +33,11 @@ The 3D mesh stays only in Generate, where it really is the source of the cells.
 
 ## Saved runs (what plays with the server off)
 ```bash
-PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_segment.py      # Adit v3 + stock on callus 1, ~5 min (adds downloads)
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_segment.py      # Wallflower + stock on callus 1, ~5 min (adds downloads)
 PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_generate.py     # real vs fake (4 unpicked draws) + sample zip, ~20 s
 ../.venv/bin/python web/scripts/import_overlays.py "<job 12 overlays folder>"   # Compare
-PYTHONPATH=$PWD ../.venv/bin/python web/scripts/export_assets.py       # callus 1 images, root mesh, 30 cuts
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/callus_mesh.py ~/Downloads/callus.ply   # organizers' callus mesh → data/3d/callus.npz (~1.5 min)
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/export_assets.py       # callus 1 images, callus 3D model, 30 cuts (--skip-segment: mesh only)
 ```
 Recorded and live runs go through the same functions:
 - `server/cells.py`: the check and the exports;
@@ -44,7 +45,7 @@ Recorded and live runs go through the same functions:
 
 **Models:** copy a teammate's card folder (`card.json` + weights, + `predict.py` for script cards) into
 `final_candidates/<name>/`, or point `PSI_CARDS` at the folder that holds it, then restart the server.
-- **Adit v3 on the Mac GPU:** `final_candidates/adit_v3_mac/` holds Adit's frozen `predict.py`, changed only to pick the Apple GPU. Its output is pixel-identical to the CPU run (callus 1 crop: 266 cells, strict 0.479). It takes about 2½ min for a 2,048 px crop and about 5 min for the 2,400 px callus 1 window.
+- **Wallflower (Adit's v3 model, card `adit_v3`) on the Mac GPU:** `final_candidates/adit_v3_mac/` holds Adit's frozen `predict.py`, changed only to pick the Apple GPU. Its output is pixel-identical to the CPU run (callus 1 crop: 266 cells, strict 0.479). It takes about 2½ min for a 2,048 px crop and about 5 min for the 2,400 px callus 1 window.
 - **Stock Cellpose:** 10–20 s.
 
 ## API (`server/app.py`)
@@ -69,8 +70,13 @@ UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail
 
 ## What's real
 - **Real images:** the callus 1 window (PolyT, DAPI, expert outlines, 110,331 transcripts).
-- **Real model runs:** Adit v3 and stock Cellpose on it, run on this laptop.
-- **Real 3D tissue:** the root mesh (1,847 cells).
+- **Real model runs:** Wallflower and stock Cellpose on it, run on this laptop.
+- **Real 3D tissue:** the organizers' callus mesh (`callus.ply`: MorphoGraphX surfaces of cells segmented from a 700 × 1024² confocal stack).
+  - Its coordinates are voxels. Matching the median cut cell to callus 1's expert cells (112 µm²) gives 0.40 µm per voxel, the team's estimate of the stack's voxel size (the TIFF stores none).
+  - Dropped: label 525 (the segmented background), label 2056 (≈ 122 µm, wraps other cells in cuts; training's cuts drop it too) and 144 cells cut off by the scan's edge, leaving 1,902 cells.
+  - Each cell's surface is simplified (24 M → 3.1 M triangles). Cuts match the full mesh: same cells, 99 % outline overlap.
+  - Colour = cell size (viridis, light = small). Cells grow with depth: median 12 µm at the surface, 15 / 18 µm deeper, 25 µm in the core. The 2D cut maps use the same colours, with dark walls.
+  - **3D view** (`src/views/Tissue3D.tsx`, chosen in the rendering lab `lab3d.html` + `scripts/mesh_lab.py`): every cell at full slicing detail, packed as delivered (13 MB, meshopt), cut open by the cut plane; the cut face shows the real section (the same one as the 2D map, live or saved); ambient occlusion (three.js GTAO) and light lines where two cells meet.
 - **Real comparison:** the 9-model comparison on callus 1 and 2.
 - **Generated:**
   - every image in Generate's Paint and Download steps;
@@ -88,5 +94,5 @@ UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail
    - Do the files open in their tools (Fiji, QuPath, Scanpy)?
 3. **Can non-tech people navigate it?** Run the tour cold with one person and count where they hesitate.
 4. **Are comparisons clear?**
-   - Amber = stock, green = ours, yellow = expert. In Compare, colour = result (green right, yellow missed, pink extra).
+   - Red-orange = stock, green = ours, yellow = expert. In Compare, colour = result (green right, yellow missed, pink extra).
    - Results tiles open with the full explanation.

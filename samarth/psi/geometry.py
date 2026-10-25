@@ -127,6 +127,23 @@ def rasterize(polys, um_per_px=UM_PER_PX, pad=4):
     return mask
 
 
+def raster_corners(polys, origin, normal, um_per_px=UM_PER_PX, pad=4):
+    """The 3D corners of the image rasterize() makes from these section polygons (same bounds and padding), so the 2D
+    cut can be drawn back onto the cut plane in 3D. → dict(tl, tr, bl, br) of xyz lists (image top-left = tl)."""
+    u, v, _ = plane_basis(normal)
+    allp = [pg for ps in polys.values() for pg in ps]
+    x0, y0 = min(p.bounds[0] for p in allp), min(p.bounds[1] for p in allp)
+    x1, y1 = max(p.bounds[2] for p in allp), max(p.bounds[3] for p in allp)
+    H = int(np.ceil((y1 - y0) / um_per_px)) + 2 * pad
+    W = int(np.ceil((x1 - x0) / um_per_px)) + 2 * pad
+    o = np.asarray(origin, float)
+
+    def at(col, row):
+        x, y = x0 + (col - pad) * um_per_px, y1 - (row - pad) * um_per_px
+        return [round(float(t), 3) for t in o + x * u + y * v]
+    return dict(tl=at(0, 0), tr=at(W, 0), bl=at(0, H), br=at(W, H))
+
+
 def random_plane(V, rng, margin=0.15):
     """Uniform origin inside the shrunken bounding box; mostly random normals,
     sometimes axis-aligned (real sections are often longitudinal/transverse)."""

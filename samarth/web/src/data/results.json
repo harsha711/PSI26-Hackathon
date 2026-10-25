@@ -42,7 +42,7 @@
    "src": "E21 verify #1"
   },
   {
-   "label": "Team best: Adit v3, synthetic first (DINO)",
+   "label": "Team best: Wallflower, synthetic first (DINO)",
    "who": "team",
    "ap": 0.487,
    "src": "adit_v3 card, VAL verified"
@@ -145,7 +145,7 @@
  "callus1": {
   "stock": 0.162,
   "ours": 0.515,
-  "src": "stock E21 · ours = Adit v3, adit_v3 card"
+  "src": "stock E21 · ours = Wallflower, adit_v3 card"
  },
  "didnt_help": [
   {
@@ -236,7 +236,7 @@
   ],
   "order": [
    {
-    "label": "Synthetic first, then real (Adit v3)",
+    "label": "Synthetic first, then real (Wallflower)",
     "ap": 0.487
    },
    {

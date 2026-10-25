@@ -1,3 +1,7 @@
-/data/
+/data
 __pycache__/
 *.tsbuildinfo
+# demo: local-only (release assets from DEMO.md, Python env, 3D lab renders)
+/.venv/
+/final_candidates/*/
+/web/public/data/mesh-lab/

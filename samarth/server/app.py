@@ -64,11 +64,13 @@ def mesh(mid):
     if p is None or not p.exists():
         raise HTTPException(404, f"Mesh '{mid}' isn't on this machine. Copy its .npz into data/3d/ and restart.")
     V, F, L = G.load_mesh(p)                  # .npz, or a labelled .ply (cached as .npz next to it)
-    return V, F, L, V.astype(np.float64).mean(0), im.cell_lut(int(L.max()) + 1)
+    z = np.load(p) if p.suffix == ".npz" else None
+    lut = z["lut"].astype(np.float64) if z is not None and "lut" in z.files else im.cell_lut(int(L.max()) + 1)
+    return V, F, L, V.astype(np.float64).mean(0), lut       # callus: colour = cell size (web/scripts/callus_mesh.py)
 
 
 class SliceReq(BaseModel):
-    mesh: str = "root"
+    mesh: str = "callus" if (ROOT / "data/3d/callus.npz").exists() else "root"
     offset_um: float = Field(0.0, ge=-400, le=400, description="plane position along the normal, from the centre")
     normal: tuple[float, float, float] = DEFAULT_NORMAL
     paint: bool = True
@@ -89,7 +91,9 @@ def slice_(req: SliceReq):
         return dict(cells=len(polys), empty=True, message="This cut misses the tissue. Move it towards the centre.")
     mask = G.rasterize(polys)
     out = dict(cells=len(polys), slice_ms=round((time.time() - t) * 1000), w=int(mask.shape[1]), h=int(mask.shape[0]),
-               um_per_px=G.UM_PER_PX, mask=im.data_url(im.label_rgb(mask, lut)))
+               um_per_px=G.UM_PER_PX, mask=im.data_url(im.label_rgb(mask, lut, walls=True)),
+               cap=im.data_url(im.cap_rgba(mask, lut)),             # the same cut, drawn on the 3D cut face
+               corners=G.raster_corners(polys, req.offset_um * n, n))
     if req.paint:
         unknown = set(req.layers) - set(R.LAYERS)
         if unknown:

@@ -6,7 +6,7 @@ Writes web/public/data/generate/:
   real_polyt.png, fake_polyt_<seed>.png, fake_dapi_<seed>.png (seeds 0-3), mask.png, compare.json
       the real callus 1 window (the one Segment shows) next to our generator painting the expert's outlines of the
       same cells, at the working scale, with both intensity histograms
-  sample_pairs.zip   4 random cuts through the root mesh → training tiles, as POST /api/generate makes them
+  sample_pairs.zip   4 random cuts through the callus mesh → training tiles, as POST /api/generate makes them
 """
 import json
 import sys
@@ -47,6 +47,6 @@ if __name__ == "__main__":
         note="Real image vs our generator painting the expert's outlines of the same cells: the first four random draws"), indent=1))
     print(f"compare: {len(np.unique(mask)) - 1} cells, real median {draws[0]['hist']['real_median']:.0f}, "
           f"fake medians {[round(d['hist']['fake_median']) for d in draws]}")
-    data, k = gen.generate_zip(4, mesh_path=ROOT / "data/3d/tutorial.npz", seed=0)
+    data, k = gen.generate_zip(4, mesh_path=ROOT / "data/3d/callus.npz", seed=0)
     (OUT / "sample_pairs.zip").write_bytes(data)
     print(f"sample_pairs.zip: {k} tiles, {len(data) / 1e6:.1f} MB")

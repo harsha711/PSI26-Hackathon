@@ -6,7 +6,7 @@ import { cancelRun, post, useLive } from '../lib/api'
 import { Stain } from '../lib/Stain'
 
 /** Segment: the biologist's job. Your image → cells outlined → can I trust them? → take them away.
- *  The two callus 1 runs (Adit v3, stock) are recorded with web/scripts/record_segment.py through the same code as a live
+ *  The two callus 1 runs (Wallflower = Adit's v3 model, stock) are recorded with web/scripts/record_segment.py through the same code as a live
  *  run (POST /api/segment), so the page works with the server off. */
 export const SEGMENT_STEPS = ['Image', 'Outlines', 'Check', 'Export']
 
@@ -25,7 +25,7 @@ export type Run = {
 type RunsIndex = { sample: string; runs: { model: string; label: string; cells: number; seconds: number; file: string }[] }
 
 const D = '/data/segment/'
-const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Adit v3', adit_v3: 'Adit v3' }
+const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Wallflower', adit_v3: 'Wallflower' }
 const color = (m: string) => (m === 'stock' ? 'var(--stock)' : 'var(--ours)')
 const BIG = '#FB923C'
 const GENE_COLORS = ['#FFC828', '#50C8FF', '#8CFF8C']
@@ -38,16 +38,16 @@ const EXPORTS: Record<string, [string, string]> = {
 export function Segment({ step, go }: { step: number; go: (s: number) => void }) {
   const live = useLive()
   const index = useJSON<RunsIndex>(D + 'runs.json')
-  const [pick, setPick] = useState('adit_v3_mac')                 // which recorded run is shown
-  const recorded = useJSON<Run>(D + `run_${pick}.json`)
+  const aditRec = useJSON<Run>(D + 'run_adit_v3_mac.json')      // the two saved callus 1 runs
   const stockRec = useJSON<Run>(D + 'run_stock.json')
+  const [left, setLeft] = useState('adit_v3_mac')                  // Outlines step: what each side of the slider shows
+  const [right, setRight] = useState('expert')
   const [res, setRes] = useState<Run | null>(null)                 // a live run replaces the recorded one
   const [files, setFiles] = useState<{ polyt?: File; dapi?: File; mask?: File; transcripts?: File }>({})
   const [model, setModel] = useState('stock')
   const bestId = live.live ? [...live.models].filter((m) => m.ready && m.val_ap != null).sort((x, y) => (y.val_ap ?? 0) - (x.val_ap ?? 0))[0]?.id : undefined
   useEffect(() => { if (bestId) setModel(bestId) }, [bestId])   // start on the best model this laptop has
   const [chan, setChan] = useState({ polyt: true, dapi: true })
-  const [against, setAgainst] = useState<'expert' | 'stock'>('expert')
   const [layers, setLayers] = useState({ big: true, rna: false })
   const [flip, setFlip] = useState(0)
   const [running, setRunning] = useState<number | null>(null)
@@ -87,26 +87,39 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
     try {
       setRes(await post<Run>('/api/segment', fd, ctl.current.signal))
       setSrcName(label)
+      setLeft('live'); setRight('expert')
       go(1)
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message)
     } finally { setRunning(null) }
   }
 
-  const r = res ?? (recorded && !(recorded instanceof Error) ? recorded : null)
-  if (!r) return <Center>{recorded instanceof Error ? `Couldn't load the recorded run (${recorded.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
+  const adit = aditRec && !(aditRec instanceof Error) ? aditRec : null
+  const stockR = stockRec && !(stockRec instanceof Error) ? stockRec : null
+  const base = res ?? adit                                        // the image on screen
+  if (!base) return <Center>{aditRec instanceof Error ? `Couldn't load the recorded run (${aditRec.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
 
+  // everything that can sit on either side of the slider: the saved callus 1 runs only when the image is callus 1
+  const onCallus = !res || srcName === 'Callus 1 (live)'
+  const sides: Side[] = [
+    ...(res ? [{ id: 'live', label: `Your run · ${NAMES[res.model] ?? res.model}`, outlines: res.outlines, color: color(res.model), run: res }] : []),
+    ...(onCallus && adit ? [{ id: 'adit_v3_mac', label: 'Wallflower', outlines: adit.outlines, color: 'var(--ours)', run: adit }] : []),
+    ...(onCallus && stockR ? [{ id: 'stock', label: 'Stock Cellpose', outlines: stockR.outlines, color: 'var(--stock)', run: stockR }] : []),
+    ...(base.expert ? [{ id: 'expert', label: 'Expert', outlines: base.expert, color: 'var(--expert)' }] : []),
+  ]
+  const sideOf = (id: string) => sides.find((x) => x.id === id) ?? sides[0]
+  const L = sideOf(left), Rt = sideOf(right)
+  // Check and Export describe one model: the left one, or the right one when the left is the expert
+  const r = L.run ?? Rt.run ?? base
   const name = r.label ?? NAMES[r.model] ?? r.model
-  const stock = !res && r.model !== 'stock' && stockRec && !(stockRec instanceof Error) ? stockRec : null
-  const compareSrc = against === 'stock' && stock ? stock.outlines : r.expert
-  const compareName = against === 'stock' && stock ? 'Stock Cellpose' : 'Expert'
-  const widthUm = r.size[1] * 0.108
+  const models = sides.filter((x) => x.run)
+  const widthUm = base.size[1] * 0.108
   const barUm = widthUm > 150 ? 50 : 20
   const stains = <>
-    {chan.polyt && <Stain src={r.polyt} color="polyt" />}
-    {chan.dapi && r.dapi && <Stain src={r.dapi} color="dapi" />}
+    {chan.polyt && <Stain src={base.polyt} color="polyt" />}
+    {chan.dapi && base.dapi && <Stain src={base.dapi} color="dapi" />}
   </>
-  const models = live.live ? live.models.filter((m) => m.ready) : []
+  const liveModels = live.live ? live.models.filter((m) => m.ready) : []
   const exportHref = (f: string) => (r.export_base ? r.export_base + f : `/api/export/${r.run_id}/${f}`)
   const source = res ? srcName : index && !(index instanceof Error) ? index.sample : 'Callus 1'
 
@@ -114,9 +127,9 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
     <div className="canvas">
       <div className="imgframe">
         {step === 1 ? (
-          <ReactCompareSlider key={`${flip}-${r.run_id}-${against}`} defaultPosition={flip % 2 ? 85 : 50} style={{ position: 'absolute', inset: 0 }}
-            itemOne={<Stack>{stains}<img className="layer" src={r.outlines} alt={`${name} outlines`} /></Stack>}
-            itemTwo={<Stack>{stains}{compareSrc && <img className="layer" src={compareSrc} alt={`${compareName} outlines`} />}</Stack>} />
+          <ReactCompareSlider key={`${flip}-${L.id}-${Rt.id}-${base.run_id}`} defaultPosition={flip % 2 ? 85 : 50} style={{ position: 'absolute', inset: 0 }}
+            itemOne={<Stack>{stains}<img className="layer" src={L.outlines} alt={`${L.label} outlines`} /></Stack>}
+            itemTwo={<Stack>{stains}<img className="layer" src={Rt.outlines} alt={`${Rt.label} outlines`} /></Stack>} />
         ) : (
           <Stack>
             {stains}
@@ -126,8 +139,8 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
           </Stack>
         )}
         {step === 1 && <>
-          <span className="tag" style={{ left: 12 }}><i style={{ background: color(r.model) }} />{name}</span>
-          <span className="tag" style={{ right: 12 }}><i style={{ background: compareName === 'Expert' ? 'var(--expert)' : 'var(--stock)' }} />{compareSrc ? compareName : 'No expert outlines'}</span>
+          <span className="tag" style={{ left: 12 }}><i style={{ background: L.color }} />{L.label} outlines</span>
+          <span className="tag" style={{ right: 12 }}><i style={{ background: Rt.color }} />{Rt.label} outlines</span>
         </>}
         {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 2–3 min'} for a 2,000 px crop</span>
           <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10 }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
@@ -143,38 +156,33 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
         {step === 0 && <>
           <h2>Your image</h2>
           <p className="lede">Outline every cell, check the result, download it.</p>
-          <h3>Example: callus 1</h3>
-          <div className="seg" role="group" aria-label="Saved run to show">
-            {index && !(index instanceof Error) && index.runs.map((x) => (
-              <button key={x.model} type="button" aria-pressed={!res && pick === x.model} onClick={() => { setRes(null); setPick(x.model) }}>
-                {x.model === 'stock' ? 'Stock' : x.label} <span className="muted num">{x.cells} cells</span>
-              </button>
-            ))}
-          </div>
-          <h3>Or your own</h3>
+          {res
+            ? <button type="button" className="btn btn--ghost" style={{ height: 36, marginTop: 4 }} onClick={() => { setRes(null); setLeft('adit_v3_mac'); setRight('expert') }}>Back to callus 1</button>
+            : <p className="muted" style={{ fontSize: 14, margin: '4px 0 0' }}>Showing callus 1. Its outlines from Wallflower (our model), Stock Cellpose and the expert are ready on the next step.</p>}
+          <h3>Outline your own image</h3>
           {live.live ? <>
             <Dropzone files={files} setFiles={setFiles} />
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               <select className="field" style={{ flex: 1, height: 40, cursor: 'pointer' }} aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
-                {models.map((m) => <option key={m.id} value={m.id}>{NAMES[m.id] ?? m.id}{m.val_ap != null ? ` · ${Math.round(m.val_ap * 100)}/100` : ''}</option>)}
+                {liveModels.map((m) => <option key={m.id} value={m.id}>{NAMES[m.id] ?? m.id}{m.val_ap != null ? ` · ${Math.round(m.val_ap * 100)}/100` : ''}</option>)}
               </select>
-              <button type="button" className="btn" style={{ height: 40 }} disabled={running !== null || !files.polyt} onClick={() => run()}>Outline</button>
+              <button type="button" className="btn" style={{ height: 40 }} disabled={running !== null || !files.polyt}
+                title={running !== null ? 'A run is in progress' : !files.polyt ? 'Add a PolyT image first' : 'Outline every cell in your image'} onClick={() => run()}>Outline</button>
             </div>
-            <button type="button" className="linkbtn" disabled={running !== null} onClick={() => run('callus_1')}>or run callus 1 live ({model === 'stock' ? '~15 s' : '~5 min'})</button>
+            <button type="button" className="linkbtn" disabled={running !== null} title={running !== null ? 'A run is in progress' : undefined} onClick={() => run('callus_1')}>or run callus 1 live ({model === 'stock' ? '~15 s' : '~5 min'})</button>
             {error && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{error}</p>}
           </> : <p className="muted" style={{ fontSize: 13, margin: 0 }}>Start the server on this laptop (./demo.sh) to outline your own images. Files never leave this computer.</p>}
         </>}
         {step === 1 && <>
           <h2>Compare</h2>
           <p className="lede">Drag the line, or press Space.</p>
-          <h3>Right side</h3>
-          <div className="chips">
-            <button type="button" className="chip" aria-pressed={against === 'expert'} disabled={!r.expert} onClick={() => setAgainst('expert')}><i style={{ background: 'var(--expert)' }} />Expert outlines</button>
-            {stock && <button type="button" className="chip" aria-pressed={against === 'stock'} onClick={() => setAgainst('stock')}><i style={{ background: 'var(--stock)' }} />Stock Cellpose</button>}
-          </div>
+          <SidePick label="Left" value={L.id} sides={sides} set={setLeft} />
+          <SidePick label="Right" value={Rt.id} sides={sides} set={setRight} />
+          <button type="button" className="btn btn--ghost" style={{ height: 34, marginTop: 10 }} onClick={() => { setLeft(Rt.id); setRight(L.id) }}>⇄ Swap sides</button>
         </>}
         {step === 2 && <>
           <h2>On the image</h2>
+          {models.length > 1 && <SidePick label="Model" value={models.some((x) => x.run === r) ? models.find((x) => x.run === r)!.id : models[0].id} sides={models} set={setLeft}  />}
           <div className="chips" style={{ marginTop: 8 }}>
             <Toggle on={layers.big} set={(v) => setLayers({ ...layers, big: v })} color={BIG}>Unusually large cells</Toggle>
             <Toggle on={layers.rna} set={(v) => setLayers({ ...layers, rna: v })} color={GENE_COLORS[0]}>RNA dots</Toggle>
@@ -183,11 +191,12 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
         {step === 3 && <>
           <h2>Take it away</h2>
           <p className="lede">The same cells as on screen, at full resolution.</p>
+          {models.length > 1 && <SidePick label="Model" value={models.some((x) => x.run === r) ? models.find((x) => x.run === r)!.id : models[0].id} sides={models} set={setLeft}  />}
         </>}
       </Glass>
 
       <Glass className="panel panel--right" aria-live="polite">
-        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
+        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {step === 1 ? `${L.label} vs ${Rt.label}` : name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
         {step === 0 && <>
           <h2>What you're looking at</h2>
           <p className="lede"><b style={{ color: 'var(--polyt)' }}>Magenta</b> is RNA (PolyT stain), <b style={{ color: 'var(--dapi)' }}>blue</b> is DNA in nuclei (DAPI). The walls between callus cells aren't stained, so a model has to work out where one cell ends and the next begins.</p>
@@ -195,17 +204,9 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
           <p className="src">Next: the outlines (→)</p>
         </>}
         {step === 1 && <>
-          <h2 className="num">{r.cells} cells</h2>
-          <p className="lede">{name} · {r.describe}</p>
-          {r.check.score ? <>
-            <h3><span className="term" title="Strict AP@0.5: correct ÷ (correct + extra + missed). A cell is correct when it overlaps the expert's by at least half.">Drawn correctly, out of 100</span></h3>
-            <div className="stat">
-              <div><div className="stat__n num" style={{ color: color(r.model) }}>{Math.round(r.check.score.ap_strict * 100)}</div><div className="stat__l">this image</div></div>
-              <div><div className="stat__n num" style={{ fontSize: 28 }}>{r.check.score.tp}<span className="muted" style={{ fontSize: '0.6em' }}> / {r.check.score.expert_cells}</span></div><div className="stat__l">expert cells found</div></div>
-            </div>
-            <p className="muted" style={{ fontSize: 14 }}>{r.check.score.fp} extra cells, {r.check.score.fn} missed.</p>
-            {stock && <p className="muted" style={{ fontSize: 14 }}>Stock Cellpose on the same image: <b style={{ color: 'var(--stock)' }}>{Math.round((stock.check.score?.ap_strict ?? 0) * 100)}</b> out of 100, {stock.check.score?.tp} cells found.</p>}
-          </> : <p className="muted" style={{ fontSize: 14 }}>Add an expert mask to see how many cells it got right.</p>}
+          <h2>Left vs right</h2>
+          {[L, Rt].map((x, i) => <SideStats key={i} side={x} expertCells={base.expert_check?.cells} />)}
+          <p className="src"><span className="term" title="Strict AP@0.5: correct ÷ (correct + extra + missed). A cell is correct when it overlaps the expert's by at least half.">Drawn correctly, out of 100</span> = cells matching the expert's, counting every extra and missed cell against the model.</p>
         </>}
         {step === 2 && <TrustPanel c={r.check} expert={r.expert_check} name={name} col={color(r.model)} />}
         {step === 3 && <>
@@ -297,8 +298,35 @@ function Stack({ children }: { children: ReactNode }) {
   return <div style={{ position: 'absolute', inset: 0 }}>{children}</div>
 }
 
+/** On/off switch: the ✓ / ○ mark says which state it's in, not just a faint background. */
 function Toggle({ on, set, color, children }: { on: boolean; set: (v: boolean) => void; color?: string; children: ReactNode }) {
-  return <button type="button" className="chip" aria-pressed={on} onClick={() => set(!on)}>{color && <i style={{ background: color }} />}{children}</button>
+  return <button type="button" className="chip chip--toggle" aria-pressed={on} onClick={() => set(!on)} title={on ? 'Click to hide' : 'Click to show'}>
+    <span className="chip__mark" aria-hidden="true">{on ? '✓' : '○'}</span>{color && <i style={{ background: color }} />}{children}</button>
+}
+
+type Side = { id: string; label: string; outlines: string; color: string; run?: Run }
+
+function SidePick({ label, value, sides, set }: { label: string; value: string; sides: Side[]; set: (id: string) => void }) {
+  return (
+    <label className="sidepick">
+      <span>{label}</span>
+      <select className="field" value={value} onChange={(e) => set(e.target.value)} aria-label={`${label} side`}>
+        {sides.map((x) => <option key={x.id} value={x.id}>{x.label} outlines</option>)}
+      </select>
+    </label>
+  )
+}
+
+function SideStats({ side, expertCells }: { side: Side; expertCells?: number }) {
+  const sc = side.run?.check.score
+  return (
+    <div className="sidestats">
+      <b><i style={{ background: side.color }} />{side.label}</b>
+      {side.run
+        ? <span className="num">{side.run.cells} cells{sc ? <> · <strong style={{ color: side.color }}>{Math.round(sc.ap_strict * 100)}</strong> of 100 drawn correctly · {sc.tp} found, {sc.fp} extra, {sc.fn} missed</> : ''}</span>
+        : <span className="num">{expertCells ?? '–'} cells, drawn by hand: the reference</span>}
+    </div>
+  )
 }
 
 export function Center({ children }: { children: ReactNode }) {

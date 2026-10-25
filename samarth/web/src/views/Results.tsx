@@ -182,7 +182,7 @@ export function Results() {
             <p><b>Score</b> = cells drawn correctly ÷ (correct + false alarms + misses). This is the strict version: every extra cell counts against the model, even on empty glass.</p>
             <p>Most of the gain came from the training recipe: showing the model crops that include empty slide, so it learns what background looks like.</p>
             <p>The clean-up step uses biology: callus cells always touch a neighbour, so lone "cells" are removed ({R.cleanup.stock_outside} → {R.cleanup.ours_outside} cells drawn on bare glass).</p>
-            <p>Four more samples are sealed and get scored once, after the freeze. That number goes here: <b>[TEST]</b>.</p>
+            <p><b>Final test.</b> Four sealed samples (callus 5, 7, 8, 11), scored once after every choice was frozen: Wallflower <b>0.470</b> vs stock <b>0.173</b>, inside the 0.46–0.48 we predicted beforehand (E31). The pictures are in Compare, under Final test.</p>
             <p className="src">Sources: {R.ladder.map((d) => d.src).join(', ')} · noise floor {R.noise_floor.src}</p>
           </Detail>} />
 
@@ -221,7 +221,7 @@ export function Results() {
           <p>Ours draws <b>{cmp.whole.adit_v3.pred.extra_bg + cmp.whole.adit_v3.pred.extra_tissue}</b> cells that aren't there (pink in the Compare view), against {cmp.whole.adit_v3.n_true.toLocaleString()} expert cells.</p>
           <h3 style={{ fontSize: 16, marginTop: 12 }}>Where ours still goes wrong</h3>
           <FailGallery data={cmp} />
-          <p className="src">Ours = Adit v3 · tight = overlap ≥ 75 %, loose = 50–75 % · extra cells shown in <span style={{ color: EXTRA }}>pink</span> in Segment → Compare · Hazel {cmp.job}, {cmp.made}</p>
+          <p className="src">Ours = Wallflower (Adit's Cellpose-DINO v3) · tight = overlap ≥ 75 %, loose = 50–75 % · extra cells shown in <span style={{ color: EXTRA }}>pink</span> in Segment → Compare · Hazel {cmp.job}, {cmp.made}</p>
         </Detail>} /> : <ExpandCard title="Cell sizes" tile={<>
           <h3>Big cells were the easy win</h3>
           <p className="sub">Share of expert cells found, by size</p>

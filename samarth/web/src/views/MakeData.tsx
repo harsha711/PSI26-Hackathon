@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, useGLTF, Edges } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import { ReactCompareSlider } from 'react-compare-slider'
 import * as THREE from 'three'
 import { Glass } from '../glass/Glass'
@@ -9,20 +9,23 @@ import { post, useLive, type SliceRes } from '../lib/api'
 import { Stain, type StainColor } from '../lib/Stain'
 import { Center } from './Segment'
 import R from '../data/results.json'
+import { Tissue3D, type Cap } from './Tissue3D'
 
 /** Generate: for people who build segmentation models. Labelled tissue (a 3D mesh, or a 2D mask) → realistic PolyT/DAPI
  *  image + mask pairs to train on, checked against a real image of the same cells. Recorded examples come from
- *  web/scripts/export_assets.py (the 30 root cuts) and web/scripts/record_generate.py (real vs fake, sample zip). */
+ *  web/scripts/export_assets.py (the 30 callus cuts; mesh from web/scripts/callus_mesh.py) and web/scripts/record_generate.py (real vs fake, sample zip). */
 export const MAKE_STEPS = ['Source', 'Paint', 'Real vs fake', 'Download']
 
 type Sweep = {
+  mesh?: string; glb?: string; cells?: number; info?: { um_per_voxel?: number; dropped_edge_cells?: number; source?: string; size_um?: number[] }
+  legend?: { lo: number; hi: number; median: number; stops: string[] }
   normal: [number, number, number]; um_per_px: number
-  frames: { i: number; offset_um: number; cells: number; w: number; h: number; slice_seconds: number }[]
+  frames: { i: number; offset_um: number; cells: number; w: number; h: number; slice_seconds: number; corners?: Cap['corners'] }[]
 }
 type Hist = { real: number[]; fake: number[]; edges: number[]; real_median: number; fake_median: number }
 type Cmp = { title: string; cells: number; w: number; um_per_px: number; render_ms: number; draws: { seed: number; hist: Hist }[]; note: string }
 type PaintRes = { cells: number; w: number; h: number; render_ms: number; um_per_px: number; mask: string; polyt: string; dapi: string; real?: string; hist?: Hist }
-type Source = { kind: 'root' } | { kind: 'mesh'; id: string; name: string; cells: number; size: number } | { kind: 'mask'; file: File }
+type Source = { kind: 'builtin' } | { kind: 'mesh'; id: string; name: string; cells: number; size: number } | { kind: 'mask'; file: File }
 
 const S = '/data/sweep/', G = '/data/generate/'
 const pad = (i: number) => String(i).padStart(2, '0')
@@ -42,7 +45,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   const sweep = useJSON<Sweep>(S + 'sweep.json')
   const cmp = useJSON<Cmp>(G + 'compare.json')
   const live = useLive()
-  const [src, setSrc] = useState<Source>({ kind: 'root' })
+  const [src, setSrc] = useState<Source>({ kind: 'builtin' })
   const [off, setOff] = useState(-2.7)
   const [groups, setGroups] = useState(ALL_ON)
   const [cut, setCut] = useState<SliceRes | null>(null)
@@ -56,9 +59,10 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   const [busy, setBusy] = useState('')
 
   const frames = sweep && !(sweep instanceof Error) ? sweep.frames : []
+  const builtin = (sweep && !(sweep instanceof Error) && sweep.mesh) || 'root'      // the mesh the saved cuts come from
   const meshRange = src.kind === 'mesh' ? src.size / 2 : null
   const lo = meshRange ? -meshRange : frames[0]?.offset_um ?? -70, hi = meshRange ?? frames[frames.length - 1]?.offset_um ?? 60
-  const canSlice = live.live && (src.kind === 'mesh' || live.meshes.some((m) => m.id === 'root' && m.ready))
+  const canSlice = live.live && (src.kind === 'mesh' || live.meshes.some((m) => m.id === builtin && m.ready))
   const stepUm = canSlice ? 0.5 : (hi - lo) / Math.max(1, frames.length - 1)
   const layers = layersOf(groups)
 
@@ -77,7 +81,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
     if (src.kind === 'mask' || !canSlice || !sweep || sweep instanceof Error) { setCut(null); return }
     const ctl = new AbortController()
     const t = setTimeout(() => {
-      post<SliceRes>('/api/slice', { mesh: src.kind === 'mesh' ? src.id : 'root', offset_um: off, normal: sweep.normal, layers, seed }, ctl.signal)
+      post<SliceRes>('/api/slice', { mesh: src.kind === 'mesh' ? src.id : builtin, offset_um: off, normal: sweep.normal, layers, seed }, ctl.signal)
         .then((r) => { setCut(r); setErr('') })
         .catch((e) => { if (e.name !== 'AbortError') setErr(e.message) })
     }, 120)
@@ -103,15 +107,18 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   const shownOff = cut || src.kind === 'mesh' ? off : near.offset_um
   const img = src.kind === 'mask'
     ? { mask: painted?.mask, polyt: painted?.polyt, dapi: painted?.dapi, cells: painted?.cells ?? 0, widthUm: (painted?.w ?? 0) * (painted?.um_per_px ?? 0.324) }
-    : { mask: cut?.mask ?? (src.kind === 'root' ? `${S}mask_${pad(near.i)}.png` : undefined),
-        polyt: cut?.polyt ?? (src.kind === 'root' ? `${S}polyt_${pad(near.i)}.jpg` : undefined),
-        dapi: cut?.dapi ?? (src.kind === 'root' ? `${S}dapi_${pad(near.i)}.jpg` : undefined),
-        cells: cut && !cut.empty ? cut.cells : src.kind === 'root' ? near.cells : 0,
+    : { mask: cut?.mask ?? (src.kind === 'builtin' ? `${S}mask_${pad(near.i)}.png` : undefined),
+        polyt: cut?.polyt ?? (src.kind === 'builtin' ? `${S}polyt_${pad(near.i)}.jpg` : undefined),
+        dapi: cut?.dapi ?? (src.kind === 'builtin' ? `${S}dapi_${pad(near.i)}.jpg` : undefined),
+        cells: cut && !cut.empty ? cut.cells : src.kind === 'builtin' ? near.cells : 0,
         widthUm: (cut?.w ?? near.w) * sweep.um_per_px }
-  const n3 = new THREE.Vector3(...sweep.normal)
+  // the section drawn on the 3D cut face: the live cut, or the nearest saved one
+  const cap: Cap | null = cut?.cap && cut.corners ? { src: cut.cap, corners: cut.corners }
+    : !cut && near?.corners ? { src: `${S}cap_${pad(near.i)}.png`, corners: near.corners } : null
   const c = cmp && !(cmp instanceof Error) ? cmp : null
   const hist = mine?.hist ?? c?.draws[draw]?.hist
-  const sourceName = src.kind === 'root' ? 'Root (3D mesh)' : src.kind === 'mesh' ? src.name : src.file.name
+  const tissue = builtin === 'callus' ? 'Callus' : 'Root'
+  const sourceName = src.kind === 'builtin' ? `${tissue} (3D mesh)` : src.kind === 'mesh' ? src.name : src.file.name
 
   const uploadMesh = async (f?: File) => {
     if (!f) return
@@ -130,7 +137,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   }
   const download = async () => {
     const fd = new FormData(); fd.set('n', String(n)); fd.set('layers', JSON.stringify(layers))
-    if (src.kind === 'mask') fd.set('mask', src.file); else fd.set('mesh_id', src.kind === 'mesh' ? src.id : 'root')
+    if (src.kind === 'mask') fd.set('mask', src.file); else fd.set('mesh_id', src.kind === 'mesh' ? src.id : builtin)
     setBusy(`Making ${n} ${src.kind === 'mask' ? 'paintings' : 'cuts'}…`); setErr('')
     try {
       const r = await fetch('/api/generate', { method: 'POST', body: fd })
@@ -144,15 +151,18 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   return (
     <div className="canvas">
       {/* the stage: the 3D tissue while choosing the cut, otherwise the 2D images */}
-      {step === 0 && src.kind === 'root' ? (
+      {step === 0 && src.kind === 'builtin' ? (
         <div style={{ position: 'absolute', inset: 0 }}>
-          <Canvas camera={{ position: [260, 170, 320], fov: 38, near: 1, far: 3000 }} gl={{ localClippingEnabled: true, antialias: true }} dpr={[1, 2]}>
-            <hemisphereLight args={['#ffffff', '#30403a', 1.4]} />
-            <directionalLight position={[200, 300, 200]} intensity={1.6} />
-            <Suspense fallback={null}><Tissue normal={n3} offset={shownOff} /></Suspense>
-            <CutPlane normal={n3} offset={shownOff} glass={planeGlass} />
-            <OrbitControls makeDefault enablePan={false} minDistance={150} maxDistance={900} />
+          <Canvas camera={{ position: [470, -415, 570], fov: 34, near: 1, far: 6000 }} gl={{ antialias: true }} dpr={[1, 1.5]}>
+            <Suspense fallback={null}><Tissue3D url={sweep.glb ?? '/data/mesh/callus.glb'} normal={sweep.normal} offset={shownOff} cap={cap} /></Suspense>
+            <OrbitControls makeDefault enablePan={false} target={[0, 0, -25]} minDistance={200} maxDistance={1400} />
           </Canvas>
+          {sweep.legend && <div className="sizelegend" aria-label={`Colour = cell size, ${sweep.legend.lo.toFixed(0)} to ${sweep.legend.hi.toFixed(0)} µm`}>
+            <b>Cell size</b>
+            <i style={{ background: `linear-gradient(90deg, ${sweep.legend.stops.join(', ')})` }} />
+            <span className="num"><span>{sweep.legend.lo.toFixed(0)} µm</span><span>{sweep.legend.hi.toFixed(0)} µm</span></span>
+            <small>Small cells at the surface, large ones inside. The cut face is the same section as the 2D map.</small>
+          </div>}
         </div>
       ) : (
         <div className="imgframe">
@@ -178,8 +188,10 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         {step === 0 && <>
           <h2>Where the cells come from</h2>
           <p className="lede">Training a segmentation model needs images where every cell is already outlined. We make them from tissue whose cells are known.</p>
-          <button type="button" className="choice" aria-pressed={src.kind === 'root'} onClick={() => { setSrc({ kind: 'root' }); setOff(-2.7) }}>
-            <b>Root · 3D mesh</b><span>1,847 labelled cells, imaged in 3D (MorphoGraphX)</span>
+          <button type="button" className="choice" aria-pressed={src.kind === 'builtin'} onClick={() => { setSrc({ kind: 'builtin' }); setOff(-2.7) }}>
+            <b>{tissue} · 3D mesh</b><span>{builtin === 'callus'
+              ? `${(sweep.cells ?? 1903).toLocaleString()} cells segmented from a confocal stack (MorphoGraphX), at ${sweep.info?.um_per_voxel?.toFixed(2) ?? '0.40'} µm per voxel. Cells cut off by the scan's edge are left out.`
+              : '1,847 labelled cells, imaged in 3D (MorphoGraphX)'}</span>
           </button>
           {live.live ? <>
             <Upload label={src.kind === 'mesh' ? src.name : 'Your 3D mesh (.ply)'} hint={src.kind === 'mesh' ? `${src.cells.toLocaleString()} cells · click to replace` : 'MorphoGraphX export with a label per cell'} accept=".ply" active={src.kind === 'mesh'} onFile={uploadMesh} />
@@ -236,7 +248,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
             </div>
             <p className="src">{src.kind === 'mask' ? 'About 1 s per painting.' : 'About 2 s per cut; each cut gives up to 2 tiles of 256 px.'}</p>
           </> : <>
-            <a className="btn" href={G + 'sample_pairs.zip'} download style={{ display: 'inline-flex', alignItems: 'center', height: 40, textDecoration: 'none' }}>Download a sample (8 pairs, 3.8 MB)</a>
+            <a className="btn" href={G + 'sample_pairs.zip'} download style={{ display: 'inline-flex', alignItems: 'center', height: 40, textDecoration: 'none' }}>Sample ↓ · 5 pairs, 2.3 MB</a>
             <p className="src">Start the server to make as many as you need, from your own mesh or mask.</p>
           </>}
         </div>
@@ -247,8 +259,8 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         {step === 0 && <>
           <h2 className="num">{cut?.empty ? 'No tissue here' : img.cells ? `${img.cells.toLocaleString()} cells in this cut` : sourceName}</h2>
           <p className="lede">{cut?.empty ? cut.message : src.kind === 'mask' ? 'Your mask is used as it is: every cell keeps its outline.' : 'Cutting the 3D tissue gives a 2D map of cell outlines that is correct by construction: no one has to draw them.'}</p>
-          {src.kind === 'root' && img.mask && <img src={img.mask} alt="Cell outlines from this cut, one colour per cell" style={{ width: '100%', borderRadius: 10, marginTop: 12, background: '#000', imageRendering: 'pixelated' }} />}
-          <p className="src">Real training cuts are also rescaled and stretched to callus cell sizes.</p>
+          {src.kind === 'builtin' && img.mask && <img src={img.mask} alt="Cell outlines from this cut, one colour per cell" style={{ width: '100%', borderRadius: 10, marginTop: 12, background: '#000', imageRendering: 'pixelated' }} />}
+          <p className="src">{builtin === 'callus' ? 'Same colours as the 3D view: cell size. ' : ''}Training cuts were also randomly rescaled and stretched, so the model sees many cell sizes.</p>
         </>}
         {step === 1 && <>
           <h2>Outlines in, microscope image out</h2>
@@ -348,33 +360,3 @@ function Tinted({ src, color }: { src: string; color: StainColor }) {
   )
 }
 
-function Tissue({ normal, offset }: { normal: THREE.Vector3; offset: number }) {
-  const { scene } = useGLTF('/data/mesh/root.glb')
-  const plane = useMemo(() => new THREE.Plane(), [])
-  plane.set(normal.clone().negate(), offset)
-  useMemo(() => {
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (m.isMesh) {
-        m.material = new THREE.MeshStandardMaterial({
-          vertexColors: true, roughness: 0.65, metalness: 0, side: THREE.DoubleSide, clippingPlanes: [plane], clipShadows: true,
-        })
-      }
-    })
-  }, [scene, plane])
-  return <primitive object={scene} />
-}
-
-function CutPlane({ normal, offset, glass }: { normal: THREE.Vector3; offset: number; glass: boolean }) {
-  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), [normal])
-  const pos = normal.clone().multiplyScalar(offset)
-  return (
-    <mesh position={pos} quaternion={q}>
-      <planeGeometry args={[330, 230]} />
-      {glass
-        ? <meshPhysicalMaterial transmission={1} roughness={0.12} thickness={4} ior={1.3} transparent opacity={0.9} side={THREE.DoubleSide} />
-        : <meshBasicMaterial color="#dff7ee" transparent opacity={0.07} side={THREE.DoubleSide} depthWrite={false} />}
-      <Edges color="#e8fff6" />
-    </mesh>
-  )
-}

@@ -46,4 +46,5 @@ export function cancelRun(ctl: AbortController | null) {
 export type SliceRes = {
   cells: number; empty?: boolean; message?: string; slice_ms: number; render_ms?: number; w: number; h: number
   um_per_px: number; mask: string; polyt?: string; dapi?: string
+  cap?: string; corners?: Record<'tl' | 'tr' | 'bl' | 'br', number[]>      // the cut drawn on the 3D cut face
 }

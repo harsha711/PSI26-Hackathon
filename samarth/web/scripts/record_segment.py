@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 from server import app as api, cells  # noqa: E402
 
 OUT = ROOT / "web" / "public" / "data" / "segment"
-LABEL = {"stock": "Stock Cellpose", "adit_v3_mac": "Adit v3", "adit_v3": "Adit v3"}
+LABEL = {"stock": "Stock Cellpose", "adit_v3_mac": "Wallflower", "adit_v3": "Wallflower"}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

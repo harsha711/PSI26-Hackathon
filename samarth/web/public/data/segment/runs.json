@@ -3,7 +3,7 @@
  "runs": [
   {
    "model": "adit_v3_mac",
-   "label": "Adit v3",
+   "label": "Wallflower",
    "cells": 324,
    "seconds": 291.5,
    "file": "run_adit_v3_mac.json"

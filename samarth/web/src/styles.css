@@ -2,7 +2,7 @@
 
 :root {
   /* data colours: identical on every screen, chart and outline */
-  --stock: #E69F00;
+  --stock: #FF5A36;
   --ours: #2FD3A0;
   --expert: #FFD23F;
   --dapi: #4C8DFF;
@@ -231,7 +231,7 @@ p { margin: 0; }
 .tag i { width: 10px; height: 10px; border-radius: 50%; }
 .tiles6 { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); z-index: 3; }
 .tiles6 div { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12); padding: 6px; font-size: 12px; font-weight: 700; }
-.tiles6 div.hot { box-shadow: inset 0 0 0 2.5px var(--stock); background: rgba(230, 159, 0, 0.12); }
+.tiles6 div.hot { box-shadow: inset 0 0 0 2.5px var(--stock); background: rgba(255, 90, 54, 0.12); }
 .tiles6 div.hot span { background: var(--stock); color: #1a1200; border-radius: 999px; padding: 1px 8px; }
 
 /* ---------- results bento ---------- */
@@ -561,3 +561,29 @@ p { margin: 0; }
 .pipeline i { align-self: center; color: var(--muted); font-style: normal; }
 .genaction { border-top: 1px solid var(--line); margin-top: 14px; }
 .genaction h3 { margin-top: 12px !important; }
+
+/* Compare: one row of windows per callus, so VAL + TEST (19 windows) fit the panel */
+.winrow { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; margin-bottom: 5px; }
+.winrow > span { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.winrow .chip { height: 28px; padding: 0 10px; font-size: 13px; }
+
+/* Generate → Source: colour key for the 3D callus (cell size) */
+.sizelegend { position: absolute; right: 24px; bottom: 104px; width: 250px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(10, 18, 16, 0.72); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 6px; }
+.sizelegend b { font-size: 13px; font-weight: 600; }
+.sizelegend i { display: block; height: 10px; border-radius: 4px; }
+.sizelegend .num { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.sizelegend small { font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+/* Controls read as controls: disabled ones are visibly off, toggles show their state, dropdowns label their side */
+.chip:disabled, .linkbtn:disabled, .seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+.chip--toggle { gap: 6px; }
+.chip__mark { width: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+.chip--toggle[aria-pressed='true'] .chip__mark { color: var(--text); }
+.chip--toggle[aria-pressed='false'] { opacity: 0.75; }
+.sidepick { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.sidepick .field { height: 38px; cursor: pointer; width: 100%; }
+.sidestats { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.sidestats b { display: flex; align-items: center; gap: 8px; }
+.sidestats b i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.sidestats span { color: var(--muted); }

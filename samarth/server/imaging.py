@@ -13,7 +13,7 @@ from skimage.morphology import dilation, disk
 from skimage.segmentation import find_boundaries
 
 UM_PER_PX_NATIVE = 0.108                      # assumed MERSCOPE pixel size (AGENTS §8)
-STOCK = (0xE6, 0x9F, 0x00)                    # data colours: fixed across the app
+STOCK = (0xFF, 0x5A, 0x36)                    # data colours: fixed across the app
 OURS = (0x2F, 0xD3, 0xA0)
 EXPERT = (0xFF, 0xD2, 0x3F)
 
@@ -46,10 +46,24 @@ def cell_lut(n, seed=1):
     return np.array([colorsys.hls_to_rgb(*t) for t in zip(h, l, sat)])
 
 
-def label_rgb(mask, lut, background=(10, 16, 14)):
+def label_rgb(mask, lut, background=(10, 16, 14), walls=False):
+    """Cell map, one colour per label; walls=True darkens each cell's border so neighbours of similar colour (e.g. the
+    same size on a size scale) still read as separate cells."""
     rgb = (lut[mask] * 255).astype(np.uint8)
+    if walls:
+        b = find_boundaries(mask, mode="inner")
+        rgb[b] = (rgb[b] * 0.35).astype(np.uint8)
     rgb[mask == 0] = background
     return rgb
+
+
+def cap_rgba(mask, lut, wall=(236, 244, 240)):
+    """The section drawn on the 3D cut face: cells in their colour, walls as light lines, outside transparent."""
+    rgba = np.zeros(mask.shape + (4,), np.uint8)
+    rgba[..., :3] = (lut[mask] * 0.92 * 255).astype(np.uint8)
+    rgba[..., 3] = np.where(mask > 0, 255, 0)
+    rgba[find_boundaries(mask, mode="thick")] = (*wall, 255)
+    return rgba
 
 
 def data_url(img, fmt="png", quality=88):

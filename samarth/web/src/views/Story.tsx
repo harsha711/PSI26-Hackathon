@@ -14,7 +14,7 @@ const img = (src: string, color: StainColor, alt: string) => (
 
 // drafted from each member's commits; edit to match how the team describes its own roles
 const TEAM: [string, string][] = [
-  ['Adit', 'Synthetic pipeline: calibrated generator + GAN refiner; Cellpose-DINO; best model (Adit v3)'],
+  ['Adit', 'Synthetic pipeline: calibrated generator + GAN refiner; Cellpose-DINO; the best model, Wallflower'],
   ['Samarth', '3D → 2D slicer and painter; shared scorer and test protocol; annotate-less study; this app'],
   ['Harsha', 'Model combinations; serial-section alignment (bonus); 3D explainer'],
   ['Pratham', 'Calibrated renderer v5; low-dose and annotation-efficiency experiments'],
@@ -54,7 +54,7 @@ export const BEATS: Beat[] = [
     visual: (jump) => (
       <div style={{ display: 'grid', gap: 14, justifyItems: 'center' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: 'min(100%, 70vh)' }}>
-          <img src="/data/sweep/mask_15.png" alt="Outlines from a cut through a root" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />
+          <img src="/data/sweep/mask_15.png" alt="Outlines from a cut through the 3D callus" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />
           <div style={{ position: 'relative', aspectRatio: '1', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
             <Stain src="/data/sweep/polyt_15.jpg" color="polyt" alt="Painted PolyT image" />
           </div>
@@ -66,11 +66,11 @@ export const BEATS: Beat[] = [
   {
     short: 'Result',
     title: 'Three times more cells drawn correctly.',
-    say: `On held-out callus, strict scoring: stock ${ap(R.ladder[0].ap)}, our best model (Adit v3, synthetic first) ${ap(R.ladder[R.ladder.length - 1].ap)}. Retraining noise is ±${R.noise_floor.value}.`,
+    say: `On held-out callus, strict scoring: stock ${ap(R.ladder[0].ap)}, our best model, Wallflower (synthetic first) ${ap(R.ladder[R.ladder.length - 1].ap)}. Retraining noise is ±${R.noise_floor.value}.`,
     visual: () => (
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 28 }}>
         <div><div className="bignum num" style={{ color: 'var(--stock)' }}>{ap(R.ladder[0].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Stock</p></div>
-        <div><div className="bignum num" style={{ color: 'var(--ours)' }}>{ap(R.ladder[R.ladder.length - 1].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Ours · Adit v3</p></div>
+        <div><div className="bignum num" style={{ color: 'var(--ours)' }}>{ap(R.ladder[R.ladder.length - 1].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Ours · Wallflower</p></div>
       </div>
     ),
   },
@@ -105,7 +105,7 @@ export const BEATS: Beat[] = [
   {
     short: 'Limits',
     title: 'What we can’t claim yet.',
-    say: 'We tested on two held-out samples from one processing group, and the synthetic gain is small. We’d rather say so first.',
+    say: 'We picked models on two held-out samples from one processing group and confirmed on four sealed ones (0.470, as predicted). The synthetic gain is small. We’d rather say so first.',
     visual: () => (
       <ul style={{ fontSize: 'clamp(15px,1.2vw,20px)', lineHeight: 1.5, maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 10 }} className="muted">
         {R.limits.map((l) => <li key={l}>{l}</li>)}

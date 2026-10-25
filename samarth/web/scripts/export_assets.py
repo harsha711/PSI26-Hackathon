@@ -1,12 +1,14 @@
 """Export the real data the Cell Studio web mock replays (no backend needed).
 
-    PYTHONPATH=$PWD .venv/bin/python web/scripts/export_assets.py [--skip-cellpose] [--skip-mesh]
+    PYTHONPATH=$PWD .venv/bin/python web/scripts/export_assets.py [--skip-cellpose] [--skip-mesh] [--skip-segment]
+        [--mesh callus|root]
 
 Writes web/public/data/:
   segment/   callus 1 window at 1/3 size: PolyT + DAPI channels, expert / stock outline overlays,
              transcript dots, uncertainty tiles, numbers (segment.json)
-  mesh/      root mesh decimated cell by cell → root.glb (vertex colour = cell colour)
-  sweep/     30 parallel cuts through the root mesh: label mask + painted PolyT / DAPI per cut (sweep.json)
+  mesh/      the 3D mesh decimated cell by cell → <mesh>.glb (vertex colour = cell colour)
+  sweep/     30 parallel cuts through it: label mask + painted PolyT / DAPI per cut (sweep.json names the mesh)
+The default mesh is callus (data/3d/callus.npz, made by web/scripts/callus_mesh.py); --mesh root uses tutorial.npz.
 Everything comes from psi/ (slicer, painter, Cellpose wrapper); nothing is hand-drawn.
 """
 import argparse
@@ -23,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from psi import geometry as G, render as R, io  # noqa: E402
 
-from server.imaging import (EXPERT, STOCK, UM_PER_PX_NATIVE, cell_lut, gray, label_rgb, norm,  # noqa: E402
+from server.imaging import (EXPERT, STOCK, UM_PER_PX_NATIVE, cap_rgba, cell_lut, gray, label_rgb, norm,  # noqa: E402
                             outline_rgba, same_cell_share, unsure_tiles)
 from server.imaging import match_counts as match_f1  # noqa: E402
 
@@ -117,39 +119,55 @@ def segment_assets(skip_cellpose):
     (out / "segment.json").write_text(json.dumps(info, indent=1))
 
 
-def mesh_assets():
+MESH_NPZ = {"callus": ROOT / "data/3d/callus.npz", "root": ROOT / "data/3d/tutorial.npz"}
+
+
+def mesh_lut(z):
+    """The mesh's own colour table (callus: by cell size, from callus_mesh.py), else muted random colours."""
+    return z["lut"].astype(np.float64) if "lut" in z.files else cell_lut(int(z["labels"].max()) + 1)
+
+
+def mesh_assets(name):
+    """The 3D model for Generate: every cell at full slicing detail (≈ 830 triangles per cell for callus, cuts match the
+    delivered mesh at 99 %), packed as delivered (no shrink), one merged mesh. Vertex colour = the cell's colour;
+    custom attribute _cid = cell label, which the viewer turns into cell-boundary lines. Compressed with meshopt
+    (gltf-transform), which three.js / drei decode."""
+    import subprocess
     import trimesh
-    import fast_simplification as fs
     out = OUT / "mesh"
     out.mkdir(parents=True, exist_ok=True)
-    z = np.load(ROOT / "data/3d/tutorial.npz")
-    V, Fc, L = z["vertices"].astype(np.float64), z["faces"], z["labels"]
+    z = np.load(MESH_NPZ[name])
+    V, Fc, L = z["vertices"].astype(np.float64), z["faces"].astype(np.int64), z["labels"]
     c = V.mean(0)
-    lut = cell_lut(L.max() + 1)
-    parts = []
+    lut = mesh_lut(z)
     t0 = time.time()
-    for lab in np.unique(L):
-        f = Fc[L == lab]
-        if len(f) < 4:
-            continue
-        used, inv = np.unique(f, return_inverse=True)
-        v = V[used] - c
-        f2 = inv.reshape(-1, 3)
-        if len(f2) > 120:
-            v, f2 = fs.simplify(v.astype(np.float32), f2.astype(np.int32), target_reduction=0.88)
-        col = np.tile(np.append((lut[lab] * 255).astype(np.uint8), 255), (len(v), 1))
-        parts.append(trimesh.Trimesh(v, f2, vertex_colors=col, process=False))
-    mesh = trimesh.util.concatenate(parts)
-    mesh.export(out / "root.glb")
-    print(f"mesh: {len(Fc)} → {len(mesh.faces)} faces, {time.time() - t0:.0f}s, "
-          f"{(out / 'root.glb').stat().st_size / 1e6:.1f} MB")
+    vlab = np.zeros(len(V), np.int64)
+    vlab[Fc.ravel()] = np.repeat(L, 3)
+    fn = np.cross(V[Fc[:, 1]] - V[Fc[:, 0]], V[Fc[:, 2]] - V[Fc[:, 0]])
+    acc = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(acc, Fc[:, k], fn)
+    N = acc / np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-12)
+    col = np.concatenate([(lut[vlab] * 255).astype(np.uint8), np.full((len(V), 1), 255, np.uint8)], 1)
+    m = trimesh.Trimesh((V - c).astype(np.float32), Fc, vertex_normals=N, vertex_colors=col, process=False)
+    m.vertex_attributes["_cid"] = vlab.astype(np.uint16)
+    raw = out / f"{name}_raw.glb"
+    raw.write_bytes(trimesh.exchange.gltf.export_glb(trimesh.Scene(m), include_normals=True))
+    subprocess.run(["npx", "--yes", "@gltf-transform/cli@4.2.1", "meshopt", str(raw), str(out / f"{name}.glb")],
+                   check=True, capture_output=True)
+    raw.unlink()
+    print(f"mesh: {len(Fc):,} triangles, {len(np.unique(L)):,} cells, {time.time() - t0:.0f}s, "
+          f"{(out / f'{name}.glb').stat().st_size / 1e6:.1f} MB")
     return c, lut
 
 
-def sweep_assets(c, lut, n_frames=30):
+def sweep_assets(name, c, lut, n_frames=30):
     out = OUT / "sweep"
+    if out.exists():
+        for f in out.iterdir():
+            f.unlink()
     out.mkdir(parents=True, exist_ok=True)
-    z = np.load(ROOT / "data/3d/tutorial.npz")
+    z = np.load(MESH_NPZ[name])
     V, Fc, L = z["vertices"], z["faces"], z["labels"]
     n = np.array([0.35, 0.25, 1.0]); n /= np.linalg.norm(n)
     s = (V - c) @ n
@@ -163,14 +181,23 @@ def sweep_assets(c, lut, n_frames=30):
             continue
         mask = G.rasterize(polys)
         secs = time.time() - t0
-        iio.imwrite(out / f"mask_{i:02d}.png", label_rgb(mask, lut))
+        iio.imwrite(out / f"mask_{i:02d}.png", label_rgb(mask, lut, walls=True))
+        iio.imwrite(out / f"cap_{i:02d}.png", cap_rgba(mask, lut))
+        corners = G.raster_corners(polys, off * n, n)          # relative to the mesh centre, like the 3D model
         r = R.render(mask, R.default_cfg(), np.random.default_rng(7))
         iio.imwrite(out / f"polyt_{i:02d}.jpg", gray(r["polyt"]), quality=88)
         iio.imwrite(out / f"dapi_{i:02d}.jpg", gray(r["dapi"]), quality=88)
-        frames.append(dict(i=i, offset_um=round(float(off), 2), cells=len(polys), w=mask.shape[1], h=mask.shape[0],
+        frames.append(dict(i=i, offset_um=round(float(off), 2), cells=len(polys), w=mask.shape[1], h=mask.shape[0], corners=corners,
                            slice_seconds=round(secs, 3)))
         print(f"cut {i:02d}: offset {off:+.1f} µm, {len(polys)} cells, {secs:.2f}s")
-    (out / "sweep.json").write_text(json.dumps(dict(normal=n.round(5).tolist(), center=c.round(3).tolist(),
+    info = json.loads(MESH_NPZ[name].with_suffix(".json").read_text()) if MESH_NPZ[name].with_suffix(".json").exists() else {}
+    cs = info.get("cell_size_um")
+    if cs:      # legend stops for the viewer: the same viridis range callus_mesh.py coloured the cells with
+        from matplotlib import colormaps
+        ts = np.linspace(0, 1, 6)
+        cs = {**cs, "stops": ["#%02x%02x%02x" % tuple(int(255 * x) for x in colormaps["viridis"](1.0 + t * (0.18 - 1.0))[:3]) for t in ts]}
+    (out / "sweep.json").write_text(json.dumps(dict(mesh=name, glb=f"/data/mesh/{name}.glb", info=info, legend=cs,
+                                                    cells=int(len(np.unique(L))), normal=n.round(5).tolist(), center=c.round(3).tolist(),
                                                     um_per_px=G.UM_PER_PX, frames=frames), indent=1))
 
 
@@ -178,14 +205,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-cellpose", action="store_true")
     ap.add_argument("--skip-mesh", action="store_true")
+    ap.add_argument("--skip-segment", action="store_true")
+    ap.add_argument("--mesh", default="callus", choices=sorted(MESH_NPZ))
     a = ap.parse_args()
-    segment_assets(a.skip_cellpose)
+    if not a.skip_segment:
+        segment_assets(a.skip_cellpose)
     if not a.skip_mesh:
-        c, lut = mesh_assets()
+        c, lut = mesh_assets(a.mesh)
     else:
-        V = np.load(ROOT / "data/3d/tutorial.npz")["vertices"].astype(np.float64)
-        c, lut = V.mean(0), cell_lut(int(np.load(ROOT / "data/3d/tutorial.npz")["labels"].max()) + 1)
-    sweep_assets(c, lut)
+        z = np.load(MESH_NPZ[a.mesh])
+        c, lut = z["vertices"].astype(np.float64).mean(0), mesh_lut(z)
+    sweep_assets(a.mesh, c, lut)
 
 
 if __name__ == "__main__":

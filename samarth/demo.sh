@@ -2,10 +2,10 @@
 # Start Wallflower for a demo: build the site once, then serve site + live API on one port.
 #   ./demo.sh            → http://localhost:8000   (Ctrl+C to stop)
 #   VENV=/path/to/.venv ./demo.sh   if the Python environment lives elsewhere
-# Recorded runs (Segment → Compare models, Section → recorded runs, Results) work even if the model server fails.
+# Every screen also works from saved runs if the model server fails (Segment, Generate, Compare, Results, Story).
 set -euo pipefail
 cd "$(dirname "$0")"
-VENV="${VENV:-../../.venv}"
+VENV="${VENV:-$([ -d .venv ] && echo .venv || echo ../../.venv)}"
 PORT="${PORT:-8000}"
 
 [ -d web/node_modules ] || (cd web && npm install)
