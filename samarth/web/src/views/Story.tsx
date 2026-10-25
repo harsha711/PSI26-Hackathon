@@ -86,7 +86,10 @@ export const BEATS: Beat[] = [
           <div className="chan" style={{ '--c': 'var(--polyt)' } as React.CSSProperties}><img src="/data/segment/polyt.png" alt="" /></div>
           <img className="layer" src="/data/segment/stock.png" alt="Stock Cellpose outlines" />
         </div>
-        <button type="button" className="btn" onClick={() => jump('segment', 1)}>Open Segment</button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button type="button" className="btn" onClick={() => jump('segment', 1)}>Open Segment</button>
+          <button type="button" className="btn btn--ghost" onClick={() => jump('section', 2)}>See it in 3D</button>
+        </div>
       </div>
     ),
   },
@@ -120,7 +123,7 @@ export function Story({ step, jump }: { step: number; jump: (v: ViewId, s?: numb
     <div className="canvas" style={{ background: 'radial-gradient(ellipse at 70% 40%, var(--raised), var(--base) 65%)' }}>
       <section className="beat" aria-roledescription="slide" aria-label={`${step + 1} of ${BEATS.length}: ${b.short}`} key={step}>
         <div>
-          <p className="muted" style={{ fontSize: 15, marginBottom: 18 }}>{step + 1} / {BEATS.length}</p>
+          <span className="kicker kicker--mint" style={{ marginBottom: 18 }}>{String(step + 1).padStart(2, '0')} / {String(BEATS.length).padStart(2, '0')} · {b.short}</span>
           <h1>{b.title}</h1>
           <p className="say">{b.say}</p>
         </div>

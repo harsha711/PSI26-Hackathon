@@ -1,4 +1,4 @@
-# Cell Studio: handoff (Sat Oct 24, evening)
+# Wallflower (formerly Cell Studio): handoff (Sat Oct 24, evening)
 
 Samarth → Adit. Presentations are **Sun Oct 25, 1–2 pm**. On stage we show a pre-run demo. The site itself is for
 biologists to try. In the team repo (`samarth` branch) everything lives under `samarth/`, so run the

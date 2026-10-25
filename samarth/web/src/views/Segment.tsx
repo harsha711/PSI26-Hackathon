@@ -155,7 +155,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
           {error && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{error}</p>}
         </> : <>
           <div className="drop">
-            <strong>Drop a PolyT .tif to try your own</strong>Start the Cell Studio server on this laptop to outline your own images. Files never leave this computer.
+            <strong>Drop a PolyT .tif to try your own</strong>Start the Wallflower server on this laptop to outline your own images. Files never leave this computer.
           </div>
         </>}
         <h3>Stains</h3>

@@ -53,7 +53,9 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
 
   const frames = sweep && !(sweep instanceof Error) ? sweep.frames : []
   const lo = frames[0]?.offset_um ?? -70, hi = frames[frames.length - 1]?.offset_um ?? 60
-  const stepUm = live.live ? 0.5 : (hi - lo) / Math.max(1, frames.length - 1)
+  // live slicing needs the root mesh on this machine; without it the server is up but the view replays the recorded cuts
+  const canSlice = live.live && live.meshes.some((m) => m.id === 'root' && m.ready)
+  const stepUm = canSlice ? 0.5 : (hi - lo) / Math.max(1, frames.length - 1)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +69,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
 
   // live: re-slice and re-paint (debounced) whenever the cut or a layer changes
   useEffect(() => {
-    if (!live.live || !sweep || sweep instanceof Error) { setCut(null); return }
+    if (!canSlice || !sweep || sweep instanceof Error) { setCut(null); return }
     const ctl = new AbortController()
     const t = setTimeout(() => {
       setBusy(true)
@@ -77,7 +79,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         .finally(() => setBusy(false))
     }, 120)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [live.live, off, layers, sweep])
+  }, [canSlice, off, layers, sweep])
 
   if (sweep instanceof Error) return <Center>Couldn't load the recorded cuts ({sweep.message}).</Center>
   if (!sweep) return <Center>Loading the 3D tissue…</Center>
@@ -116,7 +118,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }} className="muted">
             <span>{shownOff > 0 ? '+' : ''}{shownOff.toFixed(1)} µm from the centre</span><span>↑ ↓ keys</span>
           </div>
-          <p className="src">{live.live ? 'Live: every position is sliced on this laptop.' : 'Recorded: the cut snaps to 30 saved positions. Start the server for any position.'}</p>
+          <p className="src">{canSlice ? 'Live: every position is sliced on this laptop.' : live.live ? 'Recorded: the cut snaps to 30 saved positions (the root mesh isn\'t on this laptop, so live slicing is off).' : 'Recorded: the cut snaps to 30 saved positions. Start the server for any position.'}</p>
           <h3>Tissue</h3>
           {MESHES.map((m) => {
             const ready = m.id === 'root' || (live.live && live.meshes.some((x) => x.id === m.id && x.ready))
@@ -129,10 +131,10 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         </>}
         {step === 1 && <>
           <h2>Paint the stains</h2>
-          <p className="lede">Each layer copies something we measured in real callus images. {live.live ? 'Switch one off and the image repaints.' : 'Start the server to switch layers live.'}</p>
+          <p className="lede">Each layer copies something we measured in real callus images. {canSlice ? 'Switch one off and the image repaints.' : 'Live repainting needs the server and the root mesh on this laptop.'}</p>
           <div className="chips" style={{ marginTop: 12 }}>
             {LAYERS.map(([k, a, b]) => (
-              <button key={k} type="button" className="chip" aria-pressed={layers[k]} disabled={!live.live} title={b}
+              <button key={k} type="button" className="chip" aria-pressed={layers[k]} disabled={!canSlice} title={b}
                 style={{ textDecoration: layers[k] ? 'none' : 'line-through' }}
                 onClick={() => { setLayers({ ...layers, [k]: !layers[k] }); setLast(k) }}>{a}</button>
             ))}
@@ -142,7 +144,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
           ) })()}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
             <p className="src" style={{ margin: 0 }}>No single layer moved the score beyond noise (E11).</p>
-            <button type="button" className="chip" onClick={() => setLayers(ALL_ON)} disabled={!live.live}>Reset</button>
+            <button type="button" className="chip" onClick={() => setLayers(ALL_ON)} disabled={!canSlice}>Reset</button>
           </div>
         </>}
         {step === 2 && <>

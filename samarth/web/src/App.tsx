@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Glass, GlassDock, GlassSwitcher } from './glass/Glass'
 import { Segment, SEGMENT_STEPS } from './views/Segment'
+import { Section, SECTION_STEPS } from './views/Section'
 import { MakeData, MAKE_STEPS } from './views/MakeData'
 import { Results } from './views/Results'
 import { Story, BEATS } from './views/Story'
 import { DesignPanel, type Design } from './design/DesignPanel'
 import { Tour } from './design/Tour'
+import { Logo } from './design/Motion'
 import { LiveContext, useHealth } from './lib/api'
 
-export type ViewId = 'segment' | 'make' | 'results' | 'story'
+export type ViewId = 'segment' | 'section' | 'make' | 'results' | 'story'
 const VIEWS: { id: ViewId; label: string; key: string }[] = [
   { id: 'segment', label: 'Segment', key: '1' },
-  { id: 'make', label: 'Make data', key: '2' },
-  { id: 'results', label: 'Results', key: '3' },
-  { id: 'story', label: 'Story', key: '4' },
+  { id: 'section', label: 'Section', key: '2' },
+  { id: 'make', label: 'Make data', key: '3' },
+  { id: 'results', label: 'Results', key: '4' },
+  { id: 'story', label: 'Story', key: '5' },
 ]
 const STEPS: Record<ViewId, string[]> = {
   segment: SEGMENT_STEPS,
+  section: SECTION_STEPS,
   make: MAKE_STEPS,
   results: [],
   story: BEATS.map((b) => b.short),
@@ -90,6 +94,7 @@ export default function App() {
       <RefractionFilter />
       <main className="stage">
         {view === 'segment' && <Segment step={step} go={(s) => go('segment', s)} />}
+        {view === 'section' && <Section step={step} go={(s) => go('section', s)} />}
         {view === 'make' && <MakeData step={step} go={(s) => go('make', s)} planeGlass={design.planeGlass} />}
         {view === 'results' && <Results />}
         {view === 'story' && <Story step={step} jump={go} />}
@@ -99,7 +104,7 @@ export default function App() {
         <Glass className="brand" style={{ borderRadius: 999 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Logo />
-            <b>Cell Studio</b>
+            <b>Wallflower</b>
             <span>PSI 2026 · Team 4</span>
           </div>
         </Glass>
@@ -107,7 +112,7 @@ export default function App() {
         <GlassSwitcher label="Views" options={VIEWS} value={view} onChange={(v) => go(v)} />
         <div className="spacer" />
         <Glass className="badge" style={{ borderRadius: 999 }}
-          title={live.live ? `Connected to the Cell Studio server, running on ${live.device}` : 'The server is off: everything on screen is replayed from saved runs of our real pipeline'}>
+          title={live.live ? `Connected to the Wallflower server, running on ${live.device}` : 'The server is off: everything on screen is replayed from saved runs of our real pipeline'}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <i style={{ background: live.live ? 'var(--ours)' : 'var(--expert)' }} />
             <span>{live.live ? `Live · ${live.device === 'mps' ? 'laptop GPU' : live.device}` : 'Recorded run'}</span>
@@ -138,15 +143,6 @@ function RefractionFilter() {
         <feGaussianBlur in="noise" stdDeviation="2.5" result="soft" />
         <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G" />
       </filter>
-    </svg>
-  )
-}
-
-function Logo() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" fill="none">
-      <path d="M5 9c4-5 10-6 14-3s9 3 9 10-6 12-12 12S3 24 4 17c.3-3 .5-5 1-8z" stroke="var(--text)" strokeWidth="1.8" />
-      <path d="M10 12c3-2 6-1 8 1M8 19c4 1 8 0 11-3M14 25c2-3 6-4 9-3" stroke="var(--ours)" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }
