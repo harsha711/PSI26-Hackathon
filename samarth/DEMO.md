@@ -17,9 +17,10 @@ npm install && npm run dev          # → http://localhost:5173  (Node 20+)
 The badge top right says **Recorded run**. That's expected.
 
 ## B. Live demo (outline new images, cut the 3D callus anywhere, generate training pairs)
-1. **Download both files** from the GitHub release **demo-2026-10-25** (Releases on the repo page) and unzip them **inside `samarth/`**:
-   - `wallflower-data.zip` (≈ 100 MB) → `data/3d/callus.npz` (the callus mesh) and `data/demo/` (callus 1 crops for "run callus 1 live").
-   - `wallflower-model.zip` (≈ 1.1 GB) → `final_candidates/adit_v3_mac/`. This is **Wallflower**: Adit's v3 weights, his `predict.py` set to use the Mac GPU, and its helper code in `_deps/`.
+1. **Get the two zips** and unzip both **inside `samarth/`**:
+   - `wallflower-data.zip` (43 MB): from the GitHub release **demo-2026-10-25** (Releases on the repo page). It holds `data/3d/callus.npz` (the callus mesh) and `data/demo/` (callus 1 crops for "run callus 1 live").
+   - `wallflower-model.zip` (1.1 GB): from Samarth's Google Drive link (too big to pass around on GitHub). It holds `final_candidates/adit_v3_mac/`, which is **Wallflower**: Adit's v3 weights, his `predict.py` set to use the Mac GPU, and its helper code in `_deps/`.
+   - Without the model zip, live Segment still offers Stock Cellpose, and Generate works fully.
 2. **Set up Python 3.12** (once, ~5 min):
    ```bash
    cd samarth
