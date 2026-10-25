@@ -35,7 +35,7 @@ Same pipeline, real-only weights (adit_v2): 0.481. Synthetic pretraining adds +0
 
 ## Shareable all-organs model: adit_v4 (Sun Oct 25, 8:40 am EDT)
 Cellpose-DINO warmed up on 600 synthetic pairs + 308 real crops of leaf, im, sam, nodule and root (30 epochs), then
-real callus (40 epochs); adit_v2 inference pipeline. About as good as adit_v3 (single pass 3x 0.436 vs 0.441; quick
+real callus (40 epochs); adit_v2 inference pipeline. A little below adit_v3 (single pass 3x 0.436 vs 0.441; quick
 pipeline 0.474 vs 0.478); its warm-up alone reaches 0.295 on callus with no callus labels. Full pipeline, verified end to end:
 AP@0.5 0.470, AP@0.75 0.232 (adit_v3: 0.487 / 0.235). Weights sha256 `49bf67409819...`. adit_v3 stays the final candidate.
 - folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v4/`; single file: `/tmp/psi26_models/adit_v4.zip`
