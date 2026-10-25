@@ -1,5 +1,24 @@
 # Handoff: PSI Hackathon work on Hazel (state at 2026-10-24 18:30 EDT, sprint note 19:40)
 
+**03:20 STATE:** the "QUEUED FOR LATER" inference plan is DONE (`infer_new.py`, `infer_f1.py`; tables in
+`review/tables/sprint_new_report.md`, summary in `review/RESULTS_ALL.md`): nothing beats Adit's multiscale + TTA beyond
+noise (best N3 cross-scale split +0.001 mean); flow fusion -0.05; small cells are a model limit. Stop inference work.
+**05:40 PRESENTATION PREP (user, 05:00):** `review/PRESENTATION_BRIEF.md` = everything for the slides (the user gives
+it to Claude chat). Figures by `showcase_figs.py {models,leaf,synth}` -> Hazel `code/ncpsi_v2/figs/showcase/`, copied
+to `review/figs/showcase/`. Adit's final model (`final_candidates/adit_v3`, Samarth's folder) + `_deps/dinov3` copied
+to the hack04 VM `~/PSI_Hackathon/final_candidates/`; Samarth's PNG/PDF figures (runs/psi_samarth, ~110 MB) copied to
+local `PSI_Hackathon/samarth/` and VM `~/PSI_Hackathon/samarth/` (his synthetic TIFF sets, ~6,000 files each, not copied).
+
+**LEAF EXPERIMENT (user APPROVED 03:30: "go ahead with all the combos"; design in EXPERIMENT_LOG "LEAF EXPERIMENT"):**
+the user explicitly approved reading leaf (the frozen split's test organ) and training on it in a 2-fold design. The
+callus split, split.json and split.lock are unchanged; leaf training uses per-fold split files `splits_leaf/fold_<k>/
+split.json` (own lock, passed with --split, guard still enforced). Every leaf scoring is logged in logs/test_access.log.
+Leaf numbers are a separate experiment: they never feed the callus final-model rule. Callus TEST still untouched.
+**04:40 LEAF RESULT** (`review/tables/leaf_report.md`, RESULTS_ALL "LEAF EXPERIMENT"): held-out leaf AP@0.5 stock 0.063,
+callus only 0.210, + IM + SAM 0.215, callus + one leaf 0.444 ± 0.003, everything in one 0.432; callus cost of callus +
+leaf -0.006 (VAL 1 + 2). Only lf_imsam_eq_s1's leaf score was still running (driver `leaf_arms.sh`, log
+runs/ncpsi_v2/leaf_arms.log); rerun `python leaf_report.py` when it lands.
+
 **02:40 STATE:** every job finished. Adit's inference on our checkpoints: VAL 1 + 2 0.441 -> 0.469 (e100_s2) and
 0.458 -> 0.483 (e200_s1, +TTA); IM + SAM not replicated; final slides 1-12 in `review/figs/presentation/`, comparison
 images in `.../comparisons/`, `review/RESULTS_ALL.md` has the team table (VAL 1 + 2 only), conclusions and

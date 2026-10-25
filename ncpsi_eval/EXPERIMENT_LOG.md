@@ -1,10 +1,12 @@
 # PSI Hackathon: approaches and experiment log
 
 Living log of what we tried, why, what happened, and the numbers. Newest status first, then the
-story in order. All scores are on **VAL** unless a row says otherwise; **TEST has never been touched**
-(`logs/test_access.log` does not exist).
+story in order. All scores are on **VAL** unless a row says otherwise; **TEST callus (5, 7, 8, 11) has never been
+touched by us**. The leaf test organ was used only in the user-approved leaf experiment (2026-10-25 03:30); every
+leaf scoring run is logged in `logs/test_access.log`.
 
-Last updated: 2026-10-25 02:40 EDT. Next session: read `HANDOFF.md` first.
+Last updated: 2026-10-25 05:45 EDT. Next session: read `HANDOFF.md` first; slides: `review/PRESENTATION_BRIEF.md`.
+(Section 1 below is the 22:50 status; later results: section 7 "Sprint" bottom entries and `review/RESULTS_ALL.md`.)
 
 ## 1. Status at a glance
 
@@ -671,6 +673,52 @@ real train crops 0.171 AP@0.5, old v4 mesh 0.681, old v4 on real masks 0.519, **
 recall (0.53 vs 0.21) and outline accuracy. Distribution distance to real (150 images, `runs_realism/c934_summary.md`):
 per image old v4 3.89, v5 0.70; per cell 1.47 vs 0.92. Visually v5 is closer but still recognisably synthetic
 (flat cell patches). The hard-case weighting did not make the set harder for stock Cellpose.
+
+**PRESENTATION PREP (2026-10-25 05:00-06:00):** `review/PRESENTATION_BRIEF.md` collects the story, every experiment,
+pitfalls, image index and contributions. `showcase_figs.py`: (models) VAL 1 + 2 overlays of stock / ours 100 + 200 ep
+(two-pass and + Adit's inference) / Adit v3 (Samarth's saved VAL predictions of `final_candidates/adit_v3`), windows
+picked from ground-truth density only; the pooled AP recomputed from these exact predictions reproduces the tables
+(e.g. ours 100 ep 0.459 / 0.424, ours 200 ep + Adit 0.519 / 0.445 on callus 1 / 2; Adit v3 callus 1 0.514); (leaf)
+4 held-out leaf_2 blocks x 6 models, logged as a leaf access; (synth) 18 TRAIN crops x 6 renderers. Each part:
+all-model grid + every pair. Adit v3 model + vendored dinov3 copied to the hack04 VM; Samarth's figures copied locally.
+
+**LEAF EXPERIMENT (user approved 2026-10-25 03:30; design fixed before any leaf pixel or score was read):**
+Question (user): teammates see ~0.14 on leaf for both stock and our callus model; can callus + leaf, or everything in
+one model, solve leaf? Data: leaf_1 (43,553 x 93,517 px) and leaf_2 (48,995 x 98,933), DAPI + PolyT, uint32 masks
+(provenance unconfirmed: possibly MERSCOPE's automatic segmentation, checked with mask_provenance.py and reported).
+Root has only 3D stacks (no 2D masks) and nodule was ruled unusable, so "everything" = callus + IM + SAM (+ leaf).
+- Protocol: the frozen callus split is unchanged. Leaf is used in a 2-fold design: fold 1 trains on leaf_1 and tests on
+  leaf_2, fold 2 the reverse, each with its own split file (`splits_leaf/fold_<k>/split.json`, own lock, `--split`).
+- Leaf eval set (`leaf_stats.py`): per leaf, 6,000 x 6,000 native blocks with >= 20% labelled pixels; 12 per leaf
+  drawn with seed 2026. Scored like the strict team evalkit (native resolution, every predicted cell counts,
+  AP = TP / (TP + FP + FN), same size bins), pooled per leaf. Each scoring run logged in logs/test_access.log.
+- Leaf scale: downsample factor so the TRAINING leaf's median cell diameter matches callus at 3x (37 px); a factor
+  sweep (2, 3, 4, 6 + that factor, plus two-pass) on existing checkpoints is reported as a diagnostic.
+- Arms (100-epoch real-only recipe, init cpsam, equal patch share per organ): L0 no training: stock cpsam_v2,
+  callus-only fr_real_e100_s0-2, callus + IM + SAM tx_imsam25_s0-2 (existing); L1 callus + leaf_k (50/50); L2 callus +
+  IM + SAM + leaf_k (25% each); L3 callus + IM + SAM (33% each, L2's control without leaf). Seed 0 first, then 1-2.
+  Each arm scored on the held-out leaf AND on callus VAL 1 + 2 / 1, 2, 6, 10 (strict), to see the cost on callus.
+- RESULT (04:40; `leaf_report.py` -> `runs_team/leaf_report.md`; scripts leaf_stats.py, leaf_eval.py, leaf_arm_job.sh,
+  leaf_arms.sh): leaf median cell 188 / 180 px vs callus 118 -> factor 5 for both leaves; 7,587 / 8,485 cells;
+  13-14% of each leaf labelled; raster_order 0.55 (not raw Cellpose ids). Held-out leaf AP@0.5, both leaves pooled,
+  two-pass 5x + 10x: stock 0.063; callus only 0.210 ± 0.004; callus + IM + SAM 0.215 ± 0.002 (75/12.5/12.5) and
+  0.209 ± 0.003 (33% each, n 2); L1 callus + leaf 0.444 ± 0.003; L2 everything in one 0.432 ± 0.005. Callus VAL 1 + 2:
+  0.440 / 0.442 / 0.438 / 0.434 / 0.433; all 4 VAL 0.475 / 0.472 / 0.463 / 0.468 / 0.460. One labelled leaf doubles
+  leaf AP (medium recall 0.14 -> 0.45, large 0.66 -> 0.93; small 0.06 unchanged) for ~-0.006 on callus; other tissues
+  don't help leaf; everything in one is slightly worse than callus + leaf. 22 leaf scoring runs in logs/test_access.log.
+  Each arm took ~15 min (train + callus eval + leaf eval) on L40S / H200 / RTX 6000 Pro.
+
+**NEW INFERENCE TECHNIQUES (2026-10-25 03:15; `infer_new.py`, `infer_f1.py`, `runs_team/sprint_new_report.md`):**
+the HANDOFF "QUEUED FOR LATER" plan, on top of Adit's multiscale + TTA, same 2 checkpoints, settings fixed before the
+run (one change made after a CPU unit test, before any GPU run: N2a score threshold 0.5 -> 0.366, because at 0.5 a
+cell seen at one scale could never pass). GPUs: 2 L40S holds + 1 L40S + 1 H200 via `new_worker*.sh` task queue.
+Δ AP@0.5 vs our model + Adit (e100 VAL 1+2 / e100 all 4 / e200 VAL 1+2 / e200 all 4): N1 shifted-grid +0.003 / +0.002 /
+-0.004 / -0.002; N2a confidence fusion -0.010 / -0.008 / -0.004 / -0.002; N2b confident small 2x -0.007 / -0.005 /
+-0.002 / -0.003 (N2c all small 2x identical); N3 cross-scale split +0.003 / +0.000 / +0.003 / -0.001; N4a/b flow fusion
+-0.06 / -0.05 / -0.06 / -0.04 (large recall 0.95 -> 0.64); N4c -0.001 / -0.001 / -0.000 / -0.000; N5 PolyT-model cells
+-0.005 / -0.004 / +0.001 / -0.001; C1 shift + small -0.004 / -0.002 / -0.007 / -0.005; N6 + native 1x small cells
+-0.015 / - / -0.009 / - (VAL 6/10 dropped early: low value). Verdict: no technique beats Adit's inference beyond noise;
+small cells are a model limit (the 2x and 1x passes don't detect them), not an inference one. Inference engineering stops.
 
 **INFERENCE ENGINEERING + LAST ARMS (2026-10-25 02:40; `review/RESULTS_ALL.md`, `runs_team/sprint_ms_report.md`):**
 Adit's multiscale/TTA/CLAHE pipeline ported to our 2-channel cpsam checkpoints (`infer_ms.py`, no retraining, team

@@ -1,5 +1,12 @@
 # Sprint review package (synthetic-data sprint, 2026-10-24)
 
+**For the presentation start with `PRESENTATION_BRIEF.md`** (story, every experiment with numbers, pitfalls, image
+index, contributions, cheat sheet). All results in one place: `RESULTS_ALL.md`. New figure sets (2026-10-25):
+`figs/showcase/models_callus_val12/` (stock / ours / ours + Adit's inference / Adit v3 on VAL 1 + 2, grid + every pair
++ whole samples), `figs/showcase/leaf_heldout/` (held-out leaf models), `figs/showcase/synthetic_renderers/` (real /
+old v4 / new v5 variants on the same masks, grid + every pair, all 18 TRAIN crops). Samarth's figures:
+`../../../samarth/` (= `PSI_Hackathon/samarth/`). Tables: `tables/sprint_new_report.md` (new inference techniques), `tables/leaf_report.md` (leaf).
+
 Local copy of the Hazel outputs, refreshed every 10 min. Results table: `tables/sprint_report.md`
 (rebuilt from Hazel by `sprint_report.py`). Full write-up: `../EXPERIMENT_LOG.md`, section 7 "Sprint".
 

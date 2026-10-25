@@ -62,6 +62,52 @@ reliable part is the multiscale merge (+0.014 / +0.028); TTA/CLAHE are mixed. Fu
 **Extra real tissue, callus + 25% IM + SAM, 3 seeds (paired vs callus-only):** all 4 VAL +0.005 / +0.001 / -0.015
 (mean -0.003); VAL 1 + 2 +0.005 / +0.011 / -0.010 (mean +0.002 ± 0.011). Not replicated: no gain from extra real tissue.
 
+## NEW INFERENCE TECHNIQUES on top of Adit's inference (no retraining; 2026-10-25 03:15)
+`infer_new.py` + `infer_f1.py`, settings fixed before the run, strict team evalkit, same two checkpoints, one run each.
+VAL 1 + 2 AP@0.5 (Δ vs our model + Adit's inference in brackets); full tables with AP@0.75, precision, recall by size,
+FP, runtime and per sample: `tables/sprint_new_report.md`.
+| Inference | e100_s2 | e200_s1 | e100_s2 all 4 VAL | e200_s1 all 4 VAL |
+|---|---|---|---|---|
+| baseline: stock cpsam_v2, team two-pass | 0.186 | 0.186 | 0.224 | 0.224 |
+| our model, team two-pass | 0.442 | 0.458 | 0.478 | 0.476 |
+| **our model + Adit's inference (ms + TTA)** | **0.464** | **0.483** | **0.490** | **0.491** |
+| N1 shifted-grid flows | 0.466 (+0.003) | 0.479 (-0.004) | 0.492 (+0.002) | 0.489 (-0.002) |
+| N2a confidence-aware fusion | 0.454 (-0.010) | 0.479 (-0.004) | 0.482 (-0.008) | 0.489 (-0.002) |
+| N2b + confident small 2x cells | 0.456 (-0.007) | 0.481 (-0.002) | 0.486 (-0.005) | 0.488 (-0.003) |
+| N3 cross-scale split of merged cells | 0.466 (+0.003) | 0.485 (+0.003) | 0.490 (+0.000) | 0.490 (-0.001) |
+| N4a/b flow fusion across scales | 0.401 (-0.062) | 0.423 (-0.060) | 0.443 (-0.047) | 0.453 (-0.038) |
+| N4c Adit + fused-flow cells | 0.462 (-0.001) | 0.482 (-0.000) | 0.489 (-0.001) | 0.491 (-0.000) |
+| N5 Adit + PolyT-model cells | 0.459 (-0.005) | 0.484 (+0.001) | 0.486 (-0.004) | 0.490 (-0.001) |
+| C1 shifted-grid + confident small | 0.460 (-0.004) | 0.476 (-0.007) | 0.489 (-0.002) | 0.486 (-0.005) |
+| N6 Adit + small cells from a native 1x pass | 0.448 (-0.015) | 0.473 (-0.009) | not run | not run |
+Verdict: nothing beats Adit's inference beyond noise (best: N3 +0.001 mean, 3/4 up). Flow fusion breaks large cells
+(large recall 0.95 -> 0.64). Small cells are a model limit, not an inference one: admitting every small 2x cell
+changed nothing (N2c = N2b) and a native 1x pass finds few (small recall +0.01 to +0.03, FP +40 to +100). Keep Adit's
+inference as is; stop inference engineering here.
+
+## LEAF EXPERIMENT: callus + leaf, and everything in one (user-approved use of the leaf test organ; 2026-10-25 04:40)
+Design fixed before any leaf score (EXPERIMENT_LOG "LEAF EXPERIMENT"): 2-fold over the 2 labelled leaves (train on
+one, score the other), 12 fixed 6,000 px blocks per leaf (>= 20% labelled, seed 2026), strict team-evalkit scoring,
+100-epoch real-only recipe, equal patch share per organ, 3 seeds. Leaf cells: median diameter 180-188 px (callus 118),
+so the leaf-matched factor is 5; only 13-14% of each leaf is labelled; ids are in drawing order (raster_order 0.55),
+i.e. not raw Cellpose output. Callus TEST untouched; the callus final-model rule is unaffected. Full tables:
+`tables/leaf_report.md`.
+| Arm | held-out leaf AP@0.5 (both leaves) | AP@0.75 | precision | recall | recall S / M / L | callus VAL 1 + 2 | callus all 4 VAL |
+|---|---|---|---|---|---|---|---|
+| baseline: stock cpsam_v2 | 0.063 | 0.038 | 0.20 | 0.08 | 0.05 / 0.07 / 0.17 | 0.186 | 0.224 |
+| callus only (our model) | 0.210 ± 0.004 | 0.103 | 0.75 | 0.23 | 0.07 / 0.14 / 0.66 | 0.440 ± 0.001 | 0.475 ± 0.003 |
+| callus + IM + SAM (no leaf, 75/12.5/12.5) | 0.215 ± 0.002 | 0.096 | 0.77 | 0.23 | 0.06 / 0.14 / 0.70 | 0.442 ± 0.010 | 0.472 ± 0.008 |
+| L3 callus + IM + SAM (no leaf, 33% each) | 0.209 ± 0.003 (n 2) | 0.105 | 0.80 | 0.22 | 0.03 / 0.14 / 0.69 | 0.438 ± 0.003 | 0.463 ± 0.004 |
+| **L1 callus + one leaf (50/50)** | **0.444 ± 0.003** | 0.256 | 0.86 | 0.48 | 0.06 / 0.45 / 0.93 | 0.434 ± 0.005 | 0.468 ± 0.004 |
+| L2 everything in one (callus + IM + SAM + leaf, 25% each) | 0.432 ± 0.005 | 0.244 | 0.85 | 0.47 | 0.06 / 0.44 / 0.91 | 0.433 ± 0.011 | 0.460 ± 0.004 |
+Headline mode: two-pass at the leaf-matched factor (5x + 10x); the callus protocol (3x + 6x) gives the same ranking
+(0.223 / 0.232 / 0.232 / 0.429 / 0.408). Conclusions: (1) our callus model already transfers to leaf (0.21 vs stock
+0.06); (2) other tissues do not help leaf (+0.005 / -0.001); (3) ONE labelled leaf specimen doubles held-out leaf AP
+(0.210 -> 0.444, 3/3 seeds x 2 folds; medium recall 0.14 -> 0.45, large 0.66 -> 0.93) at a small callus cost (-0.006
+VAL 1 + 2, -0.007 all 4 VAL, ~1-2 sd); (4) everything in one is slightly worse than callus + leaf on both leaf (-0.012)
+and callus (-0.008 all 4 VAL). Small leaf cells stay unsolved (recall 0.06). Caveats: 2 leaf specimens only; leaf is
+no longer a sealed test organ (22 logged leaf scoring runs); masks cover 13-14% of the tissue.
+
 ## SCIENTIFIC CONCLUSIONS
 1. Fine-tuning Cellpose-SAM on 3 hand-labelled callus specimens triples stock performance on unseen tissue
    (0.150 -> 0.458 ± 0.005 AP@0.5, VAL 1 + 2, 3 seeds); training longer than 200 epochs overfits the 18 crops.
