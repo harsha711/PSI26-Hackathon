@@ -1,5 +1,5 @@
 # Team 4 live notes
-_Last updated: Sat Oct 24, 2:18 pm EDT_
+_Last updated: Sat Oct 24, 9:17 pm EDT_
 
 Plain-language notes for Harsha. Written by the scribe agent until 10:07 pm; since then kept up by the main agent.
 All times are EDT (the VM clock is UTC, which is 4 hours ahead).
@@ -8,27 +8,26 @@ All times are EDT (the VM clock is UTC, which is 4 hours ahead).
 We fine-tune Cellpose-SAM on them and aim to segment real callus images better than stock Cellpose.
 Judging: 50-point rubric at 11:30 am Sunday, presentation at 1 pm.
 
-## Right now (12:45 pm Sat)
-- **Association ablation (added 1:22 pm):** fixed tissue-edge cue adjustment improved matched-mask DEV DAPI edge contrast;
-  `synth_v3edge_plus_real_both` is queued on Brev lane A behind old-geometry seed 2. It is exploratory and cannot change
-  the frozen final-test selection rule. Details and limitations in the 1:22 pm Timeline entry.
-- **VM:** cal_then_real_both_s1 (started 12:12, done ~12:56 pm) → cal_then_real_both_s2 (~1:45 pm), window `train`,
-  `scripts/arms_v3.txt`. After that the VM GPU stays free for the final test. Live: `ssh hack04 'cat ~/psi_work/STATUS.md'`.
-- **Brev A100 (`rolling-emerald-constrictor`; Harsha: never idle; AGENTS.md "Brev A100"):**
-  - laneA: real_only_both_s1b (since 12:40) → synth_v3_plus_real_both_s2.
-  - laneB: v2b_then_real_both (since 12:18) → synth_v2b_plus_real_both_s1 → synth_v3_only_both.
-  - laneC: synth_v3g2_plus_real_both seed 0 (since 12:20) → seeds 1, 2 → synth_v3g2_only_both → synth_v3ra_plus_real_both.
-  - `genD`: the generator's full check (since 12:20, ~1 pm), then lane D in the same shell: synth_v3_plus_real_both_s1 →
-    synth_cal_plus_real_both_e60.
-  - `auto`: two-pass merge + `STATUS.md` on Brev.
-  - Check: `ssh rolling-emerald-constrictor 'grep -a -E "START|VAL|Killed" ~/psi_work/logs/q_lane*.log'`.
-  - Lanes A and B run dry ~2:10 pm and lane D ~2:40 pm (estimates). Proposed additions (12:25 pm, waiting for Harsha's OK,
-    to append ~1:30 pm): pretraining ablation naive / v3 / pix2pix on identical masks, v3g2_then_real_both, seeds 3–4 of
-    the headline pair.
-- **Decision points (estimates):** two-stage vs real-only, 3 paired seeds ~1:45 pm; old vs new geometry, 3 paired seeds
-  ~2:20–2:40 pm; then freeze by the selection rule (Decisions), open Adit's test numbers, final test on the VM (~1 h).
-- **Best so far:** cal_then_real_both 0.438 / two-pass 0.450 (seed 0 only); real_only_both seeds 0.402–0.406.
-  Mixing synthetic into real training has not beaten real-only (0.335–0.380).
+## Right now (7:10 pm Sat)
+- **Final candidate handoff (2:59 pm):** Harsha specified Drive delivery and no Hazel work. Seed-0
+  `cal_then_real_both` is staged locally at `submission_staging/psi_hackathon/final_candidates/team4_cal_then_real_both_s0/`
+  with checkpoint, card, VAL outputs, and scorer/merge scripts. The checkpoint MD5 matches the VM copy; card and JSON
+  values were checked (strict VAL 1+2 two-pass AP@0.5 0.4498, AP@0.75 0.2191; area threshold 50k). Uploaded by Harsha
+  by hand at 4:11 pm (Drive bullet below). No Hazel work was done. The 7:09 pm freeze (Decisions) keeps this candidate.
+- **Association ablation (updated 2:47 pm):** fixed tissue-edge cue adjustment improved matched-mask DEV DAPI edge
+  *group means* but missed crop-level variability. Paired 3x AP@0.5 gains are only +0.010 and +0.001 for seeds 0 and 1,
+  within noise; no established segmentation benefit. No further Brev training outside the GPU-aware queues. The seed-1
+  extra run caused a fifth-job OOM collision at 2:24 pm; details in the 2:47 and 2:35 Timeline entries.
+- **Frozen 7:09 pm** (Decisions): cal_then_real_both by the 11:31 am rule; test list and thresholds recorded there.
+- **Drive:** Harsha uploaded `team4_cal_then_real_both_s0` by hand at 4:11 pm (Timeline 4:11); seed 0 is the best of 5 seeds.
+- **VM: final test complete** 9:15 pm (Timeline 9:17). Test: stock 0.212, synthetic-only 0.31–0.35, real-only 0.424, two-stage 0.427 (5-seed means).
+- **Brev A100:** lanes F1–F4 since 6:49 pm (10 extra-seed runs, ~8:15 pm; Timeline 6:50). Earlier queues all done.
+  Check: `ssh rolling-emerald-constrictor 'grep -a -E "START|VAL|Killed" ~/psi_work/logs/q_lane*.log'`.
+- **Frontend:** private Site and local changes, Timeline 4:27–6:31 pm; new minimal version `frontend/minimal/` (7:00 pm), local only.
+- **Best so far:** cal_then_real_both two-pass 0.420 (5 seeds) vs real_only_both 0.402, paired gain +0.018 ± 0.017
+  (positive on 4/5, p ≈ 0.08). One real sample instead of three: +0.013 (3/3). Every synthetic pretraining set helped at
+  seed 0 (+0.010 to +0.038); differences between sets are within seed noise. Mixing synthetic into real training never
+  beat real-only.
 
 ## Results so far (validation: callus 1+2)
 | Run | AP@0.5 | AP@0.75 | Recall small | Recall medium | Recall large |
@@ -62,6 +61,12 @@ Judging: 50-point rubric at 11:30 am Sunday, presentation at 1 pm.
 | v2b_then_real_both (uncalibrated synthetic pretraining → same real crops), 3x, seed 0 | 0.412 | 0.199 | 0.14 | 0.49 | 0.77 |
 | real_only_both_e60 (60 epochs: same updates as the two-stage recipe), 3x | 0.400 | 0.205 | 0.12 | 0.45 | 0.78 |
 | cal_plus_real_both_rf80m (80% real, 3,000 real draws), 3x | 0.380 | 0.187 | 0.12 | 0.46 | 0.77 |
+| synth_v3ra_plus_real_both (v3 on warped DEV masks + real, seed 0), 3x | 0.377 | 0.176 | 0.10 | 0.46 | 0.77 |
+| real_only_both_s3 (seed 3, A100), 3x | 0.366 | 0.193 | 0.07 | 0.41 | 0.79 |
+| cal_then_real_both_s3 (seed 3, A100), 3x | 0.387 | 0.198 | 0.09 | 0.44 | 0.77 |
+| calg2_then_real_both_s2 (calibrated look on new geometry → real, seed 2), 3x | 0.397 | 0.202 | 0.10 | 0.46 | 0.80 |
+| v3g2_then_real_both (renderer v3 on new geometry → real, seed 0), 3x | 0.416 | 0.209 | 0.14 | 0.48 | 0.77 |
+| **v3halo_only_both (renderer v3 + tissue-surround fix, no real crops, VM), 3x** | **0.281** | 0.097 | 0.09 | 0.39 | 0.72 |
 
 Two-pass (3x + 6x, best area threshold): **cal_then_real_both 0.450 (seed 0, ≥ 50k)**, real_only_polyt_5smp 0.419,
 real_only_both 0.415, real_only_both_brev 0.412, real_only_both_5smp 0.408, synth_v3_plus_real_both 0.372, real_only_polyt 0.399,
@@ -93,6 +98,430 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
     All four were killed for lack of RAM (see Timeline 10:18 pm – 12:20 am); no results from those attempts.
 
 ## Timeline (newest first)
+- **12:10 am** Bonus work closed (Harsha: done; tip improvements not pursued). Landmark servers and laptop tunnels
+  stopped; no processes of ours left on hack09 (tmux `psi` has only `main`) or awsbig (tmux server killed). Clicks kept in
+  `hack09:~/align_work/landmarks{,2}/`. Code in `pipeline/align_*.py` not committed or pushed.
+- **12:08 am** Bonus **un-squash** (`pipeline/align_unsquash.py`; mean trace-normalized cell-shape tensor over sections in
+  the image frame, masks only): align-2 factor 1.0507 along 164.5 deg (image frame); split-half fit odd->test even 164.2
+  deg / 1.051, held-out anisotropy 1.0505 -> 1.0012; fit even->test odd 164.8 / 1.0505, 1.051 -> 1.0012. align-1 1.0153,
+  direction consistency 0.12 -> not applied (stage removed). Correction: I earlier called align-2's distortion "blade
+  compression"; blade compression is fixed in the tissue frame, this is fixed in the image frame, so cause is more likely
+  mounting/imaging (inference; not along a pixel axis). Stage `rigid_qc_unsquash` (det 1.0507): Dice 0.875 -> 0.874, wall
+  NCC 0.546 -> 0.547, landmarks 17.9 -> 18.8 um (= the 5% stretch). Offered as a shape-corrected stack; alignment unchanged.
+  Write-up updated.
+- **12:05 am** Bonus **write-up built** (local only, real images): `LOCALONLY_bonus/bonus_summary.html` (10 MB,
+  self-contained; built by `LOCALONLY_bonus/make_summary.py`), figures in `LOCALONLY_bonus/figs/` (side views, flip GIFs,
+  montage, s41 defect figure, rotation plot) and number-only charts from `pipeline/align_results_plot.py`
+  (`landmark_errors.png`, `robustness.png`). Added `LOCALONLY*` to `.gitignore` (it was not covered before; verified
+  with git check-ignore). Cell-shape check: align-2 cells elongated ~6.5% along a direction consistent in the slide frame
+  (circular consistency 0.77 vs 0.23 in the aligned frame) = likely sectioning compression; align-1 elongation ~18% follows
+  the organ axis (0.99 aligned frame vs 0.12 slide frame) = anatomy. Next: align-2 un-squash correction.
+- **11:58 pm** Bonus **final stage = `rigid_qc`** (pose graph, input QC excludes align-1 s41; chosen a priori, not from
+  landmarks). QC rule (cell count > 2x neighbour median) flags only s41 (31,079 vs 10,225). New bridging pairs 39-42,
+  40-43 register strongly (score 0.945, ECC 0.986); align-1 median pair residual 2.3 -> 1.33 um. Second blinded landmark
+  set (`landmarks2`, multi-piece sections, 7 tasks, 36 matched points; repeat noise 13.9 um): on 41-42 every aligned stage
+  was 517-603 um off (locked onto the wrong copy) vs 12 um for a rigid fit to the clicks = confirms the defect.
+  Scored without s41 (all stages on the same sections), none / centre / rigid_qc / rigid_chain_qc, median um:
+  landmarks set 1: align-1 121.5 / 51.9 / **15.3** / 15.3 (n=38; within 5 cells 0.05 / 0.42 / 0.92 / 0.92);
+  align-2 113.2 / 86.0 / **17.9** / 17.0 (n=11). Set 2 (multi-piece tips): align-1 86.0 / 190.9 / **24.7** / 20.1 (n=15;
+  rigid-fit-to-clicks bound RMS 49.7 vs ours 69.8); align-2 189.3 / 90.7 / **26.5** / 20.0 (n=10). Chaining is slightly
+  better at the tips (within noise at these n); the pose graph stays primary (designed a priori for global drift).
+  **Piecewise refinement not adopted**: set 2 mixed (align-1 1-2: 5.7 vs 16.4 um, 4-5: 20.8 vs 26.9; align-2 3-4: 58.9 vs
+  24.6 worse) and held-out wall NCC slightly worse on align-1 -> reported as tried and rejected; no post-hoc tuning on
+  landmarks. Final figures rendered (`out/{sample}/side_views_none_centre_rigid_qc.png`, overlays, flip.gif, stack.tif).
+- **11:49 pm** Bonus data finding (Harsha, by eye while clicking landmarks2): **align-1 section 41's image contains
+  several copies of the organ** (other sections captured in the same image). Explains its 31,079 cells (~3x neighbours)
+  and the worst pose-graph residuals (39-41 538 um, 40-42 472 um). Plan: input-QC rule (cell count > 2x the median of
+  its neighbours -> flag), exclude 41 from the stack like the missing 31/33, report as a data issue.
+- **11:42 pm** Bonus: **large scramble test** (awsbig, 32 cores; cache rebuilt there from its own /srv data, verified
+  identical to hack09 on all 16 align-2 sections). align-1 n=96: recovered within 1 cell 92/96 (95% CI 0.90-0.98), median
+  0.16 um; mirror sensitivity 47/48, specificity 47/48 (only pair 83-84 ambiguous). align-2 n=96 (only 15 distinct
+  pairs, so not independent): recovered 81/96, mirror sens 37/48, spec 44/48; every failure on pairs 1-2, 2-3, 3-4
+  (fragmented tip sections). Summary `awsbig:~/align_work/out/perturb_summary.json`.
+  **Piecewise refinement** (`pipeline/align_piecewise.py`, Harsha OK ~11:40 pm): per-piece bounded ECC vs mean of aligned
+  neighbours (mask fields only); accepted 23/49 pieces (align-1), 8/27 (align-2), mostly 3-25 um shifts; align-2 s3 head
+  piece rejected (fit made it worse). Held-out cell-wall NCC (3-cell scale) on pairs touching corrected sections, rigid
+  vs piecewise: align-1 (15 pairs) 0.723 vs 0.696 (1-cell 0.445 vs 0.391) = slightly WORSE; align-2 (6 pairs) 0.082 vs
+  0.222 but noisy (none 0.437, rigid_chain 0.328; tiny overlaps). Not adopted so far; decisive test = second blinded
+  landmark set on multi-piece pairs (`landmarks2`, port 8766, 6 pairs + 1 repeat, seed 2027), pending Harsha's clicks.
+  Also noted: rigid_chain is marginally better than the pose graph on neighbour landmarks (15.3 vs 15.6 um align-1),
+  expected since chaining optimizes consecutive pairs; the pose graph trades that for global consistency.
+- **10:58 pm** Bonus **align-1 rigid result** (86 sections, 169 pairs, median pair residual 2.3 um; worst 40-42 472 um,
+  2-4 277, 61-63 235, 30-34 170, 32-35 99 = anomalous s41/s63, fragmented early sections, and the 31/33 gaps). Eval,
+  none / centre / rigid / rigid_chain: landmarks (6 pairs, 38 points) median 121.5 / 51.9 / **16.9** / 15.3 um (1.75 cells),
+  RMS 131.8 / 67.6 / **30.9** / 30.3 um, within 5 cells 0.05 / 0.42 / **0.92** / 0.92; least-squares rigid fit to the
+  clicks (RMS bound) 25.5 um. Click-noise floor from the 2 repeats: 10.7 and 101 um (second: likely lobe mix-up).
+  Tissue Dice 0.718 / 0.837 / 0.943; cell-wall NCC (3-cell scale, not used by registration) 0.451 / 0.651 / **0.799**.
+  Cycle (raw pairs) median 3.3 um. **Mirror rule problem:** the ECC-only rule flipped s3 and s41 (irregular sections)
+  and gave false flips in perturbation tests (3-4, 63-64); align-1 perturbation 5/8 (83-84 mirror missed).
+  Real align-1 pairs: ECC favours mirror in 12/169 (all near irregular sections), coarse score in 5, both in 1.
+  **New rule "both"** (mirror must win on ECC AND coarse score; chosen from perturbations only): over existing
+  perturbations 9/12 mirrors caught, 0/16 false flips. Re-solving both samples + re-running tests (tmux `both`).
+- **10:49 pm** Bonus **landmarks clicked by Harsha** (10 tasks: 8 pairs + 2 repeats; 49 matched points in the 8 main
+  pairs, 0 no-match; one incomplete point ignored). Harsha had not seen any alignment output while clicking. align-2
+  (2 pairs, 11 points), none / centre / rigid / rigid_chain: median 113.2 / 86.0 / **17.9** / 17.0 um (12.4 / 9.4 /
+  **1.95** / 1.85 cells of 9.2 um); within 2 cells 0.00 / 0.09 / **0.55** / 0.55; RMS 128 / 92 / 69 / 70 um; least-squares
+  rigid fit to the clicks themselves (RMS lower bound for any rigid alignment) RMS 57.9 um. In each pair 1-2 clicks sit
+  110-150 um off while the rest agree within ~1-2 cells; likely off-by-one-lobe clicks on the repetitive lobes
+  (inference: error ~ one lobe spacing) or real change. Eval fix: the "oracle" is an RMS bound, not a median bound
+  (first report compared medians, which looked impossible); now reports RMS, within-2/5-cells too.
+  Detached tissue pieces (>2% of tissue) found in align-1 1-11, 22, 41, 63 and align-2 1-6 (series ends): they misalign
+  under one rigid transform (align-2 2/3 head piece); candidate piecewise refinement after the cut line.
+- **10:34 pm** Bonus **mirror rule changed (tuned on perturbations only, not landmarks)**: the coarse score margin
+  missed 10/10 mirrored perturbations on align-2 (bilaterally symmetric organ; margins of mirrored and normal pairs
+  overlap, -0.12..+0.13). The display-level ECC gap (ECC mirror - ECC normal) favoured "normal" in 26/29 real pairs
+  (+0.03..+0.06; exceptions only small early sections). New rule: mirror evidence = ECC gap, threshold 0. Perturbation
+  test (align-2, seed 11): 10/10 mirrored and 10/10 unmirrored called correctly; all 20 recovered within 1 cell (median
+  0.1 um, max 5.0 um). align-1 registration ~15 s/pair (started ~10:24 pm; evals running in parallel);
+  39/169 pairs at 10:33 pm.
+- **10:26 pm** Bonus **align-2 rigid result** (16 sections, 29 pairs, ~10 s/pair): no flips; neighbour rotations a steady
+  4.5 deg (skip pairs ~9.5 deg, consistent), ~70 deg total. Eval (`out/align-2/eval/metrics.json`), median over 15
+  neighbour pairs, none / centre / rigid: tissue Dice (optimized) 0.649 / 0.759 / **0.875**; cell-wall NCC at 3-cell scale
+  (not used by registration; supporting only) 0.442 / 0.451 / **0.546**, at 1-cell 0.314 / 0.262 / 0.461. Raw stack not
+  pre-aligned. Cycle (raw pairs) median 4.0 um, max 222 um (small early sections). Perturbation recovery 5/6 within
+  0.2-5 um; the one mirrored perturbation was MISSED (322 um): mirror discrimination weak on align-2 (normal pairs show
+  mirror margins up to +0.12). Running 10 all-mirror perturbations to measure it. Figures (`align_figs.py`, agent-built,
+  selftest IoU 0.9994): mean projection sharp single organ after rigid vs smeared before; overlays mostly white.
+  Cache complete 102/102 (anomalies: align-1 s41 31,079 cells vs ~10k neighbours; s63 1,239 vs ~8.6k). align-1
+  registration running (tmux `reg1`); neighbour rotations 0-3 deg, mirror margins -0.10 to -0.19. Landmark page live
+  (tmux `lmserver`, laptop tunnel localhost:8765); 10 tasks drawn with seed 2026 (6 align-1, 2 align-2, 2 repeats).
+- **10:20 pm** Bonus: Harsha said "go" (~10:10 pm). hack09 `~/align_work/` + tmux `psi`; venv `~/venvs/align` (numpy, scipy,
+  scikit-image, opencv 5.0, matplotlib, imageio, tifffile). `pipeline/align_cache.py` (per-section cache: display image
+  ~1.7 um/px, tissue, labels, ~6.8 um/px fields, per-cell area/centroid/shape tensor; 2 shards, ~31 s and 1.3 GB per large
+  align-1 section). `pipeline/align_register.py` (2-degree x mirror coarse search on mask fields + FFT shift, ECC
+  refinement on a mask-derived display field, discrete parity rule, pose-graph least squares). **Fake-stack test PASS**
+  (align-2 s8, 6 fakes with random rotations/shifts and one mirror: pair errors <= 0.08 um, global max 0.06 um, mirror
+  found correctly; identical content, so this verifies conventions only; 91 s, 0.6 GB). Real align-2 run started (tmux
+  `reg2`). `pipeline/landmark_server.py` written (blinded clicking page, 127.0.0.1 only via ssh tunnel). Figure script
+  `pipeline/align_figs.py` delegated to an agent (stack.tif, side views, GIF, overlays, angle plot). hack04 busy (teammate);
+  laptop not used for data (raw data stays on VMs).
+- **10:06 pm** Bonus plan **v3** (`pipeline/BONUS_ALIGN_PLAN.md`, top section) after two more independent reviews (fresh
+  agent + Codex), which agreed: cut B-spline, pretrained judges, frontend; simpler OpenCV/scipy stack; mirror as a separate
+  discrete decision (default off); fake-stack convention test first; landmarks = main accuracy evidence (clicked first);
+  perturbation recovery = robustness only; cell-wall NCC not independent; physical checks (cell area, shape tensor) against
+  over-alignment. Cut line ~3:30-4 am. Awaiting Harsha's OK.
+- **9:53 pm** **Bonus track = serial-section alignment** (organizer README on hack09, `/srv/hackathon-data/_bonus/`):
+  align-1 (86 sections, 31/33 missing, uint16, 0.2125 um/px, canvases 1.5k-12k px) and align-2 (16 sections, one 7834x4917
+  canvas, dim uint8, 0.346 um/px); cell-wall images plus full masks; no ground truth. `ssh hack09` set up 9:45 pm (same user
+  and key as hack04; teammates also on it; venv `~/venvs/align` with numpy/tifffile only). Plan written, reviewed by an
+  independent agent, revised: `pipeline/BONUS_ALIGN_PLAN.md` (v2: register on mask-derived fields at ~7 um/px, top-K pose
+  and mirror search vs k-1/k-2, pose-graph least squares instead of chaining, affine then optional B-spline kept only if
+  leave-one-out improves; evaluation by perturbation recovery, held-out cell-wall NCC, leave-one-out, blinded landmarks).
+  Waiting for Harsha's OK; nothing run beyond read-only probes. Harsha: teammates are on the main rubric.
+- **9:39 pm** **Brev shut down** (Harsha: "you can stop brev"). `brev ls` already showed `DELETING` when checked, then no
+  instances. A last-minute tar of Brev logs/JSONs failed (connection closed mid-delete; empty file removed). Lost: Brev
+  logs and models not already copied. Kept: 135 summary/merge JSONs already on the laptop, every test model on the VM, all
+  results in this file. Organizers gave a new VM: `https://hack09.cals.ncsu.edu:8443` (Amazon DCV remote desktop, HTTP 200;
+  SSH port 22 also open). No SSH user/key for it yet, so nothing has been run there.
+- **9:17 pm** **FINAL TEST COMPLETE** (VM, finished 9:15 pm; 0 Traceback / Killed; tmux window `test` closed; outputs
+  `runs_test/*_summary.json`, `runs_test/merge_*.json`, log `logs/final_test.log`). TEST 5, 7, 8, 11 pooled, two-pass
+  AP@0.5 at the frozen thresholds:
+  - stock Cellpose-SAM (PolyT+DAPI): **0.212**.
+  - **synthetic only** (no real crops): synth_cal_only_both **0.308**, p2p_only_both **0.354**: +0.10 to +0.14 over stock.
+  - real_only_both, 5 seeds: 0.432, 0.423, 0.440, 0.417, 0.411 (mean **0.424**).
+  - cal_then_real_both, 5 seeds: 0.441, 0.428, 0.437, 0.426, 0.403 (mean **0.427**).
+  - **Paired test differences: +0.009, +0.005, −0.003, +0.009, −0.008; mean +0.002, 3/5 positive.** On validation the
+    same seeds gave +0.038, +0.031, +0.003, +0.020, −0.002 (mean +0.018). **The two-stage gain does not hold on test:**
+    pretraining then real-tuning ties real-only. Fine-tuning about doubles stock (0.42–0.43 vs 0.21).
+  - Submitted seed 0: 0.441 on test (0.450 on validation).
+- **8:48 pm** **Final test, partial (10 of 12 models scored, 0 errors; frozen thresholds from the 7:09 pm freeze).**
+  TEST 5, 7, 8, 11 pooled, two-pass AP@0.5 / AP@0.75 (3x AP@0.5):
+  - stock Cellpose-SAM, PolyT+DAPI: **0.212** / 0.094 (0.188).
+  - cal_then_real_both s0–s4: 0.441, 0.428, 0.437, 0.426, 0.403 (mean of 5: 0.427); AP@0.75 0.212–0.220 (s4 0.197).
+  - real_only_both s0–s3: 0.432, 0.423, 0.440, 0.417; s4 running.
+  - **Paired test differences (cal − real), seeds 0–3: +0.009, +0.005, −0.003, +0.009 (mean +0.005, 3/4 positive)**, vs
+    +0.038, +0.031, +0.003, +0.020 on validation. The gain shrinks to about a quarter on test. Both recipes about double
+    stock (0.43 vs 0.21). Recall S/M/L: cal s0 0.31 / 0.54 / 0.90 vs stock 0.18 / 0.25 / 0.44.
+  - Remaining: real_only_both_s4 (started 8:47 pm), synth_cal_only_both, p2p_only_both; done ~9:15 pm (estimate).
+- **7:53 pm** **Extra seeds done (Brev lanes F1–F4, all 10 with summary.json, 0 Killed / failed). Laptop suspending;
+  the VM test (tmux `test`, at cal_then_real_both_s3 at 7:50 pm, 0 errors) and Brev need no laptop.**
+  - **Headline pair, seeds 5–7 (two-pass): +0.031 (0.424 vs 0.393), +0.038 (0.451 vs 0.413), +0.025 (0.436 vs 0.411).**
+    **8 seeds: +0.038, +0.031, +0.003, +0.020, −0.002, +0.031, +0.038, +0.025; mean +0.023 (SD 0.015), 7/8 positive;
+    paired t ≈ 4.3 on 7 df, p ≈ 0.004 (by hand).** Means: cal_then_real_both 0.425, real_only_both 0.402.
+  - Appearance check, paired with real-only seeds 1–2 (two-pass): naive_then_real +0.030, −0.016; v3_then_real +0.023,
+    +0.003. Over seeds 0–2: naive +0.009, v3 +0.018, calibrated +0.024 (mean paired gains). Ordering fits "more realistic
+    pretraining helps more", but the spread overlaps (inference; 3 seeds each).
+  - Brev is idle again and its disk is 95% full (5 GB free); nothing queued.
+- **7:10 pm** **Final test started on the VM** (tmux window `test`, log `logs/final_test.log`), after the freeze entry in
+  Decisions (7:09 pm). 12 models + stock two-channel, ~10 min each (~2 h; estimate). Models copied from Brev with md5
+  checks at both hops (cal_then_real_both_s3/s4, real_only_both_s3/s4, p2p_only_both). VM available RAM 9.0 GB at start.
+- **7:00 pm** **New minimal frontend built locally** (`frontend/minimal/`, preview `python3 -m http.server` from that
+  folder). Harsha: the current site feels like "everything is everywhere". Evaluation: the old page opens with an
+  8-image choice before any explanation, has three navigation systems at once, uses an illustrative hexagon volume that
+  then needs warnings, and puts caveats beside every visual. New page: one example through five chapters (problem →
+  real 3D cells cut into a mask → PolyT/DAPI → two-stage training → validation result), the real exported mesh cells
+  (no illustrative volume), one control per chapter, caveats in one closing note; light/dark and phone layouts checked by
+  headless screenshots. Reuses the old assets; `frontend/minimal/assets/mesh/` added to `.gitignore` (organizer-derived).
+  Not deployed (the private Site deploys from the other session's tooling).
+- **6:50 pm** **Extra seeds launched on Brev; final test being prepared (Harsha: "go ahead", ~6:47 pm, after agreeing more
+  training will not improve the model, only firm up the evidence).**
+  - Brev gated lanes F1–F4 (`scripts/arms_brev_f{1..4}.txt`, `run_chain_gpuwait.sh`, logs `logs/q_laneF*.log`; md5s match
+    laptop `pipeline/`): headline pair seeds 5–7 (real_only_both_s5–7, cal_then_real_both_s5–7) and the appearance check
+    naive_then_real_both_s1–2, v3_then_real_both_s1–2 (partners: real_only_both_s1b, _s2). 10 runs, all four lanes
+    started 6:49 pm, done ~8:15 pm (estimate); ~12 GB of the 17 GB free disk.
+  - These seeds are reporting evidence only; they do not change the submitted model or the test list.
+  - Copying cal_then_real_both_s3/s4 and real_only_both_s3/s4 to the VM (laptop hop, md5 checked) for the final test.
+- **6:43 pm** **Label-efficiency results (Brev lanes E1–E3; all six done by 4:44 pm, logged now).** All have
+  summary.json, n_train = 33 (`real_dev:9@f3: 33`), 0 Killed. **Brev has been idle since 4:44 pm; the VM GPU since 4:11 pm.**
+  - Fine-tune on DEV sample 9 only (33 crops); two-pass AP@0.5 (3x in brackets), real-only vs pretrained, same draws:
+    - seed 0: 0.406 (0.397) vs 0.411 (0.406): **+0.006**
+    - seed 1: 0.395 (0.385) vs 0.403 (0.393): **+0.009**
+    - seed 2: 0.387 (0.379) vs 0.413 (0.403): **+0.026**
+    - Mean +0.013, positive on 3/3; two-pass AP@0.75 +0.005, +0.010, +0.016. Recall S/M/L similar, pretrained small-cell
+      recall 0.12 / 0.15 / 0.18 vs 0.12 / 0.12 / 0.13.
+  - **Pre-registered read-out (4:10 pm): "the gain grows with fewer labels" is not supported.** The 1-sample gain beats the
+    3-sample gain on the same seed only for seed 2 (1/3; 3-sample +0.038, +0.031, +0.003). As measured: pretraining still
+    helps with one real sample, by about as much or less.
+  - Side reading (inference): one sample is nearly as good as three for real-only (seeds 0–2 means 0.396 vs 0.407), so
+    the count of real crops is not what limits real-only here; the pretrained arm drops more (0.409 vs 0.431).
+- **6:31 pm** **Frontend tab renamed (local only).** Harsha found "Selected training pair" unclear. With his OK, the tab is now "Your gallery image", with a hint line under the tabs ("Routes explain how masks are made · Your gallery image follows one actual training image"). The tab scrolls to the gallery when nothing has been picked yet. The banner, slider and step text now say "your gallery image" and name it (e.g. "SECTION 02"). Browser check: the tab scrolls before a pick and opens the picked image after one; no JS errors.
+- **6:16 pm** **Real 3D→2D link in the frontend, local only (not deployed).** Harsha approved exporting the mesh cells behind the four mesh-section gallery crops: data derived from the organizers' `callus.ply` goes to the laptop and the private Site only, never GitHub (`frontend/dist/assets/mesh/` is git-ignored). Evaluation and cost: written in chat before acting. A100 not used: the job is CPU/IO only, and the mesh is not cleared for Brev. New `pipeline/export_mesh_cells.py` (md5 2bab8f51…, VM `scripts/`) ran in tmux `meshexp` under `nice` on the VM CPU with 10.3 GB available; it took 91 s, log `logs/meshexp.log`. Crop → section → mesh label chain: verified locally (each displayed mask label maps one-to-one onto a section label after the 4/3 zoom and crop box; 77/67/41/18 mesh cells for Sections 01–04). Re-cutting the full-resolution exported cells with `mesh_slice.section_from_faces` at the recorded plane reproduces the saved crop on **0.9999 / 1.0000 / 1.0000 / 1.0000** of cell pixels. The browser meshes are simplified by vertex clustering to 102k–230k triangles (12.7 MB total); re-cut agreement after simplification is 0.965 / 0.957 / 0.981 / 0.938 (Section 04 re-exported at 250k faces; it was 0.898 at 150k). Centroid check: each 3D cross-section sits a median of 2–7 px from its 2D region, against 240–330 px if mirrored. In the frontend, choosing a mesh-section pair shows the real cells cut at the recorded plane with the saved mask on the cut face; clicking either side selects the same cell on both (checked with a real 3D click and a mask click). The toy 3D route and the procedural route are unchanged; no JS errors.
+- **6:01 pm** **Frontend procedural route fixed locally (not deployed).** Harsha found that the procedural tab's left 3D view had no relation to the 2D mask. Evaluation: that route has no 3D stage (`tissue_gen.py` grows masks directly in 2D), so the left panel was a decorative disk cluster. It also rendered as streaks, because each disk was scaled (r, r, 0.8) and stretched into a sliver (inferred from code and screenshot). With Harsha's OK, the drawing was removed and replaced with a flat view of the same saved mask, labeled "grown directly in 2D · no 3D object, no slicing"; clicking a cell on either side selects it on both. Route copy, the sceneDisclaimer text and the README were updated. Browser check: the procedural route shows the flat mask and the 3D route shows the 3D view; the selected pair shows its provenance card; no JS errors; `check-linked-volume.mjs` passes.
+- **5:55 pm** **Frontend image picker finished locally (not deployed).** Codex had built the "Choose an image to follow" gallery of the eight saved calibrated pairs and a "Selected training pair" route (picked pair stays in view through mask, contours, PolyT/DAPI and the training step; step 6 shows the five-seed VAL comparison, framed as a recipe-level result). Fixed copy on the saved and procedural routes: step 2/3 captions no longer claim the contours come from "3D cells at left", step 2 no longer says "Cut this same tissue", and the provenance card no longer mentions a source mesh for procedural tissue. Checked in the browser at `localhost:8008`: all eight gallery previews load, every step renders on all three routes, no JS errors, `check-linked-volume.mjs` passes, and the 3D route text is unchanged. With Harsha's OK, step 6 and the evidence "five-seed comparison" card now lead with stock Cellpose-SAM 0.179 (two-pass PolyT+DAPI on VAL 1+2, results table above), then real-only 0.402, then synthetic pretraining + real 0.420; the note says stock is one fixed model with the same two-pass merge. Screenshots checked. The private Site still serves v6. No VM, GPU or data work, and no GitHub push.
+- **5:35 pm** **Step-4→5 data handoff clarified and deployed** at the same owner-private Site (deployment `appgdep_6add249831fc8191881fafa6c3a3408f`, succeeded; source commit `e9c0e193658453c64c7a10175b90804229883114`). Harsha identified the abrupt image switch. Evaluation: distinguish the exact linked synthetic cut and illustrative browser fluorescence in step 4 from a different saved calibrated image–mask pair actually used in the 600-pair pretraining set in step 5. Risk: implying the demo image trained the model; cost: local copy/layout change only, no VM/GPU/data movement. Added a visible handoff card and explicit caption/description, conditional on the 3D route (the procedural route already shows saved training data). Desktop and mobile screenshots, JS syntax, linked-volume invariants and diff checks passed. No parent GitHub push.
+- **5:19 pm** **Linked frontend final interaction polish deployed** (owner-private deployment `appgdep_6add20dddcf48191bd5b6e3d9a9bb29a`, succeeded; source commit `d2e323ed7ea5d506a8ea27e59c12e2aa76d3d3be`). Clearing a 3D selection now also resets the 2D cell readout. JS syntax/diff checked. Same linked geometry and validation evidence as 5:18 pm.
+- **5:18 pm** **Linked 3D→2D frontend deployed owner-private** at the same Site URL (deployment `appgdep_6add20a1de24819180fa901f93f084b6`, succeeded; source commit `355d77bf45d4dc135405e4669b4e828bec2ce005`). Harsha approved the next frontend phase. Evaluation: make one genuinely linked synthetic geometry example so a 3D selection identifies the same cell in its section, contour and raster mask. Alternative was continuing the illustrative mesh with unrelated saved crops. Cost: local CPU/browser work only, no VM, GPU, or raw dataset copy; small static code added. Risk: viewers might mistake the browser fluorescence for calibrated training data or the synthetic 3D volume for the original mesh. The UI and README label steps 1–4 as a linked synthetic demonstration with illustrative channels, and step 5 as an actual saved calibrated pair. The volume contains 190 shared-vertex hexagonal prism cells; six plane cuts have 12/34/49/49/34/12 cells. `scripts/check-linked-volume.mjs` confirms every 3D cell has area in its cut, no raster overlaps, and only source cell IDs appear. A browser click selected 3D cell 185, switched to cut 6, and highlighted ID 185 (2,451 px²); a reverse 2D click selected matching 3D ID 182. Desktop, mobile, section, microscopy, procedural route and saved training-stage previews passed. Whole-plant part selection, continuous organ→cell zoom, original-mesh slicing and live inference remain future work. No real or TEST image assets or parent GitHub push.
+- **4:56 pm** **3D cell selection fixed and deployed** to the same owner-private Site (deployment `appgdep_6add1b8bfc0c81919f75490a602f3127`, succeeded; source commit `0d5d25e586417fd5d715eee3b435b78f3be5af7c`). Harsha reported that clicking the 3D mesh appeared to do nothing. Evaluation: local browser interaction only, no VM/GPU/dataset copy; risk was implying a one-to-one 3D↔saved-mask cell mapping. Clicking a visible 3D cell now gives a gold wireframe halo, pauses rotation, and opens a prominent card that says its schematic ID is separate from the saved 2D mask. A Chrome DevTools click selected cell 230; the card changed from hidden to visible and a screenshot confirmed the highlight. JS syntax and diff checks passed. No real/TEST assets or parent GitHub push.
+- **4:44 pm** **Frontend v2 deployed owner-private** at the same URL (Sites deployment `appgdep_6add189141b08191b2e6cf8f3b0aa611`, status succeeded; source commit `7b87cfc90cc6a30aee08f3648316181019fd3f2b`). At Harsha's request an independent agent reviewed the prototype. It found that the 3D scene is illustrative, the slider selects saved examples from different sections, contour view is derived from saved raster labels, and the page had overstated the five-seed result and validation independence. We revised the copy and interaction labels, added distinct training and real-VAL diagrams, kept microscopy controls hidden until the microscopy stage, clarified digital 3×/6× downsampling and AP@0.5 matching, and disclosed the separate matched-step real-only result. Also fixed an async slider race and disabled unhighlighted contour selection. Browser desktop/mobile screenshots, JS syntax and diff checks passed. **Still incomplete relative to original frontend vision:** whole-plant part selection, continuous zoom to cells, exact/live 3D slicing and vector-to-raster conversion, and live inference. No real or TEST image assets were added; no parent GitHub push.
+- **4:29 pm** **Private frontend deployed** at `https://psi-cell-atlas-2026.chinna-puvvadi.chatgpt.site` (Sites deployment `appgdep_6add14db59248191bf48d4b0e3084e77`, status succeeded; source commit `2ba7419b3ec0054dd6e89f93c07ec9bb438d5424`). The archive contains only the static app, synthetic WebP/PNG examples and metadata; no real-image assets. The Site remains owner-private. The nested Git metadata used for Sites push was moved to `/tmp/psi-cell-atlas-site-git` so `frontend/` stays trackable in the parent project repository. No GitHub push.
+- **4:27 pm** **Three.js workflow explainer built locally** at `frontend/` for Harsha's presentation request. Evaluation: test whether a visitor can follow geometry → section contours → integer mask → synthetic PolyT/DAPI → two-stage training → real VAL scoring. Alternative was a static diagram; the interactive route makes the transformations inspectable. Cost: local browser work only, eight display-sized synthetic pairs (~1 MB), no GPU or VM RAM. Risk: the 3D cell field is schematic and does not exactly generate the displayed saved cut; the UI and README disclose this. All eight exported integer masks match their source synthetic TIFFs pixel-for-pixel (ImageMagick AE=0). Chrome desktop/mobile previews, JS syntax, asset paths, and git whitespace checks passed. No real or TEST images/masks are included. Private Site publication is the next step.
+- **4:22 pm** **v3halo_then_real_both (VM, done 4:11 pm; summary.json present, Killed count still 4): 3x 0.428 /
+  AP@0.75 0.201, two-pass 0.4391 (≥ 50k) / 0.215; recall S/M/L 0.15 / 0.51 / 0.80.** Partner v3_then_real_both (same
+  masks, seed, stage-2 draws): 3x 0.428 / 0.203, two-pass 0.4402 (≥ 100k) / 0.217. **Paired −0.001: a tie.** The +0.044
+  synthetic-only gain from the tissue-surround fix does not survive real fine-tuning (one seed). Two-pass size bins at
+  50k: small 0.121 vs 0.127, medium 0.443 vs 0.443, large 0.889 vs 0.853. **Check A (calibrated + halo) dropped** by the
+  4:10 pm condition (needed > 0.440). VM GPU is now free. Brev E lanes at epoch 20 at 4:19 pm.
+- **4:11 pm** **Drive upload done (Harsha, by hand)** of `team4_cal_then_real_both_s0` to the organizer folder. Agents
+  have no Drive access, so the remote copy was not checked here; local MD5 377635f1… re-checked at 4:00 pm. The uploaded
+  `card.txt` reports seed 0 only (0.4498 / 0.2191). That is accurate, but seed 0 is the best of 5 seeds; the recipe's
+  5-seed mean is 0.420 (Timeline 4:00 pm).
+- **4:10 pm** **Label-efficiency test (B) approved by Harsha (~4:05 pm); queued on Brev.** Evaluation:
+  - **Tests:** does calibrated synthetic pretraining help more with fewer real labels? Fine-tune on DEV sample 9 only
+    (33 of the 87 crops, 2,330 cells; counted from the Brev 3x cache with `real_crops`' rules), with and without the
+    stage-1 model `runs_vm/synth_cal_only_both`, seeds 0, 1, 2. Runs: `real_only_both_1s9_s{0,1,2}`,
+    `cal_then_real_both_1s9_s{0,1,2}`. Everything else as the 3-sample pair (30 epochs × 100 images, so each crop is drawn
+    ~90 times instead of ~34). Both arms have n_train = 33, so the same seed gives the same draws (paired).
+  - **Read-out, fixed now:** paired two-pass AP@0.5 difference (cal − real) per seed, against the 3-sample gains on the
+    same seeds (+0.038, +0.031, +0.003). "Gain grows with fewer labels" only if the 1-sample gain is larger on 3/3 seeds;
+    otherwise report as measured. AP@0.75 and size bins reported too. **Does not change the candidate** (it has fewer labels).
+  - **Risks:** a single sample (the organizers' tutorial sample) is a narrow domain, so this is about this split, not a
+    general law. More passes over the same crops = more overfitting in both arms, and real-only may suffer more. That is
+    part of what is measured, but it is still a 30-epoch comparison, not matched compute (see the other team's 60-epoch finding).
+  - **Cost:** 6 Brev runs (~1.2 GB model each, ~7.3 GB of 25 GB free disk). Three gated chains (`run_chain_gpuwait.sh`,
+    MAX_RUNS=4, MIN_FREE_MB=12000), one pair each, so ~2 waves of ~25 min: done ~5:15 pm (estimate). No VM use.
+    One slot stays free for A (decided after v3halo_then_real_both, ~4:20 pm).
+  - **Alternatives:** C (weight average; low odds, needs VAL inference); more 3-sample seeds (the 5-seed result already
+    reads p ≈ 0.08); leaving Brev idle (against Harsha's standing instruction).
+  - **Launched 4:07 pm, verified:** tmux windows `laneE1/E2/E3` on Brev, queue files `scripts/arms_brev_e{1,2,3}.txt`
+    (md5 match laptop `pipeline/`), logs `logs/q_laneE{1,2,3}.log`. Wave 1 running: real_only_both_1s9_s0,
+    cal_then_real_both_1s9_s1, real_only_both_1s9_s2; each log shows `real_dev:9@f3: 33`, n_train = 33. GPU 26 GB of 40.
+- **4:00 pm** **Status refresh (read-only; new agent taking over). Brev A100 idle since 3:59 pm:** 0 MiB GPU, no
+  `train_arms`, every lane queue finished; 0 `Killed` / OOM lines in `q_lane*.log` (lane D's 2:24 pm tracebacks are the
+  known OOM). VM: v3halo_then_real_both at epoch 20 at 3:55 pm (END ~4:20 pm, estimate); available RAM 9.0 GB; Killed
+  count still 4 (all before 11:18 am). Two-pass = best area threshold in `merge_val.json`.
+  - **Seed-4 pair:** cal_then_real_both_s4 3x 0.397 / two-pass 0.4085 (≥ 30k), two-pass AP@0.75 0.207, recall S/M/L
+    0.19 / 0.49 / 0.83; real_only_both_s4 3x 0.401 / two-pass 0.4105 (≥ 50k), AP@0.75 0.210, recall 0.18 / 0.47 / 0.84.
+    **Paired −0.002 two-pass (−0.004 at 3x): first non-positive seed.**
+  - **Two-stage over 5 paired seeds (two-pass):** +0.038, +0.031, +0.003, +0.020, −0.002; **mean +0.018 (SD 0.017),
+    positive 4/5**; means 0.420 vs 0.402. Paired t ≈ 2.3 on 4 df, two-sided p ≈ 0.08 (computed by hand): suggestive, not
+    significant at 0.05. Supersedes the 4-seed +0.023.
+  - **Pretraining-appearance ablation, seed 0, same stage-2 draws** (naive, v3 and p2p share masks pixel for pixel;
+    partner real_only_both_brev 0.402 3x / 0.412 two-pass): v3_then_real_both 0.428 / **0.440** (AP@0.75 0.217);
+    p2p_then_real_both 0.417 / 0.431 (0.211); naive_then_real_both 0.414 / merge pending; v3g2_then_real_both 0.416 /
+    0.426 (0.221). Stage 1 alone: naive_only_both 0.236 two-pass, synth_v3_only_both 0.247, p2p_only_both 0.305.
+    One seed: even flat-shaded naive pretraining sits above real-only, and v3 does best of the three that share masks (inference).
+  - v3halo_only_both two-pass 0.291 (≥ 100k) vs synth_v3_only_both 0.247: +0.044, as at 3x. Its real fine-tune is compared
+    with v3_then_real_both (0.440) when it finishes.
+  - Candidate unchanged: nothing new reaches 0.450. Staged model MD5 re-checked (377635f1…). Drive upload still pending:
+    no Drive connector or CLI in this session either.
+- **3:33 pm** **Ensemble review (reviewer agent, report 3:30 pm; key numbers verified against its log and results_val.csv).**
+  - **Verdict:** combining is possible, but little is left to combine. Only two gains stand out from seed noise and both
+    are already in the best model: calibrated pretraining (+0.023 two-pass, 4/4 paired seeds) and the two-pass merge
+    (+0.009 to +0.013, 8/8 models). The rest are one seed, flip sign, or go the wrong way (new geometry −0.012, 0/3).
+  - **Pre-registered CPU proxy, mask voting on saved validation predictions** (Brev `~/ensemble_check/`, 206 s, script
+    md5 6a2b4711…; all members reproduce their stored scores). Two-pass AP@0.5, ensemble / member mean / best member:
+    - E1 cal_then_real_both seeds 0–3, majority (≥ 3 of 4): 0.415 / 0.423 / 0.450. Sensitivity rule (≥ 2 of 4, fixed in
+      advance, not for selection): 0.437.
+    - E2 real_only_both seeds 0–3: majority 0.395 / 0.400 / 0.415; ≥ 2 of 4: 0.415.
+    - E3 all eight: majority 0.412 / 0.411 / 0.450; ≥ 4 of 8: 0.426.
+    - Errors are mostly missed cells (seed 0 at 3x: 1,182 matched, 377 false, 1,139 missed of 2,321), so majority voting
+      only removes cells. Seeds miss different cells: ≥ 2 of 4 recovers ~54 cells for ~17 false ones.
+    - The pretraining gap survives ensembling (E1 − E2 +0.021 / +0.022).
+    - Seed 0's 0.450 comes mostly from callus 1 (0.466 vs ≤ 0.421 for other seeds) and is now the best of four seeds,
+      so as a pick it is optimistic (inference). The recipe's expected level is the seed mean, 0.423.
+  - **Cellpose 4.2.1.1 checks** (verified): `eval(compute_masks=False)` returns `[dx_to_circ(dP), dP, cellprob]`
+    (models.py ~329); masks from averaged flows via `dynamics.resize_and_compute_masks` (dynamics.py:621); no `net_avg`;
+    `augment=True` (flipped overlapping tiles) still exists in `core.run_net`.
+  - **Options if any (agent's ranking):** flow averaging of cal_then_real_both seeds 0–4 (expected member mean +0.01–0.02,
+    unlikely > 0.450; 5× test cost, new test-path code); weight "soup" of the same seeds (single-model cost; unmeasured);
+    test-time augmentation (~2.8× cost); no further stacking of training changes. Not started; Harsha to decide.
+    The halo result (3:28 pm) arrived after the review and is the one new candidate to stack.
+- **3:28 pm** **v3halo_only_both (VM, done 3:27 pm): 3x 0.281 / AP@0.75 0.097, recall S/M/L 0.09 / 0.39 / 0.72;
+  two-pass pending.** Same masks (byte-identical), seed, 600 pairs and arguments (config.json checked) as
+  synth_v3_only_both (Brev: 0.237 / 0.093, recall 0.05 / 0.34 / 0.73); only the tissue surround differs
+  (`halo_post.py`, 2:40 entry). **Paired gain +0.044 at 3x**, the largest effect of any appearance change so far; it ties
+  the best synthetic-only runs (v2b 0.280, cal 0.275). One seed and cross-platform (seed-0 platform check 0.403 vs 0.402):
+  a strong hint, not yet a result. Next check: v3halo_then_real_both (VM, started 3:27 pm, ~4:12 pm) vs
+  v3_then_real_both (Brev lane B, ~4:10 pm), same stage-2 draws.
+- **3:22 pm** **v3g2_then_real_both (lane C, done 3:21 pm): 3x 0.416 / AP@0.75 0.209, recall S/M/L 0.14 / 0.48 / 0.77;
+  two-pass pending (autopilot).** Renderer v3 on the new geometry as pretraining, then the same 87 real crops, seed 0.
+  Paired with real_only_both_brev (0.402 at 3x): +0.014. Below cal_then_real_both (0.438) and calg2_then_real_both
+  (0.429) on the same seed. Its old-geometry partner v3_then_real_both is queued in lane B (~4:10 pm).
+  **Lane C is empty since 3:21 pm** (three trainings on Brev, 26 GB); waiting for Harsha on what to queue there.
+- **3:17 pm** **Seed-3 pair and calg2 seed 2 (Brev, done 3:12 pm).**
+  - real_only_both_s3: 3x 0.366 / AP@0.75 0.193, two-pass 0.377 (≥ 100k); recall S/M/L 0.07 / 0.41 / 0.79.
+  - cal_then_real_both_s3: 3x 0.387 / 0.198, two-pass 0.397 (≥ 50k); recall 0.09 / 0.44 / 0.77.
+  - **Two-stage paired gain, 4 seeds (two-pass): +0.038, +0.031, +0.003, +0.020; mean +0.023 ± 0.015, positive on 4/4.**
+    Means: cal_then_real_both 0.423, real_only_both 0.400 (3x paired: +0.037, +0.031, +0.000, +0.021). Seed 3 is the
+    lowest seed of both recipes; the pairing holds. Seed-4 pair started 3:12 pm (lanes A, B).
+  - calg2_then_real_both_s2: 3x 0.397 / 0.202, two-pass 0.406 (≥ 100k); recall 0.10 / 0.46 / 0.80.
+  - **New vs old geometry under calibrated pretraining (calg2 − cal, same stage-2 draws), two-pass: −0.011, −0.013,
+    −0.013; negative on 3/3, mean −0.012** (3x: −0.009, −0.013, −0.009). Small but consistent: the new geometry does not
+    help as pretraining. cal seeds 1–2 ran on the VM, calg2 on Brev (seed-0 platform check 0.403 vs 0.402).
+  - Lane D2 moved on to p2p_only_both (3:13 pm). All four Brev slots busy (35 GB).
+- **3:15 pm** **Ensemble question → reviewer agent.** Harsha: "we have all these small improvements … can we leverage them
+  in an ensemble to get the best output?" Spawned an independent reviewer: read-only, no GPU. Allowed one CPU-only proxy
+  check on Brev (`~/ensemble_check/`, tmux window `ensck`, validation predictions only; may copy the 8 small
+  cal_then_real_both_s1/s2 validation prediction files from the VM). Brief: inventory the gains with their evidence;
+  check Cellpose 4.2.1.1 for flow averaging, weight averaging and test-time augmentation; run a pre-registered mask-voting
+  proxy (E1 cal_then_real_both seeds 0–3, E2 real_only_both seeds, E3 both); propose a test plan. Report ~4:30 pm.
+- **3:08 pm** **synth_v3ra_plus_real_both (lane C, done 2:57 pm): 3x 0.377 / AP@0.75 0.176, two-pass 0.387 (≥ 100k).**
+  Renderer v3 on warped DEV masks (the most realistic geometry we have: every statistic within 0.01 of real-vs-real),
+  300 pairs + real at 50/50. One seed and not paired (387 training images vs 687), so a reading, not a test:
+  it sits at the top of the v3 mixes (old geometry 0.362–0.364 at 3x, new geometry 0.355–0.377) and below real_only_both
+  (0.382–0.406). Realistic geometry did not remove the mixing penalty either. Recall S/M/L 0.10 / 0.46 / 0.77.
+- **3:08 pm** **Waiting on (status at 3:07 pm):** Brev, 4 trainings: A real_only_both_s3 (2:49), B cal_then_real_both_s3
+  (2:48), C v3g2_then_real_both (2:57, last in lane C, so lane C runs dry ~3:25 pm), D2 calg2_then_real_both_s2 (2:47).
+  VM: v3halo_only_both (2:39, ~3:30 pm) → v3halo_then_real_both (~4:15 pm). Runs take 25–32 min START to END on Brev.
+- **2:59 pm** **Final candidate staged for Drive, upload pending connection.** User requested upload to the linked
+  Drive folder and explicitly said no Hazel work. Copied the 1,218,644,175-byte seed-0 checkpoint from the VM;
+  MD5 `377635f1be8554492da2170b5fe6fac5` matches source. Wrote `card.txt` with PolyT/DAPI order,
+  3x+6x merge rule, Cellpose defaults, and strict VAL 1+2 AP 0.4498/0.2191; included the VAL JSON and exact scoring
+  scripts. A read-only package check passed. No TEST images/masks were read. Cost: network transfer and local disk;
+  no GPU. The connected app search found no Google Drive session, so delivery awaits account connection.
+- **2:58 pm** **Generator variant 2 (stochastic sampling, `--eta 1.0`) result** (`check_eta1.json`, done ~2:05 pm, read now).
+  KS median / KS mean / PolyT noise bg, cell / DAPI noise bg, cell / C2ST AUC / judge pooled AP@0.5 (real 0.455):
+  - v3 0.319 / 0.309 / 1.23, 1.43 / 0.56, 0.83 / 0.909 / 0.188 (reproduces 12:46 and 1:20 pm).
+  - ddpm_dev 0.340 / 0.350 / 1.89, 1.74 / 0.86, 0.85 / 0.961 / **0.374**. Stochastic sampling fixed most of the noise excess
+    (deterministic: 3.7×) and gives the best mask fidelity so far, but **fails** the KS rule by 0.02.
+  - hyb35 0.330 / 0.388 / 0.46, 0.51 / 0.15, 0.19 / 0.979 / 0.197: fails (KS).
+  - hyb50 0.319 / 0.380 / 0.52, 0.56 / 0.15, 0.19 / 0.976 / 0.217: **passes the letter of the 1:05 pm rule** (KS median ties
+    v3, PolyT noise ≤ 2×, judge > v3) **but not its intent**: DAPI ~6× too smooth, KS mean and #KS ≥ 0.4 (10 vs 5) worse,
+    classifier AUC higher. The rule had a gap (no lower noise bound, median only).
+  - **Decision (Harsha, ~3:00 pm): train neither; report the generator results as measured.** Generative work ends here.
+- **2:53 pm** **Representative's checks, done** (Harsha relayed: "check if masks and area covered", "same cellpose model …
+  on synthetic data", "callus are handrawn with support"). Slide-ready file: `pipeline/mask_and_model_checks.md`.
+  - **Mask coverage** (`pipeline/mask_coverage.py`, laptop caches of 9, 3, 4, 6, 10):
+    - PolyT signal within 30 px of the tissue lies inside masks 94–97% of the time; DAPI 88–97%; transcripts 97.0–99.8%
+      (9, 3, 4); unlabelled gaps ≤ 0.3% of tissue area.
+    - Whole-image PolyT shares are lower (4: 68%, 10: 77%). A local-only visual check
+      (`localwork/LOCALONLY_mask_coverage_4_10.png`) shows smooth background glow beside the tissue, not cells.
+    - A first threshold (background + 5 × MAD noise) failed: bright material away from the tissue inflated the noise
+      (sample 4 PolyT 8,000 counts, no pixel passed). Replaced by halfway to the 75th percentile inside masks.
+  - **Same model on real vs synthetic:** (B1) stock Cellpose on 40 crops per set, from the earlier difficulty probes;
+    (B2) the real-trained judge on 94 held-out tiles; (B3) the training direction. Numbers in the file.
+  - **New results 2:45–2:50 pm (Brev):**
+    - calg2_then_real_both seed 0 **0.429**, seed 1 **0.400** at 3x. Same seeds of cal_then_real_both: 0.438 and 0.413,
+      so new geometry under calibrated appearance is slightly lower so far.
+    - synth_v3g2_only_both **0.228** (v3 old geometry 0.237).
+    - The outside edge-cue job (seed 1) finished at ~2:46 pm; lane D2 took its slot for calg2_then_real_both_s2 (2:47 pm).
+      Four trainings, no collision.
+- **2:47 pm** **Edge-association ablation completed; no established segmentation gain.** Brev seed-1 `summary.json` exists,
+  VAL 1+2 rows complete, run ended `exit=0` with no `Killed` for this run. Versus same-platform old-v3 seed 1 at 3x:
+  AP@0.5 **0.3630 vs 0.3621** (+0.0009); AP@0.75 **0.1735 vs 0.1731** (+0.0004). At 6x AP@0.5 **0.2767 vs
+  0.2681** (+0.0086); AP@0.75 **0.1552 vs 0.1552** (0). Seed-0 differences were +0.0100/+0.0112 at 3x and
+  +0.0015/+0.0009 at 6x. Both 3x gains are below known seed spread; edge-cue adjustment does not beat real-only (~0.40).
+  Seed-1 AP@0.5 small/medium/large at 3x: **0.0766/0.3715/0.6615** vs old v3 **0.0842/0.3694/0.6582**; small
+  cells worsen for both seeds. This fixed boost improved a group-mean appearance metric, not crop-level relationships,
+  and did not deliver a meaningful real-validation gain. No more runs for this ablation.
+  - **GPU incident (my launch):** I started seed 1 in new tmux `assocS1` using plain `run_chain.sh`, outside the
+    GPU-gated lanes. A lane-D training process was loading and used little GPU memory, so my free-memory check missed
+    the fifth process. NOTES 2:35 pm records three lane-D runs failing OOM. This was my mistake. User instruction now:
+    start no Brev training outside the lanes; if a separate chain is needed, use `run_chain_gpuwait.sh` (process-count
+    and free-memory gates). The seed-1 ablation has finished; no further Brev training will be launched by Codex here.
+- **2:40 pm** **Tissue-surround fix built, checked, training on the VM** (Harsha: "do it", 2:28 pm; Codex's association
+  thread).
+  - `pipeline/halo_post.py`, images only, masks byte-identical:
+    - every non-cell pixel near tissue is moved toward the interior level of its nearest cell plus a per-crop offset,
+      flat for 3–5 px, fading over 5–10 px;
+    - internal mask gaps are filled to tissue level;
+    - cell pixels within 3 px of background follow their nearest surround;
+    - a ±2 px band at the tissue boundary is re-blurred.
+  - **Check on real masks** (DEV 9, 3, 4 + spares 6, 10, probe grid, 373 edge cells; `localwork/halo_check2/`). DAPI minus
+    the cell interior:
+    - real: edge pixel +0.022; 1–3 px out +0.01–0.02; 4–6 px −0.003; 7–10 px −0.064.
+    - v3: −0.068; −0.12 to −0.19; −0.212; −0.232.
+    - halo: −0.033; −0.017 to −0.003; −0.030; −0.133. **The step at the boundary is gone**; PolyT is the same.
+  - **Per-crop surround minus interior:** real middle 90% −0.37..+0.38, middle 50% −0.19..+0.03. Halo −0.28..+0.21 and
+    −0.13..+0.03. v3 −0.39..−0.01 (too dark everywhere).
+  - **Edge pixels follow the surround** with slope: real 0.76, halo 0.60, v3 0.46. Cell-cell contacts unchanged.
+  - Not fixed: per-crop paired errors (a random per-crop level cannot know which real crop is bright), and real's heavy
+    tails (sample 6).
+  - Version 1 (narrower offsets, no edge coupling) had removed the step too, but gave slope 0.43 and too narrow a
+    spread (`localwork/halo_check/`).
+  - Built `synth_v3halo_tissue`, `synth_v3halo_sections` from the 600 v3 pairs (laptop `localwork/data/`; copied to the VM
+    and Brev; masks md5-identical to v3).
+    - Changed pixels: 1.1% (tissue: 160 of 300 tissue crops have no background) and 6% (sections). So the difference
+      from v3 is concentrated in the section crops.
+  - **VM** (window `train`, `scripts/arms_v4.txt`; RAM 11.1 GB available at start): v3halo_only_both (started 2:39 pm,
+    ~3:30) → v3halo_then_real_both (~4:20).
+    - Partners with seed 0: synth_v3_only_both 0.237 (Brev) and v3_then_real_both (Brev lane B, queued).
+    - On the VM because the A100 is full; the VM's train_arms.py is now 0737cc28 as on Brev (adds `--wait-file` and the
+      init-model check).
+- **2:35 pm** **A100 ran out of GPU memory at 2:24 pm; three queued runs lost; new gated lane D2.**
+  - Cause: a fifth training job outside the lanes (tmux `assocS1`: synth_v3edge_plus_real_both_s1, started by the other
+    agent session or Codex), next to lanes A–C and lane D. Only four Cellpose trainings (~8.8 GB each) fit in 40 GB.
+  - Lost, all in lane D, all with `exit=1` (CUDA out of memory / CUBLAS alloc): calg2_then_real_both_s2,
+    p2p_only_both, p2p_then_real_both. Lane D's queue then ended.
+  - **Silent fallback found:** p2p_then_real_both printed "pretrained model ... not found, using default model". Had it
+    not crashed, it would have trained stock weights under a two-stage name. `train_arms.py` now exits if `--init-model`
+    does not exist (md5 0737cc28; Brev; the VM gets it with the next deployment).
+  - New `scripts/run_chain_gpuwait.sh`: before each run, wait until fewer than 4 training processes run AND ≥ 12 GB is
+    free, on two checks 60 s apart. Lane D2 (`scripts/arms_brev_d2.txt`, window `laneD2`, log `logs/q_laneD2.log`) uses
+    it, holding calg2_then_real_both_s2 for now.
+  - A first version gated on free memory only and started calg2_s2 while lane C was loading its next run (five jobs).
+    Killed within a minute, before it reached the GPU; then restarted with the process-count gate. Lanes A–C ran on
+    unharmed (no OOM, no `Killed`).
+  - **Ask for Codex / other agents: start no Brev training outside the lanes**, or use `run_chain_gpuwait.sh`.
+  - Also in: synth_cal_plus_real_both_e60 **0.366 at 3x** (60 epochs, same real draws as real-only; AP@0.75 0.184;
+    recall S/M/L 0.09/0.43/0.73; 6x 0.267). Mixing still trails real-only with real exposure matched. calg2_only_both
+    **0.264 at 3x** (AP@0.75 0.084; recall 0.14/0.42/0.72) vs synth_cal_only_both 0.275.
+- **2:25 pm** **What the synthetic images miss at cell edges** (helper agent, `pipeline/assoc_local.py`; outputs in
+  `localwork/assoc_local/`; checked by me against `model_results.json`, `probe_check.json` and `edge_profiles.png`).
+  - *Data:* DEV 9, 3, 4 and spares 6, 10 only. 8,020 cells, 491 at the tissue surface. v3 rendered on the same masks;
+    `association_probe.measure` reproduced to 1.9e-6.
+  - **Real images have no intensity step at the annotated tissue boundary. v3 has one.** DAPI minus the cell's own
+    interior:
+    - real: +0.02 at the edge pixel, +0.004 at 3 px outside, −0.08 at 7–10 px;
+    - v3: −0.06, −0.16, −0.19.
+    - PolyT is the same. Real signal stays near interior level ~3 px outside the mask, then fades over 5–10 px.
+  - **What explains per-cell DAPI edge contrast** (R²; cross-validated by crop / leave-one-sample-out): sample identity
+    0.06 / −0.09; local image covariates 0.68 / 0.68; mask geometry ≈ 0. The main covariate is the brightness 2–10 px
+    outside the cell. Real edges follow it with slope 0.70, v3 0.46.
+  - **Sample differences are differences in that surround** (real, relative to interior: 3 +0.07, 4 −0.03, 6 +0.24,
+    9 −0.14, 10 −0.09; v3 −0.13 to −0.20 everywhere). It is not predicted by geometry, focus or nuclei (R² ≤ 0), so it varies
+    crop to crop. The probe's sample-9 gap (−0.31 from 3 crops) does not hold on 29 crops (+0.06).
+  - Internal mask gaps: real edges facing them stay at interior level; v3 makes them background (−0.09).
+  - **Reading** (refines Codex's point): the missing piece is the image–mask relation at the tissue boundary, a soft
+    surround of variable brightness around the annotated edge, not a sample-level constant. That is why one fixed edge
+    parameter cannot fit. The data cannot tell a physical halo from masks drawn slightly inside the visible tissue edge;
+    either way Cellpose learns to predict masks like these.
+  - **Proposed fix (inference, untested; needs Harsha's OK):** post-process the 600 v3 images. Keep the signal near interior
+    level 3–5 px outside the mask, then fade over 5–10 px, with the level drawn per crop from the real range; fill internal
+    mask gaps with tissue-level signal. Estimated worth ~0.10 edge contrast, about the whole per-cell gap.
+  - The agent could not write its `SUMMARY.md` (subagents may not write report files); not written on its behalf. The
+    findings are above.
+- **2:19 pm** **Edge-association seed 0: small, inconclusive AP change; seed 1 started on Brev.** The 600 masks are byte-identical
+  to old v3; only tissue-edge signal differs. `summary.json` exists and the log has both VAL rows, no `Killed` for this run.
+  On VAL 1+2 at 3x, edge model AP@0.5 **0.3733** vs old-v3 seed-0 **0.3633** (+0.0100), AP@0.75 **0.1763** vs
+  **0.1651** (+0.0112). At 6x AP@0.5 **0.2672** vs **0.2657** (+0.0015), AP@0.75 **0.1536** vs **0.1527** (+0.0009).
+  3x AP@0.5 small/medium/large: edge **0.0893/0.3825/0.6853** vs v3 **0.1039/0.3690/0.7026** (small and large
+  decrease). At 3x, edge is still below real-only (~0.402). The seed-0 control was VM, edge was Brev; the earlier real-only
+  platform check differed by 0.001, but this is still a cross-platform comparison. One-seed +0.010 is within observed seed
+  variation, so **no established segmentation gain**. Brev has old-v3 seed-1 control AP@0.5 0.3621 at 3x; launched
+  `synth_v3edge_plus_real_both_s1` in Brev tmux `assocS1` at 2:18 pm (new chain `arms_assoc_s1.txt`, log
+  `q_assoc_s1.log`) for a same-platform matched-seed check. Expected ~2:55 pm. This remains an exploratory result and is
+  outside the pre-registered final test selection.
 - **2:18 pm** **One validation table for the whole team** (helper agent; checked by me against these notes):
   `pipeline/results_val.csv` (31 runs + stock) and `pipeline/results_val_summary.md`, rebuilt by
   `python3 -I pipeline/collect_results.py` (read-only fetch from the VM and Brev). Plots: `pipeline/figs/val_ap_by_recipe.png`,
@@ -765,6 +1194,27 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
   - Disk contention found. hacker_02 stopped their job; hacker_04's rsync copy continues. Added the image cache in response.
 
 ## Decisions and why
+- **FREEZE, 7:09 pm Sat (Harsha: "go ahead", ~6:47 pm, after "final test tonight" was recommended). Recorded before
+  any test data is read.** Selection by the 11:31 am rule (validation only): **cal_then_real_both**. Its seeds 0–2 paired
+  two-pass gains over real_only_both were +0.038, +0.031, +0.003 (mean positive, same sign). Seeds 3–4, added later for
+  reporting: +0.020, −0.002 (5-seed mean +0.018, 4/5 positive). The submission candidate is unchanged (seed 0, uploaded
+  to Drive 4:11 pm); on test, the recipe is reported as the mean over its seeds with paired differences, not seed 0 alone.
+  - **Scored once on test 5, 7, 8, 11 (VM, `scripts/final_test_v2.sh`), frozen two-pass area thresholds from validation:**
+    - stock Cellpose-SAM, PolyT+DAPI: 30k (stock PolyT is Adit's existing test result, same weights and protocol).
+    - cal_then_real_both s0–s4: 50k, 50k, 100k, 50k, 30k. Model md5 377635f1…, 8ce87e65…, 66bbdbd0…, e29f1531…, 8379542e….
+    - real_only_both seeds 0–4 (real_only_both_brev, _s1b, _s2, _s3, _s4): 100k, 50k, 100k, 100k, 50k. Model md5
+      786c7f6a…, 13a31fc7…, cdc0414e…, b1dce30b…, fd51d765….
+    - synth_cal_only_both (stage 1 of the chosen recipe, synthetic only): 30k, md5 7f72e2e3….
+    - p2p_only_both (best synthetic-only on validation, two-pass 0.305; "best synthetic recipe" of the 11:31 plan): 100k,
+      md5 76c4d740….
+  - Scoring code md5: eval_test.py 1554661f…, merge_passes.py 39368900…, evalkit.py d6e9d697…, final_test_v2.sh 05e4eb5a….
+  - `CHECK_ONLY` passed at 7:06–7:09 pm (inputs complete, no test data read). Brev seeds 5–7 and the appearance seeds
+    (running) are validation evidence only and are not added to the test.
+  - Adit's test numbers (`ADIT_TEST_NUMBERS.md`, seen 1:49 pm and disclosed) may now be compared.
+- **2:59 pm Drive handoff:** prepare the seed-0 two-stage model as a concrete final candidate because it is the
+  strongest recorded strict VAL model (two-pass AP@0.5 0.4498) and the three paired seeds favored the recipe. Follow
+  Harsha's instruction to deliver through Drive; do not run Hazel or TEST. The prior 1:50 pm withdrawal of the broader
+  experiment freeze remains in the record. Upload is pending a Drive connection.
 - **WITHDRAWN: freeze drafted 1:49 pm Sat, cancelled at 1:50 pm** (Harsha: "dont freeze it, we are still working on
   it"). Not in effect; no final test was run, and our code has read no test data. Kept as the record of what the 11:31 am
   rule picked from the three seeds available at 1:48 pm:
@@ -800,6 +1250,9 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
   paired real/synthetic measurements found a consistent DAPI edge deficit on DEV. Judge the hypothesis separately on
   matched VAL training, and keep it outside the pre-registered final model selection because the intervention was designed
   after inspecting the mismatch. The inspected spare 10 reversed under the correction, so do not claim universal realism.
+  **Outcome (2:47 pm):** paired seed gains +0.010/+0.001 AP@0.5 at 3x are within noise, while small-cell AP@0.5 falls
+  in both. Stop this fixed-boost variant. Respect the user's instruction to use existing GPU-aware Brev queues or
+  `run_chain_gpuwait.sh` for any future Brev training; the plain extra chain caused the 2:24 pm GPU OOM collision.
 - **Final test plan, recorded 11:31 am Sat BEFORE opening any test numbers (Harsha's instruction):**
   - *Disclosure:* Adit's branch `synthetic-pipeline` (commit acccd16, 8:58 am EDT) already scored test samples
     5, 7, 8, 11. I read only its file names and its script `team_arms/scripts/test_h100.sh`, no result files.
@@ -851,8 +1304,10 @@ All runs: PolyT unless noted, 30 epochs × 100 images, 3x downsampling, scored o
   DAPI realism before/after calibration, two-channel results next to PolyT, decreases included).
 
 ## Next up
-- Check Brev lane A `synth_v3edge_plus_real_both` after its `summary.json` exists; compare with seed-0 old-v3 control at
-  3x and 6x, AP@0.5/0.75 and size bins. Treat a one-seed difference as exploratory.
+- Connect Google Drive in this Codex session, then upload the staged folder into the organizer's linked Drive folder
+  and verify the remote files and hashes. No Hazel work is needed for this handoff.
+- Edge-association ablation is complete (2:47 pm Timeline): no further training for this fixed-boost variant. The
+  VM's separate tissue-surround experiment is the next association result to read. Respect Brev's GPU-aware queues.
 - ~2 am: **verify the RAM fix** on synth_plus_real_polyt_rf25 (peak RAM after training ~6.5 GB, not ~9; no `Killed`).
 - **Proposed in the 12:50 am review, awaiting Harsha:** RAM watchdog before ~2 am (kill only our training if available RAM < 1 GB);
   Cellpose threshold sweep (cellprob / flow) on validation for every model incl. stock, while real-only runs leave RAM free;

@@ -37,10 +37,14 @@ Read `HANDOFF.md` first (current state, paths, results, next steps), then the to
 - **Data allowed there:** Harsha confirmed at 10:33 am that the organizers permit it. Only the real 3x caches of DEV 9, 3, 4,
   spares 6, 10 and validation 1, 2. **Never copy test samples (5, 7, 8, 11) to Brev; the final test runs on the VM only.**
 - **Long jobs run in tmux session `psi` on Brev.** Logs go to `~/psi_work/logs/`.
-  - Training lanes are `run_chain.sh` over `scripts/arms_brev_a.txt` and `arms_brev_b.txt` (append only, as on the VM).
+  - Training lanes are `run_chain.sh` over `scripts/arms_brev_*.txt` (append only, as on the VM).
+  - **Never start Brev training outside the coordinated lanes.** If a separate chain is necessary, use
+    `scripts/run_chain_gpuwait.sh`, which checks both running training processes and free GPU memory twice before launch.
+    Checking free GPU memory once misses jobs that are still loading data. A fifth concurrent run caused three lane-D
+    runs to fail with GPU out-of-memory errors at 2:24 pm Sat.
   - Brev arms get names distinct from VM arms (e.g. `real_only_both_brev` re-runs a VM arm).
-- **Capacity:** 40 GB of GPU fits three Cellpose training runs (~8.5 GB each), or two runs plus a generator run.
-  RAM is not a constraint.
+- **Capacity:** at most four Cellpose training runs (~8.8 GB each) fit in 40 GB. Reserve at least 12 GB free before
+  starting another; the GPU-aware queue handles this. RAM is not a constraint.
 - **Results** are in `runs/<name>/summary.json` on Brev. Copy them back and log each one in NOTES.md, as for the VM.
 - **Don't stop or delete the instance** without Harsha (his credits).
 

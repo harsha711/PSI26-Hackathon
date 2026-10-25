@@ -75,6 +75,9 @@ if args.wait_file:
             sys.exit(f'timed out waiting for {args.wait_file}')
         print(f'waiting for {args.wait_file}', flush=True)
         time.sleep(60)
+if args.init_model and not os.path.isfile(args.init_model):
+    # Cellpose would warn "not found, using default model" and silently train from stock weights (seen 2:28 pm Sat).
+    sys.exit(f'init model not found: {args.init_model}')
 
 rng = np.random.default_rng(args.seed)
 torch.manual_seed(args.seed)

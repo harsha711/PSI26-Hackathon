@@ -5,6 +5,48 @@ For: Harsha, teammates, and any AI agent picking this up. **Standing rules for a
 Running log of events, decisions and results: `NOTES.md` ("Right now", the results table, the Timeline newest first, then
 Decisions). Keep it updated as you work; this file is the slower-changing summary.
 
+**Bonus track: serial-section alignment (Sat 9:40 pm to Sun ~12:20 am; details in NOTES Timeline and
+`pipeline/BONUS_ALIGN_PLAN.md`).**
+- Task: organizer README on hack09 (`/srv/hackathon-data/_bonus/`): align consecutive cell-wall sections align-1
+  (86 sections; 31/33 missing) and align-2 (16) automatically. Cell masks given; no ground truth.
+- Machines: `ssh hack09` (4 vCPU, 15 GB, T4; data in `/srv`; work `~/align_work`, venv `~/venvs/align`, tmux `psi`) and
+  `ssh awsbig` (32 vCPU, 120 GB, RTX PRO 4500; no internet, use `/opt/cellpose/bin/python`; reachable only through the
+  NC State VPN plus a host route: `nmcli device modify vpn0 +ipv4.routes "<AWS host IP>/32"` after each VPN connect).
+  Brev deleted Sat 9:39 pm.
+- Code (`pipeline/`): `align_cache.py`, `align_register.py` (final: `--qc --suffix _qc`), `align_eval.py`,
+  `align_figs.py`, `align_piecewise.py` (rejected), `align_unsquash.py`, `align_perturb_summary.py`,
+  `align_results_plot.py`, `landmark_server.py`.
+- Final stage `rigid_qc`: mask-field pose search + ECC + two-score flip rule + pose graph + input QC (excludes align-1
+  s41, whose image contains several sections). Blinded landmarks (Harsha), median um raw -> ours: align-1 121 -> 15
+  (1.6 cells), align-2 113 -> 18; fragmented tips 86 -> 25 and 189 -> 27. Scramble test 173/192 recovered.
+  Write-up and real-image figures: `LOCALONLY_bonus/bonus_summary.html` (git-ignored; never publish or commit).
+
+**Frontend (4:29 pm):** `frontend/` now holds a static Three.js presentation of the pipeline, deployed owner-private at `https://psi-cell-atlas-2026.chinna-puvvadi.chatgpt.site` (deployment succeeded, source commit `2ba7419b3ec0054dd6e89f93c07ec9bb438d5424`). It uses eight actual synthetic training pairs (four mesh sections, four procedural crops), with exported masks verified pixel-for-pixel against source synthetic TIFFs. The 3D plant-cell field is explicitly schematic; the saved mask and tone-mapped synthetic fluorescence are actual dataset artifacts. The last stage shows VAL 1+2 metrics without embedding real or TEST images. Desktop and mobile previews passed. See `frontend/README.md` for provenance and local preview. No parent GitHub push was made.
+
+**Frontend review/update (4:44 pm):** Independent agent audit prompted a clearer v2, deployed at the same private URL (source commit `7b87cfc90cc6a30aee08f3648316181019fd3f2b`). The site now distinguishes the schematic 3D illustration from saved synthetic artifacts, labels the slider as four independent examples, gates microscopy controls to the microscopy stage, shows separate training/validation diagrams, and states that 0.450 is a VAL-selected best seed, not final TEST. It notes the five-seed +0.018 as suggestive and the separate matched-step study as favoring real-only. It defines digital downsampling and AP@0.5, and the async sample-loading race is fixed. Remaining original-vision work: whole plant/part selection, continuous zoom, live exact sectioning/vector-to-raster, and live model inference. See `frontend/README.md`. No parent GitHub push.
+
+**Frontend cell selection (4:56 pm):** v3 deployed at the same private URL (source commit `0d5d25e586417fd5d715eee3b435b78f3be5af7c`). A 3D cell click now shows a gold halo and selection card; browser automation clicked and selected schematic cell 230. Card says its ID does not map to the saved 2D mask. No VM/dataset copy or parent GitHub push.
+
+**Frontend linked demo (5:18 pm):** v4 deployed at the same private URL (source commit `355d77bf45d4dc135405e4669b4e828bec2ce005`). Steps 1–4 now use one synthetic 3D tissue of 190 contacting hexagonal prism cells. Six section planes, vector polygons and raster masks are derived from those same cell corners; clicking a 3D cell switches to its cut and highlights the same 2D ID, and a 2D click selects the corresponding 3D cell. Browser PolyT/DAPI are illustrative and labeled as such; step 5 still shows actual saved calibrated training pairs. Node geometric invariants (no overlaps, every cell represented), desktop/mobile screenshots and two-way browser clicks passed. This did not use the VM or copy raw data. Whole-plant selection/zoom, original 3D mesh slicing and live inference remain unfinished. No parent GitHub push.
+
+**Frontend polish (5:19 pm):** v5 is live at the same private URL (source commit `d2e323ed7ea5d506a8ea27e59c12e2aa76d3d3be`); clearing a 3D selection now resets the 2D readout too.
+
+**Frontend data handoff (5:35 pm):** v6 is live at the same private URL (source commit `e9c0e193658453c64c7a10175b90804229883114`). Step 5 now visibly explains the discontinuity: step 4 uses illustrative fluorescence from the interactive synthetic 3D cut; step 5 switches to a different saved calibrated pair that was actually used in pretraining. The handoff card appears only for the 3D route. Desktop/mobile previews passed. No VM/GPU/raw-data move or parent GitHub push.
+
+**2:59 pm final-candidate handoff:** Harsha requested a Google Drive upload, with no Hazel work. The seed-0
+`cal_then_real_both` checkpoint and a reproducible `card.txt` are staged at
+`submission_staging/psi_hackathon/final_candidates/team4_cal_then_real_both_s0/` on the laptop, alongside VAL JSON and
+the exact scoring/merge scripts. Checkpoint MD5 matches the VM source (`377635f1be8554492da2170b5fe6fac5`);
+strict pooled VAL 1+2 two-pass AP@0.5/0.75 is 0.4498/0.2191. **Uploaded by Harsha at 4:11 pm** to the linked organizer
+Drive folder (agents have no Drive access, so the remote copy was not checked by an agent). No TEST samples were opened. This handoff does not reinstate the withdrawn broad experiment freeze.
+
+**2:47 pm safety/result addendum:** Brev must not start training outside coordinated lanes. A fifth process launched in
+`assocS1` while lane D was loading caused three lane-D jobs to fail GPU OOM at 2:24 pm. Use
+`scripts/run_chain_gpuwait.sh` for any separate chain (process-count and free-memory gate); see `AGENTS.md` and NOTES 2:35/2:47.
+The fixed tissue-edge brightness ablation is complete: two seed paired 3x AP@0.5 gains over v3 are only +0.010 and +0.001
+(within seed variation), with small-cell AP falling in both. No further runs for that variant. The team's separate
+context-dependent tissue-surround experiment (`v3halo`, VM) remains pending; NOTES 2:40 has its design and checks.
+
 ## 0. Where we stand (12:45 pm Sat)
 - Fine-tuning Cellpose-SAM on 87 real crops (DEV samples 9, 3, 4) lifts validation AP@0.5 from 0.158 (stock, two channels) to
   ~0.40.

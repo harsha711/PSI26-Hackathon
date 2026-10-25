@@ -1,0 +1,3 @@
+# Brev lane F4 (Sat Oct 24 ~6:50 pm; Harsha OK ~6:48 pm): extra seeds, headline pair s5-7 and appearance check s1-2. Run with scripts/run_chain_gpuwait.sh.
+--name naive_then_real_both_s2 --init-model runs/naive_only_both/models/naive_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+--name v3_then_real_both_s2 --init-model runs/synth_v3_only_both/models/synth_v3_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2

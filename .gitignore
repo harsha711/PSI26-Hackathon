@@ -20,3 +20,7 @@ __pycache__/
 
 # Local handoff package: large model weights are uploaded to the shared Drive, not the public repository.
 submission_staging/
+
+# Real organizer images (bonus alignment figures etc.): never commit
+LOCALONLY*
+**/LOCALONLY*

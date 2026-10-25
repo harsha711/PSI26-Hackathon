@@ -1,0 +1,8 @@
+# Brev lane D2 (Sat Oct 24 ~2:37 pm, Claude Code). Lane D's chain ended after three runs died at 2:24-2:28 pm: the A100
+# ran out of memory while a fifth training job ran outside the lanes (tmux window assocS1). This chain
+# (scripts/run_chain_gpuwait.sh) waits for 12 GB of free GPU memory before each run.
+# 1) the lost calg2 seed 2 (Harsha OK 1:40 pm; seeds 0 and 1 run in lanes B and A)
+--name calg2_then_real_both_s2 --init-model runs/calg2_only_both/models/calg2_only_both --wait-file runs/calg2_only_both/summary.json --wait-hours 2.5 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+# appended 2:42 pm: the two runs lost to the 2:24 pm out-of-memory crash (pix2pix appearance as pretraining, same masks as v3)
+--name p2p_only_both --synth data/synth_gen_tissue:300 --synth data/synth_gen_sections:300 --channels polyt+dapi --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name p2p_then_real_both --init-model runs/p2p_only_both/models/p2p_only_both --wait-file runs/p2p_only_both/summary.json --wait-hours 4 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
