@@ -2,7 +2,7 @@
 
 Every number is hard-coded with its source so a reader can check it:
 E-numbers are entries in evaluation/EXPERIMENT_LOG.md (the shared scorer's record);
-"Harsha VAL" is the chronology table in Harsha's NOTES.md (branch `harsha`), whose
+"chronology log" is the run-by-run VAL table in NOTES.md on branch `harsha`, whose
 scorer gives stock exactly 0.150 on VAL, the same as the shared ruler.
 
 Run: python figures/make_story_figs.py   (writes figures/story_*.png)
@@ -46,7 +46,7 @@ def bar_labels(ax, bars, fmt, horizontal=False):
 
 
 # 1. Why stock fails: no single zoom finds every cell size (VAL callus 1+2, recall at IoU 0.5).
-# Stock 3x / 6x: Harsha VAL table (ch. 0). Wallflower: E29 (stock -> adit_v3 0.24 / 0.58 / 0.94).
+# Stock 3x / 6x: chronology log table (ch. 0). Wallflower: E29 (stock -> adit_v3 0.24 / 0.58 / 0.94).
 def fig_sizes():
     bins = ["small\n< 5k px²", "medium", "large (giant)\n≥ 100k px²"]
     series = [("stock, zoomed in (3×)", [2, 18, 45], STOCK),
@@ -66,7 +66,7 @@ def fig_sizes():
     save(fig, "1_why_stock_fails")
 
 
-# 2. The weekend in one chart (VAL AP@0.5, Harsha VAL table, ch. 0-5).
+# 2. The weekend in one chart (VAL AP@0.5, chronology log table, ch. 0-5).
 def fig_chronology():
     rows = [("stock Cellpose-SAM", 0.150, STOCK),
             ("synthetic only, no real labels", 0.236, OURS),
@@ -91,7 +91,7 @@ def fig_chronology():
 
 
 # 3. Calibration check: how hard stock Cellpose finds each image set (lower = harder; real is the target).
-# Difficulty probe, Harsha NOTES 10:18 pm and 4:45 am: naive 0.53-0.71, v1 0.34-0.35, calibrated v3 0.12-0.19, real 0.155-0.164.
+# Difficulty probe, chronology log 10:18 pm and 4:45 am: naive 0.53-0.71, v1 0.34-0.35, calibrated v3 0.12-0.19, real 0.155-0.164.
 def fig_calibration():
     rows = [("naive renders", 0.53, 0.71, OTHER),
             ("first realistic renderer (v1)", 0.34, 0.35, OTHER),

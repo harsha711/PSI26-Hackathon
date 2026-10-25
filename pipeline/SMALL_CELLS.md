@@ -24,5 +24,5 @@ None helps. At 1x the model breaks large cells into small pieces that look like 
 about 7 real small cells and about 150 false ones). Even fixing every small cell would add at most about +0.07 AP.
 **Conclusion:** a model limitation. The next step would be size-aware training, not post-processing.
 
-Code: `team_arms/scripts/small_cells.py`, `small_cells_1x.py`, `flows_1x.py` (tiled 1x inference on a 16 GB VM),
-`small_cells_chain.sh`, `small_cells_1x.sh`. Logs: `team_arms/final/small_cells/`.
+Code: `training_runs/scripts/small_cells.py`, `small_cells_1x.py`, `flows_1x.py` (tiled 1x inference on a 16 GB VM),
+`small_cells_chain.sh`, `small_cells_1x.sh`. Logs: `training_runs/final/small_cells/`.

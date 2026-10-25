@@ -1,7 +1,7 @@
 # Final results: callus PolyT (team split)
 
 Final candidate **adit_v3**: Cellpose-DINO pretrained on GAN-refined synthetic images, then fine-tuned on real ones.
-**Validation AP@0.5 = 0.487** (stock Cellpose: 0.150). The package, card and `predict.py` are in `final_candidate_v3/`;
+**Validation AP@0.5 = 0.487** (stock Cellpose: 0.150). The package, card and `predict.py` are in `final_model/`;
 the weights are on the team VM at `/tmp/psi26_models/adit_v3.zip`.
 
 ## Data split (team split, no leakage)
@@ -54,7 +54,7 @@ The fair comparison is relative gain, or both teams' predictions scored with the
 Stock Cellpose is the same model for both teams. It scores 0.58 on their task and 0.150 on ours, so their task is about
 4x easier for Cellpose before any training.
 
-Protocol sensitivity: the same adit_v3 predictions, always TP / (TP + FP + FN) at IoU 0.5 (`team_arms/scripts/protocol_check.py`):
+Protocol sensitivity: the same adit_v3 predictions, always TP / (TP + FP + FN) at IoU 0.5 (`training_runs/scripts/protocol_check.py`):
 | protocol | AP@0.5 |
 |---|---|
 | whole samples, native resolution, all cells (ours) | **0.487** |
@@ -144,4 +144,4 @@ Tried and rejected:
 | DAPI nuclei as seeds | not usable: 94% of cells show no nucleus |
 | PolyT + DAPI or + transcripts as input | no gain |
 
-Logs: `team_arms/final/v2_analysis/`.
+Logs: `training_runs/final/v2_analysis/`.

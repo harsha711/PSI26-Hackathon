@@ -46,34 +46,33 @@ multi-zoom inference (2×–6×, giant-cell pass) ──► shared scorer on VAL
 
 ## What's where
 
-| folder | what | owner |
-|---|---|---|
-| [`RESULTS.md`](RESULTS.md) | the curated numbers, in story order, each with its source | team |
-| [`figures/`](figures/) | number-only story charts + `make_story_figs.py` (every number sourced in comments) | Samarth |
-| [`evaluation/`](evaluation/) | **the shared scorer** used for every headline number: model cards (`psi/card.py`), verify/TEST gate (`job9.py`), robustness on leaf + zoom (`job11.py`), area/RNA/error analysis (`job12.py`); full log in `EXPERIMENT_LOG.md` (E01–E32) | Samarth |
-| [`synthetic-pipeline/`](synthetic-pipeline/) | Adit's calibrated generator (`src/synth.py`), GAN refiner, training, and **Wallflower** (`final_candidate_v3/`: card + `predict.py`) | Adit |
-| [`generator/`](generator/) | Harsha's mesh slicing, procedural tissue, renderers v1–v3, calibration, two-stage training, two-pass giant-cell merge | Harsha |
-| [`pratham_experiments/`](pratham_experiments/) | Pratham's controlled synthetic-dose study, annotation curve, failure analysis, leaf experiment | Pratham |
-| [`bonus_alignment/`](bonus_alignment/) | bonus track: re-stacking serial sections | Harsha |
-| [`presentation/`](presentation/) | final slides | team |
+| folder | what |
+|---|---|
+| [`RESULTS.md`](RESULTS.md) | the curated numbers, in story order, each with its source |
+| [`figures/`](figures/) | number-only story charts + `make_story_figs.py` (every number sourced in comments) |
+| [`pipeline/`](pipeline/) | the code behind the final model: 3D slicing (`src/slicing.py`), calibrated generator (`src/synth.py`, `scripts/calibrate.py`), GAN refiner (`scripts/train_refiner.py`), training (`training_runs/scripts/`), and **Wallflower** itself (`final_model/`: card + `predict.py`) |
+| [`evaluation/`](evaluation/) | **the shared scorer** behind every headline number: model cards (`psi/card.py`), verify/TEST gate (`job9.py`), robustness on leaf + zoom (`job11.py`), area/RNA/error analysis (`job12.py`); full experiment log in `EXPERIMENT_LOG.md` (E01–E32) |
+| [`experiments/renderer_calibration_two_stage/`](experiments/renderer_calibration_two_stage/) | renderer v1–v3, statistics-range calibration, difficulty probe, synthetic → real two-stage training, giant-cell two-pass merge |
+| [`experiments/synthetic_dose_and_labels/`](experiments/synthetic_dose_and_labels/) | controlled synthetic-dose study, labels-vs-synthetic curve, failure analysis, leaf experiment |
+| [`bonus_alignment/`](bonus_alignment/) | bonus track: re-stacking serial sections |
 
 ## Reproduce
 
-- **Segment an image with Wallflower:** see `synthetic-pipeline/final_candidate_v3/README.txt`.
+- **Segment an image with Wallflower:** see `pipeline/final_model/README.txt`.
   `python predict.py --polyt callus_<n>_polyt.tif --out callus_<n>_pred.tif`. The weights (1.2 GB) are in the team's
   Google folder, not on GitHub.
 - **Score a model:** write a card (`evaluation/final_candidates/README.md`), then run `job9.py` to verify it on VAL.
   A card that doesn't reproduce its expected VAL number within 0.01 is flagged. TEST runs once, logged, and refuses any
   card edited after its check.
 - **Charts:** `python figures/make_story_figs.py`.
-- Seeds are fixed throughout; the data split is in `synthetic-pipeline/splits.json` and `evaluation/psi/splits.py`.
+- Seeds are fixed throughout; the data split is in `pipeline/splits.json` and `evaluation/psi/splits.py`.
 
 ## Live demo (website)
 
 The interactive site (Segment / Generate / Compare / Results / Story, with a 3D callus you can cut anywhere) lives on
-branch [`samarth-redesign`](https://github.com/samarthdshah/PSI26-Hackathon/tree/samarth-redesign/samarth). Setup is in
-[`samarth/DEMO.md`](https://github.com/samarthdshah/PSI26-Hackathon/blob/samarth-redesign/samarth/DEMO.md). It shows real images, so it stays on its own
-branch.
+branch [`samarth-redesign`](https://github.com/samarthdshah/PSI26-Hackathon/tree/samarth-redesign/samarth); setup in
+[`DEMO.md`](https://github.com/samarthdshah/PSI26-Hackathon/blob/samarth-redesign/samarth/DEMO.md). It shows real
+images, so it stays off this branch.
 
 ## Team
 
@@ -84,5 +83,5 @@ branch.
 | **Pratham** | baselines, controlled synthetic-dose study, annotation curve, failure analysis, leaf experiment |
 | **Samarth** | shared scorer + model cards (9 models on one ruler, pre-registered pick), 3 % study, robustness suite, area/RNA analysis, website |
 
-Full working history: branches `harsha`, `pratham`, `samarth`, `samarth-redesign`, `synthetic-pipeline-organs`.
+Full working history lives on the team's other branches; this branch is the curated copy.
 Compute: team VMs (T4), Hazel (L40S), Brev A100, H100, AWS.
