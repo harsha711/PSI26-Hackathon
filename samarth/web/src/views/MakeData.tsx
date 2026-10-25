@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReactCompareSlider } from 'react-compare-slider'
 import { Glass } from '../glass/Glass'
 import { useJSON, ap } from '../lib/data'
@@ -90,17 +90,31 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
     return () => window.removeEventListener('keydown', onKey)
   }, [stepUm, lo, hi])
 
-  // live: re-slice and re-paint a mesh (debounced) whenever the cut or a layer group changes
+  // live: re-slice (and, past the Source step, re-paint) whenever the cut or a layer group changes. One request at a
+  // time: while it runs, later changes collapse into one follow-up for the latest position, so the 2D map keeps
+  // up while the slider is dragged (cancelling on every change left it frozen until the slider stopped).
+  const paintNeeded = step !== 0
+  const slicer = useRef<{ busy: boolean; next: (() => void) | null; key: string }>({ busy: false, next: null, key: '' })
+  const [slicing, setSlicing] = useState(false)
   useEffect(() => {
-    if (src.kind === 'mask' || !canSlice || !sweep || sweep instanceof Error) { setCut(null); return }
-    const ctl = new AbortController()
-    const t = setTimeout(() => {
-      post<SliceRes>('/api/slice', { mesh: src.kind === 'mesh' ? src.id : builtin, offset_um: off, normal: sweep.normal, layers, seed }, ctl.signal)
-        .then((r) => { setCut(r); setErr('') })
-        .catch((e) => { if (e.name !== 'AbortError') setErr(e.message) })
-    }, 120)
-    return () => { clearTimeout(t); ctl.abort() }
-  }, [canSlice, off, JSON.stringify(layers), sweep, src, seed])
+    if (src.kind === 'mask' || !canSlice || !sweep || sweep instanceof Error) { slicer.current.next = null; setCut(null); return }
+    const key = `${src.kind === 'mesh' ? src.id : builtin}|${sweep.normal.join()}`        // drop answers for another mesh or direction
+    if (key !== slicer.current.key) { slicer.current.key = key; setCut(null) }
+    const body = { mesh: src.kind === 'mesh' ? src.id : builtin, offset_um: off, normal: sweep.normal, paint: paintNeeded, layers, seed }
+    const fire = () => {
+      slicer.current.busy = true; setSlicing(true)
+      post<SliceRes>('/api/slice', body)
+        .then((r) => { if (slicer.current.key === key) { setCut(r); setErr('') } })
+        .catch((e) => setErr(e.message))
+        .finally(() => {
+          slicer.current.busy = false
+          const next = slicer.current.next; slicer.current.next = null
+          if (next) next(); else setSlicing(false)
+        })
+    }
+    if (slicer.current.busy) slicer.current.next = fire
+    else fire()
+  }, [canSlice, off, JSON.stringify(layers), sweep, src, seed, paintNeeded])
 
   // live: repaint an uploaded mask when the layer groups change
   useEffect(() => {
@@ -122,8 +136,9 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   const img = src.kind === 'mask'
     ? { mask: painted?.mask, polyt: painted?.polyt, dapi: painted?.dapi, cells: painted?.cells ?? 0, widthUm: (painted?.w ?? 0) * (painted?.um_per_px ?? 0.324) }
     : { mask: cut?.mask ?? (src.kind === 'builtin' ? `${S}mask_${pad(near.i)}.png` : undefined),
-        polyt: cut?.polyt ?? (src.kind === 'builtin' ? `${S}polyt_${pad(near.i)}.jpg` : undefined),
-        dapi: cut?.dapi ?? (src.kind === 'builtin' ? `${S}dapi_${pad(near.i)}.jpg` : undefined),
+        // a live cut not painted yet shows no image rather than a recorded one of a different cut
+        polyt: cut ? cut.polyt : src.kind === 'builtin' ? `${S}polyt_${pad(near.i)}.jpg` : undefined,
+        dapi: cut ? cut.dapi : src.kind === 'builtin' ? `${S}dapi_${pad(near.i)}.jpg` : undefined,
         cells: cut && !cut.empty ? cut.cells : src.kind === 'builtin' ? near.cells : 0,
         widthUm: (cut?.w ?? near.w) * sweep.um_per_px }
   const c = cmp && !(cmp instanceof Error) ? cmp : null
@@ -279,6 +294,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
       <Glass className="panel panel--right" aria-live="polite">
         {step === 0 && <>
           <h2 className="num">{cut?.empty ? 'No tissue here' : img.cells ? `${img.cells.toLocaleString()} cells in this cut` : sourceName}</h2>
+          {slicing && <p className="src" style={{ margin: 0 }}>Cutting…</p>}
           <p className="lede">{cut?.empty ? cut.message : src.kind === 'mask' ? 'Your mask is used as it is: every cell keeps its outline.' : 'Cutting the 3D tissue gives a 2D map of cell outlines that is correct by construction: no one has to draw them.'}</p>
           {src.kind === 'builtin' && img.mask && <img src={img.mask} alt="Cell outlines from this cut, one colour per cell" style={{ width: '100%', borderRadius: 10, marginTop: 12, background: '#000', imageRendering: 'pixelated' }} />}
           <p className="src">{builtin === 'callus' ? 'Same colours as the 3D view: cell size. ' : ''}Training cuts were also randomly rescaled and stretched, so the model sees many cell sizes.</p>
@@ -373,7 +389,7 @@ function Hint({ children }: { children: ReactNode }) {
 /** The painted image in the chosen view; outlines are traced from the cell map in the browser. */
 function PaintStage({ img, mode }: { img: { mask?: string; polyt?: string; dapi?: string }; mode: ChannelMode }) {
   const edges = useEdges(img.mask)
-  if (!img.polyt && !(mode === 'labels' && img.mask)) return <Hint>No image yet.</Hint>
+  if (!img.polyt && !(mode === 'labels' && img.mask)) return <Hint>Painting this cut…</Hint>
   return <ChannelLayers mode={mode} polyt={img.polyt} dapi={img.dapi} labels={img.mask} outlines={edges} fit="contain" />
 }
 
