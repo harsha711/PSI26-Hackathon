@@ -34,6 +34,19 @@ Synthetic pairs (GAN-refined, `refined_v1_sections`) are rescaled from 4x to 3x 
 
 - The other organs make by far the best warm-up: 0.295 without a single callus label, vs 0.195 with synthetic only.
 - After the callus fine-tune both end at the same level (0.436 vs 0.441, within seed noise; 40 vs 100 epochs).
-- The ensemble and mixed fine-tune results are added in `team_arms/final/organs/` when they finish.
+
+Starting from the final model adit_v3 (quick mode: plain image, no TTA, full adit_v2 merge; AP@0.5, callus_1 / callus_2):
+| model | AP@0.5 | per sample |
+|---|---|---|
+| **adit_v3** | **0.478** | 0.514 / 0.440 |
+| adit_v3 + organ-trained model (averaged) | 0.475 | 0.507 / 0.442 |
+| organ-trained model alone | 0.474 | 0.505 / 0.441 |
+| adit_v3 fine-tuned on 70% callus + 30% synthetic & organs (30 epochs) | 0.468 | 0.507 / 0.428 |
+| adit_v3 + that fine-tuned model (averaged) | 0.479 | 0.518 / 0.438 |
+
+Single pass at 3x, the mixed fine-tune scores 0.438 (adit_v3: 0.441).
+**Conclusion:** other organs give a much better warm-up, but none of the ways we tried to use them beats adit_v3 on
+callus: every result is within about +-0.005 of it and no variant improves both validation samples.
+adit_v3 stays the final model.
 
 Logs: `team_arms/final/organs/`.

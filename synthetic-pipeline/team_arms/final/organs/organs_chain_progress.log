@@ -1,1 +1,14 @@
 === 2026-10-25_09:17:13 START ensemble flows
+[final] adit_v3_q              TTA=0 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.478 AP75=0.230 recall S/M/L=0.19/0.58/0.94 per-sample [0.514, 0.44]
+[final] ens_v3_organs_q        TTA=0 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.475 AP75=0.230 recall S/M/L=0.19/0.57/0.94 per-sample [0.507, 0.442]
+[final] organs_alone_q         TTA=0 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.474 AP75=0.233 recall S/M/L=0.17/0.56/0.93 per-sample [0.505, 0.441]
+=== 2026-10-25_09:36:34 ENSEMBLE DONE
+=== 2026-10-25_09:36:34 START mix
+training pairs: {'data/syn3x:300': 300, 'data/organs': 308, 'real_dev:9,3,4,6,10@f3': 139} (loaded in 228s, peak RAM 6.8 GB); real fraction per epoch: 0.7
+[vm_v3_mix] VAL [1, 2] f=3: AP50=0.438 AP75=0.218 recall50 S/M/L=0.17/0.52/0.77
+=== 2026-10-25_11:23:51 END mix exit=0
+[final] mix_alone_q            TTA=0 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.468 AP75=0.224 recall S/M/L=0.19/0.57/0.92 per-sample [0.507, 0.428]
+[final] ens_v3_mix_q           TTA=0 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.479 AP75=0.233 recall S/M/L=0.19/0.58/0.93 per-sample [0.518, 0.438]
+=== 2026-10-25_11:41:20 MIX SCORED
+training pairs: {'data/syn3x:300': 300, 'data/organs': 308, 'real_dev:9,3,4,6,10@f3': 139} (loaded in 228s, peak RAM 6.8 GB); real fraction per epoch: 0.7
+[vm_v3_mix] VAL [1, 2] f=3: AP50=0.438 AP75=0.218 recall50 S/M/L=0.17/0.52/0.77
