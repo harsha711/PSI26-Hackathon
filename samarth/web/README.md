@@ -38,6 +38,8 @@ PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_generate.py     # real vs
 ../.venv/bin/python web/scripts/import_overlays.py "<job 12 overlays folder>"   # Compare
 PYTHONPATH=$PWD ../.venv/bin/python web/scripts/callus_mesh.py ~/Downloads/callus.ply   # organizers' callus mesh → data/3d/callus.npz (~1.5 min)
 PYTHONPATH=$PWD ../.venv/bin/python web/scripts/export_assets.py       # callus 1 images, callus 3D model, 30 cuts (--skip-segment: mesh only)
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/export_assets.py --skip-segment --skip-mesh --axes x,y,top   # 30 cuts per extra direction, ~3 min
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/tissue3d_assets.py     # geometry for the 3D view (data/tissue3d/, ~10 s)
 ```
 Recorded and live runs go through the same functions:
 - `server/cells.py`: the check and the exports;
@@ -76,7 +78,7 @@ UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail
   - Dropped: label 525 (the segmented background), label 2056 (≈ 122 µm, wraps other cells in cuts; training's cuts drop it too) and 144 cells cut off by the scan's edge, leaving 1,902 cells.
   - Each cell's surface is simplified (24 M → 3.1 M triangles). Cuts match the full mesh: same cells, 99 % outline overlap.
   - Colour = cell size (viridis, light = small). Cells grow with depth: median 12 µm at the surface, 15 / 18 µm deeper, 25 µm in the core. The 2D cut maps use the same colours, with dark walls.
-  - **3D view** (`src/views/Tissue3D.tsx`, chosen in the rendering lab `lab3d.html` + `scripts/mesh_lab.py`): every cell at full slicing detail, packed as delivered (13 MB, meshopt), cut open by the cut plane; the cut face shows the real section (the same one as the 2D map, live or saved); ambient occlusion (three.js GTAO) and light lines where two cells meet.
+  - **3D view** (`src/lib/wallLight.ts` + `src/views/TissueView.tsx`, geometry from `scripts/tissue3d_assets.py`): every cell as its own smoothed shell, cut open along Tilted, X, Y or Top. The cut face is computed from the mesh (the exact cross-section of every cell, in the same colours as the 2D map beside it, which shows that direction's recorded or live cut). Light lines where two cells meet (cell-id pass), ambient occlusion (three.js GTAO). Colour by size, elongation, depth or neighbours; hover a cell for its numbers, click to pick it out. `?still&axis=x` skips the slice-in animation (screenshots).
 - **Real comparison:** the 9-model comparison on callus 1 and 2.
 - **Generated:**
   - every image in Generate's Paint and Download steps;

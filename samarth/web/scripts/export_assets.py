@@ -1,13 +1,14 @@
 """Export the real data the Cell Studio web mock replays (no backend needed).
 
     PYTHONPATH=$PWD .venv/bin/python web/scripts/export_assets.py [--skip-cellpose] [--skip-mesh] [--skip-segment]
-        [--mesh callus|root]
+        [--mesh callus|root] [--axes tilted,x,y,top]
 
 Writes web/public/data/:
   segment/   callus 1 window at 1/3 size: PolyT + DAPI channels, expert / stock outline overlays,
              transcript dots, uncertainty tiles, numbers (segment.json)
   mesh/      the 3D mesh decimated cell by cell → <mesh>.glb (vertex colour = cell colour)
   sweep/     30 parallel cuts through it: label mask + painted PolyT / DAPI per cut (sweep.json names the mesh)
+  sweep_x/, sweep_y/, sweep_top/   the same along X, Y and from the top (the 3D view's Section choices)
 The default mesh is callus (data/3d/callus.npz, made by web/scripts/callus_mesh.py); --mesh root uses tutorial.npz.
 Everything comes from psi/ (slicer, painter, Cellpose wrapper); nothing is hand-drawn.
 """
@@ -161,15 +162,21 @@ def mesh_assets(name):
     return c, lut
 
 
-def sweep_assets(name, c, lut, n_frames=30):
-    out = OUT / "sweep"
+# Section directions offered by the 3D view. Each normal points toward the default camera, so the cut face faces it.
+AXES = {"tilted": ("sweep", [0.35, 0.25, 1.0]), "x": ("sweep_x", [1, 0, 0]), "y": ("sweep_y", [0, -1, 0]),
+        "top": ("sweep_top", [0, 0, 1])}
+
+
+def sweep_assets(name, c, lut, axis="tilted", n_frames=30):
+    folder, n = AXES[axis]
+    out = OUT / folder
     if out.exists():
         for f in out.iterdir():
             f.unlink()
     out.mkdir(parents=True, exist_ok=True)
     z = np.load(MESH_NPZ[name])
     V, Fc, L = z["vertices"], z["faces"], z["labels"]
-    n = np.array([0.35, 0.25, 1.0]); n /= np.linalg.norm(n)
+    n = np.array(n, np.float64); n /= np.linalg.norm(n)
     s = (V - c) @ n
     lo, hi = np.percentile(s, [8, 92])
     frames = []
@@ -196,7 +203,7 @@ def sweep_assets(name, c, lut, n_frames=30):
         from matplotlib import colormaps
         ts = np.linspace(0, 1, 6)
         cs = {**cs, "stops": ["#%02x%02x%02x" % tuple(int(255 * x) for x in colormaps["viridis"](1.0 + t * (0.18 - 1.0))[:3]) for t in ts]}
-    (out / "sweep.json").write_text(json.dumps(dict(mesh=name, glb=f"/data/mesh/{name}.glb", info=info, legend=cs,
+    (out / "sweep.json").write_text(json.dumps(dict(mesh=name, axis=axis, glb=f"/data/mesh/{name}.glb", info=info, legend=cs,
                                                     cells=int(len(np.unique(L))), normal=n.round(5).tolist(), center=c.round(3).tolist(),
                                                     um_per_px=G.UM_PER_PX, frames=frames), indent=1))
 
@@ -207,6 +214,7 @@ def main():
     ap.add_argument("--skip-mesh", action="store_true")
     ap.add_argument("--skip-segment", action="store_true")
     ap.add_argument("--mesh", default="callus", choices=sorted(MESH_NPZ))
+    ap.add_argument("--axes", default="tilted", help="comma list of " + ",".join(AXES))
     a = ap.parse_args()
     if not a.skip_segment:
         segment_assets(a.skip_cellpose)
@@ -215,7 +223,8 @@ def main():
     else:
         z = np.load(MESH_NPZ[a.mesh])
         c, lut = z["vertices"].astype(np.float64).mean(0), mesh_lut(z)
-    sweep_assets(a.mesh, c, lut)
+    for axis in a.axes.split(","):
+        sweep_assets(a.mesh, c, lut, axis)
 
 
 if __name__ == "__main__":

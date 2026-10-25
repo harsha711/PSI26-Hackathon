@@ -1,33 +1,38 @@
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ReactCompareSlider } from 'react-compare-slider'
-import * as THREE from 'three'
 import { Glass } from '../glass/Glass'
 import { useJSON, ap } from '../lib/data'
 import { post, useLive, type SliceRes } from '../lib/api'
 import { Stain, type StainColor } from '../lib/Stain'
 import { Center } from './Segment'
 import R from '../data/results.json'
-import { Tissue3D, type Cap } from './Tissue3D'
+import { TissueView } from './TissueView'
+import { MODES, type CapLook, type ColorMode } from '../lib/wallLight'
 
 /** Generate: for people who build segmentation models. Labelled tissue (a 3D mesh, or a 2D mask) → realistic PolyT/DAPI
  *  image + mask pairs to train on, checked against a real image of the same cells. Recorded examples come from
- *  web/scripts/export_assets.py (the 30 callus cuts; mesh from web/scripts/callus_mesh.py) and web/scripts/record_generate.py (real vs fake, sample zip). */
+ *  web/scripts/export_assets.py (30 callus cuts per section direction; mesh from web/scripts/callus_mesh.py),
+ *  web/scripts/tissue3d_assets.py (the 3D view's geometry) and web/scripts/record_generate.py (real vs fake, sample zip). */
 export const MAKE_STEPS = ['Source', 'Paint', 'Real vs fake', 'Download']
 
 type Sweep = {
   mesh?: string; glb?: string; cells?: number; info?: { um_per_voxel?: number; dropped_edge_cells?: number; source?: string; size_um?: number[] }
   legend?: { lo: number; hi: number; median: number; stops: string[] }
   normal: [number, number, number]; um_per_px: number
-  frames: { i: number; offset_um: number; cells: number; w: number; h: number; slice_seconds: number; corners?: Cap['corners'] }[]
+  frames: { i: number; offset_um: number; cells: number; w: number; h: number; slice_seconds: number }[]
 }
 type Hist = { real: number[]; fake: number[]; edges: number[]; real_median: number; fake_median: number }
 type Cmp = { title: string; cells: number; w: number; um_per_px: number; render_ms: number; draws: { seed: number; hist: Hist }[]; note: string }
 type PaintRes = { cells: number; w: number; h: number; render_ms: number; um_per_px: number; mask: string; polyt: string; dapi: string; real?: string; hist?: Hist }
 type Source = { kind: 'builtin' } | { kind: 'mesh'; id: string; name: string; cells: number; size: number } | { kind: 'mask'; file: File }
 
-const S = '/data/sweep/', G = '/data/generate/'
+const G = '/data/generate/'
+// section directions: each has its own 30 recorded cuts (export_assets.py --axes); the normal is in its sweep.json
+type Axis = 'tilted' | 'x' | 'y' | 'top'
+const AXES: { id: Axis; label: string; dir: string }[] = [
+  { id: 'tilted', label: 'Tilted', dir: '/data/sweep/' }, { id: 'x', label: 'X', dir: '/data/sweep_x/' },
+  { id: 'y', label: 'Y', dir: '/data/sweep_y/' }, { id: 'top', label: 'Top', dir: '/data/sweep_top/' },
+]
 const pad = (i: number) => String(i).padStart(2, '0')
 
 // psi/render.py's 12 layers in four groups a person can reason about
@@ -42,11 +47,18 @@ const layersOf = (on: Record<string, boolean>) =>
 const ALL_ON = Object.fromEntries(GROUPS.map((g) => [g.key, true])) as Record<string, boolean>
 
 export function MakeData({ step, planeGlass }: { step: number; go: (s: number) => void; planeGlass: boolean }) {
-  const sweep = useJSON<Sweep>(S + 'sweep.json')
+  // ?axis=x|y|top opens on that cut direction (handy for slides)
+  const [axis, setAxis] = useState<Axis>(() => AXES.find((a) => location.search.includes(`axis=${a.id}`))?.id ?? 'tilted')
+  const sweeps = { tilted: useJSON<Sweep>(AXES[0].dir + 'sweep.json'), x: useJSON<Sweep>(AXES[1].dir + 'sweep.json'),
+    y: useJSON<Sweep>(AXES[2].dir + 'sweep.json'), top: useJSON<Sweep>(AXES[3].dir + 'sweep.json') }
+  const S = AXES.find((a) => a.id === axis)!.dir
+  const sweep = sweeps[axis]
+  const [colorBy, setColorBy] = useState<ColorMode>('size')
+  const [capLook, setCapLook] = useState<CapLook>('cells')
   const cmp = useJSON<Cmp>(G + 'compare.json')
   const live = useLive()
   const [src, setSrc] = useState<Source>({ kind: 'builtin' })
-  const [off, setOff] = useState(-2.7)
+  const [off, setOff] = useState(axis === 'tilted' ? -2.7 : 0)
   const [groups, setGroups] = useState(ALL_ON)
   const [cut, setCut] = useState<SliceRes | null>(null)
   const [painted, setPainted] = useState<PaintRes | null>(null)       // a painted uploaded mask
@@ -112,9 +124,6 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         dapi: cut?.dapi ?? (src.kind === 'builtin' ? `${S}dapi_${pad(near.i)}.jpg` : undefined),
         cells: cut && !cut.empty ? cut.cells : src.kind === 'builtin' ? near.cells : 0,
         widthUm: (cut?.w ?? near.w) * sweep.um_per_px }
-  // the section drawn on the 3D cut face: the live cut, or the nearest saved one
-  const cap: Cap | null = cut?.cap && cut.corners ? { src: cut.cap, corners: cut.corners }
-    : !cut && near?.corners ? { src: `${S}cap_${pad(near.i)}.png`, corners: near.corners } : null
   const c = cmp && !(cmp instanceof Error) ? cmp : null
   const hist = mine?.hist ?? c?.draws[draw]?.hist
   const tissue = builtin === 'callus' ? 'Callus' : 'Root'
@@ -153,16 +162,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
       {/* the stage: the 3D tissue while choosing the cut, otherwise the 2D images */}
       {step === 0 && src.kind === 'builtin' ? (
         <div style={{ position: 'absolute', inset: 0 }}>
-          <Canvas camera={{ position: [470, -415, 570], fov: 34, near: 1, far: 6000 }} gl={{ antialias: true }} dpr={[1, 1.5]}>
-            <Suspense fallback={null}><Tissue3D url={sweep.glb ?? '/data/mesh/callus.glb'} normal={sweep.normal} offset={shownOff} cap={cap} /></Suspense>
-            <OrbitControls makeDefault enablePan={false} target={[0, 0, -25]} minDistance={200} maxDistance={1400} />
-          </Canvas>
-          {sweep.legend && <div className="sizelegend" aria-label={`Colour = cell size, ${sweep.legend.lo.toFixed(0)} to ${sweep.legend.hi.toFixed(0)} µm`}>
-            <b>Cell size</b>
-            <i style={{ background: `linear-gradient(90deg, ${sweep.legend.stops.join(', ')})` }} />
-            <span className="num"><span>{sweep.legend.lo.toFixed(0)} µm</span><span>{sweep.legend.hi.toFixed(0)} µm</span></span>
-            <small>Small cells at the surface, large ones inside. The cut face is the same section as the 2D map.</small>
-          </div>}
+          <TissueView normal={sweep.normal} offset={shownOff} mode={colorBy} capLook={capLook} legend={sweep.legend} />
         </div>
       ) : (
         <div className="imgframe">
@@ -198,12 +198,30 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
             <Upload label={src.kind === 'mask' ? src.file.name : 'Your 2D mask (.tif)'} hint={src.kind === 'mask' ? 'click to replace' : 'One number per cell, e.g. an expert annotation'} accept=".tif,.tiff" active={src.kind === 'mask'} onFile={(f) => f && setSrc({ kind: 'mask', file: f })} />
           </> : <p className="src">Start the server (./demo.sh) to use your own mesh or mask.</p>}
           {src.kind !== 'mask' && <>
+            {src.kind === 'builtin' && <>
+              <h3>Cut direction</h3>
+              <div className="seg" role="group" aria-label="Cut direction">
+                {AXES.map((a) => <button key={a.id} type="button" aria-pressed={axis === a.id}
+                  onClick={() => { setAxis(a.id); setOff(a.id === 'tilted' ? -2.7 : 0) }}>{a.label}</button>)}
+              </div>
+            </>}
             <h3>Move the cut</h3>
             <input className="range" type="range" min={lo} max={hi} step={stepUm} value={off} onChange={(e) => setOff(+e.target.value)} aria-label="Cut depth in micrometres" />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }} className="muted">
               <span>{shownOff > 0 ? '+' : ''}{shownOff.toFixed(1)} µm from the centre</span><span>↑ ↓ keys</span>
             </div>
             <p className="src">{canSlice ? 'Live: every position is sliced on this laptop.' : 'Recorded: the cut snaps to 30 saved positions. Start the server for any position.'}</p>
+          </>}
+          {src.kind === 'builtin' && <>
+            <h3>Colour the 3D cells by</h3>
+            <div className="seg" role="group" aria-label="Colour cells by">
+              {(Object.keys(MODES) as ColorMode[]).map((k) => <button key={k} type="button" aria-pressed={colorBy === k} onClick={() => setColorBy(k)}>{MODES[k].label}</button>)}
+            </div>
+            <h3>Cut face</h3>
+            <div className="seg" role="group" aria-label="Cut face look">
+              <button type="button" aria-pressed={capLook === 'cells'} onClick={() => setCapLook('cells')}>Cells</button>
+              <button type="button" aria-pressed={capLook === 'membrane'} onClick={() => setCapLook('membrane')}>Walls only</button>
+            </div>
           </>}
         </>}
         {step === 1 && <>

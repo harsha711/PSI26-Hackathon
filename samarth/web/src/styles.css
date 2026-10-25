@@ -587,3 +587,9 @@ p { margin: 0; }
 .sidestats b { display: flex; align-items: center; gap: 8px; }
 .sidestats b i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .sidestats span { color: var(--muted); }
+
+/* 3D tissue view: hover card for one cell */
+.celltip { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; padding: 8px 10px; border-radius: 10px;
+  background: rgba(10, 18, 16, 0.9); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; white-space: nowrap; }
+.celltip b { display: block; font-weight: 600; margin-bottom: 2px; }
+.celltip span { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
