@@ -1,0 +1,6 @@
+=== 2026-10-24_23:42:39 START --name o_real_then_synth_e40 --init-model runs/i_dino_real5_e100/models/i_dino_real5_e100 --synth data/refined_v1_sections:1200 --synth-zoom 1.333333 --factor 3 --epochs 40 --nimg-per-epoch 100 --val 1,2 --eval-factors 3
+[o_real_then_synth_e40] VAL [1, 2] f=3: AP50=0.375 AP75=0.181 recall50 S/M/L=0.15/0.42/0.72
+=== 2026-10-25_00:01:21 END exit=0
+=== 2026-10-25_00:01:21 START --name o_real_synth_real_e60 --init-model runs/o_real_then_synth_e40/models/o_real_then_synth_e40 --real-dev 9,3,4,6,10 --factor 3 --epochs 60 --nimg-per-epoch 100 --val 1,2 --eval-factors 3
+[o_real_synth_real_e60] VAL [1, 2] f=3: AP50=0.443 AP75=0.229 recall50 S/M/L=0.17/0.52/0.81
+=== 2026-10-25_00:23:24 END exit=0

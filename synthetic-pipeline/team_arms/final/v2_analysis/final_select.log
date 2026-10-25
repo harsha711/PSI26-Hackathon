@@ -42,3 +42,5 @@ BEST on validation: ens4_real_pt TTA=1 cellprob=0.0 flow=0.4 AP50=0.464 AP75=0.2
 [final] pt_v2                  TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.487 AP75=0.235 recall S/M/L=0.20/0.58/0.94 per-sample [0.515, 0.458]
 [final] pt_plain_v2            TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.480 AP75=0.237 recall S/M/L=0.19/0.57/0.95 per-sample [0.504, 0.456]
 [final] real_plus_pt_v2        TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.481 AP75=0.237 recall S/M/L=0.19/0.57/0.94 per-sample [0.502, 0.458]
+[final] o_real_then_synth_e40_v2 TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.414 AP75=0.198 recall S/M/L=0.14/0.46/0.90 per-sample [0.408, 0.42]
+[final] o_real_synth_real_e60_v2 TTA=1 cellprob=+0.0 flow=0.4 niter=200 min2=4000 4x=1: AP50=0.479 AP75=0.236 recall S/M/L=0.18/0.57/0.94 per-sample [0.49, 0.467]
