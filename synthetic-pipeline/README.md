@@ -1,5 +1,8 @@
 # Synthetic plant microscopy from cell masks
 
+> **Final results (team split, final candidate adit_v3, validation AP@0.5 0.487 vs stock 0.150): see [RESULTS.md](RESULTS.md).**
+> The split table below is from an earlier phase; the team split in RESULTS.md supersedes it.
+
 PSI Hackathon 2026, Advanced Track. We generate synthetic DAPI / PolyT images from
 labelled plant-cell masks (including virtual sections of 3D tissues), use them to
 fine-tune Cellpose-SAM, and measure the effect on **held-out real images**.
