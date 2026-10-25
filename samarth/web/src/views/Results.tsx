@@ -4,18 +4,19 @@ import { ExpandCard } from '../glass/Glass'
 import { ap, pct, useJSON } from '../lib/data'
 import { EXTRA, OUTCOMES, type CompareData } from './CompareModels'
 import R from '../data/results.json'
+import { BonusChart } from './Story'
 
 const C = { stock: 'var(--stock)', ours: 'var(--ours)', team: 'var(--ours)', real: 'var(--muted)' } as Record<string, string>
 const NF = R.noise_floor.value
 const T = R.team_synth
-const axis = { stroke: 'var(--muted)', fontSize: 12, tickLine: false, axisLine: false }
-const tip = { contentStyle: { background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--text)' }, cursor: { fill: 'rgba(255,255,255,0.05)' } }
+export const axis = { stroke: 'var(--muted)', fontSize: 12, tickLine: false, axisLine: false }
+export const tip = { contentStyle: { background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--text)' }, cursor: { fill: 'rgba(255,255,255,0.05)' } }
 
 const PIPELINE = [
   { title: '3D tissue → masks', sub: `${(T.sections.callus + T.sections.root + T.sections.leaf).toLocaleString()} virtual sections of 3 organs`, href: '#/make/0' },
   { title: 'Masks → images', sub: `calibrated painter + GAN refiner, ${T.pairs.toLocaleString()} pairs`, href: '#/make/2' },
   { title: 'Images → model', sub: `synthetic first, then ${T.real_crops} real crops`, href: '#/segment/1' },
-  { title: 'Model → evaluation', sub: `held-out callus: ${ap(R.ladder[0].ap)} → ${ap(R.ladder[R.ladder.length - 1].ap)}`, href: '#/compare' },
+  { title: 'Model → evaluation', sub: `sealed test: ${ap(R.test.models[8].test)} → ${ap(R.test.models[0].test)}`, href: '#/compare' },
 ]
 
 function Ladder({ big = false }: { big?: boolean }) {
@@ -51,13 +52,13 @@ function NoiseBar(p: any) {
   )
 }
 
-function Cliff() {
+export function Cliff() {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={R.cliff} margin={{ left: -18, right: 8, top: 18, bottom: 0 }} barGap={4}>
         <CartesianGrid vertical={false} stroke="var(--line)" />
         <XAxis dataKey="label" {...axis} />
-        <YAxis domain={[0, 0.45]} {...axis} tickFormatter={(v) => v.toFixed(1)} />
+        <YAxis domain={[0, 0.45]} ticks={[0, 0.1, 0.2, 0.3, 0.4]} {...axis} tickFormatter={(v) => v.toFixed(1)} />
         <Tooltip {...tip} formatter={(v: any, n: any) => [ap(v), n === 'real' ? 'Real outlines only' : 'Synthetic first, then real']} />
         <Bar dataKey="real" fill="var(--stock)" radius={[4, 4, 0, 0]} isAnimationActive={false} name="real">
           <LabelList dataKey="real" position="top" formatter={(v: any) => ap(v)} style={{ fill: 'var(--muted)', fontSize: 11 }} />
@@ -105,11 +106,11 @@ const BINS = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['al
 const PAIR = [['stock', 'Stock', 'var(--stock)'], ['adit_v3', 'Ours', 'var(--ours)']] as const
 
 /** What happened to each expert-drawn cell, stock vs ours, by size (Hazel job 12, whole callus 1 + 2). */
-function Outcomes({ data, big = false }: { data: CompareData; big?: boolean }) {
+function Outcomes({ whole, big = false }: { whole: CompareData['whole']; big?: boolean }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', alignItems: 'center', columnGap: 10, rowGap: big ? 8 : 2, fontSize: big ? 14 : 11 }}>
       {BINS.map(([bin, label]) => PAIR.map(([c, who, color], j) => {
-        const w = data.whole[c]
+        const w = whole[c]
         const t = bin === 'all' ? w.true : w.by_bin[bin]
         const parts = [t.good, t.loose, t.merged + t.split, t.missed]
         const sum = parts.reduce((a, b) => a + b, 0) || 1
@@ -126,8 +127,8 @@ function Outcomes({ data, big = false }: { data: CompareData; big?: boolean }) {
   )
 }
 
-function FailGallery({ data }: { data: CompareData }) {
-  const g = data.gallery.adit_v3 ?? {}
+function FailGallery({ gallery }: { gallery: CompareData['gallery'] }) {
+  const g = gallery.adit_v3 ?? {}
   const rows = [['merged', 'Two or more cells drawn as one'], ['missed', 'Expert cell not found'], ['extra_tissue', 'Cell that isn\'t there']] as const
   return <>{rows.filter(([k]) => g[k]?.length).map(([k, label]) => (
     <div key={k} style={{ marginTop: 10 }}>
@@ -173,8 +174,8 @@ export function Results() {
       <div className="bento" style={{ position: 'relative', inset: 'auto', flex: 1, minHeight: 0 }}>
         <ExpandCard className="tile--hero" title="From stock to best"
           tile={<>
-            <h3>3× more cells drawn correctly</h3>
-            <p className="sub">Held-out callus 1 + 2. The whisker on each bar is ±{NF}, how much a model moves when simply retrained.</p>
+            <h3>2.7× stock on 4 sealed samples</h3>
+            <p className="sub">Each step on held-out callus 1 + 2; the sealed test is in the detail. The whisker is ±{NF}, how much a model moves when simply retrained.</p>
             <div className="chart"><Ladder /></div>
             <Key items={[['var(--stock)', 'Stock'], ['var(--ours)', 'Ours / team']]} />
           </>}
@@ -182,8 +183,9 @@ export function Results() {
             <p><b>Score</b> = cells drawn correctly ÷ (correct + false alarms + misses). This is the strict version: every extra cell counts against the model, even on empty glass.</p>
             <p>Most of the gain came from the training recipe: showing the model crops that include empty slide, so it learns what background looks like.</p>
             <p>The clean-up step uses biology: callus cells always touch a neighbour, so lone "cells" are removed ({R.cleanup.stock_outside} → {R.cleanup.ours_outside} cells drawn on bare glass).</p>
-            <p><b>Final test.</b> Four sealed samples (callus 5, 7, 8, 11), scored once after every choice was frozen: Wallflower <b>0.470</b> vs stock <b>0.173</b>, inside the 0.46–0.48 we predicted beforehand (E31). The pictures are in Compare, under Final test.</p>
-            <p className="src">Sources: {R.ladder.map((d) => d.src).join(', ')} · noise floor {R.noise_floor.src}</p>
+            <p><b>Final test.</b> Four sealed samples (callus 5, 7, 8, 11), scored once after every choice was frozen: Wallflower <b>{ap(R.test.models[0].test)}</b> vs stock <b>{ap(R.test.models[8].test)}</b>, inside the {R.test.predicted.join('–')} we predicted beforehand (difference CI {R.test.ci_vs_stock.join(' to ')}). F1 {R.test_head.f1[1].toFixed(2)} vs {R.test_head.f1[0].toFixed(2)}. All 9 frozen team models scored {ap(R.test.models[7].test)}–{ap(R.test.models[0].test)}. The pictures are in Compare, under Final test.</p>
+            <p><b>Never-trained conditions.</b> Unseen leaf tissue {ap(R.robust.leaf[1])} vs stock {ap(R.robust.leaf[0])}; images zoomed ×0.67 / ×1.5: {ap(R.robust.zoom_small[1])} / {ap(R.robust.zoom_big[1])} vs {ap(R.robust.zoom_small[0])} / {ap(R.robust.zoom_big[0])} ({R.robust.src}).</p>
+            <p className="src">Sources: {R.ladder.map((d) => d.src).join(', ')} · noise floor {R.noise_floor.src} · test {R.test.src}</p>
           </Detail>} />
 
         <ExpandCard title="Annotate less" tile={<>
@@ -195,7 +197,8 @@ export function Results() {
           <p>With 11 % of cells outlined the model scores {ap(R.cliff[1].real)}, the same as with every cell ({ap(R.cliff[2].real)}).</p>
           <p>At 3 %, <b>which</b> crops you outline matters most: three random picks scored {ap(R.picks.min)} to {ap(R.picks.max)}.</p>
           <p>Starting from our synthetic images added +{ap(R.picks.gain_mean)} on average, positive in {R.picks.positive} picks, with every confidence interval above zero. We wrote the rule down before running it.</p>
-          <p className="src">{R.cliff.map((c) => c.src).join(', ')}</p>
+          <p><b>Zero outlines.</b> Stock Cellpose outlines the images itself, keeps its confident cells and retrains: {R.selftrain.map((s) => ap(s.ap)).join(' → ')} after two rounds. Starting that loop from a weak 3 % model made it worse (0.277 → 0.258): its mistakes get taught as truth, which is why a person should correct the drafts.</p>
+          <p className="src">{R.cliff.map((c) => c.src).join(', ')} · self-training {R.selftrain_src}</p>
         </Detail>} />
 
         <ExpandCard title="Synthetic data" tile={<>
@@ -205,23 +208,28 @@ export function Results() {
         </>} detail={<Detail title="Synthetic data: scale and realism" chart={<Realism />}>
           <p><b>Scale.</b> {T.pairs.toLocaleString()} image/mask pairs, cut from 3D meshes of callus ({T.sections.callus}), root ({T.sections.root}) and leaf ({T.sections.leaf} sections), painted by a generator calibrated to real callus statistics, then made realistic by a pix2pix GAN refiner. Trained on the cluster's H100s.</p>
           <p><b>Realism matters.</b> Outlines plus noise barely beat stock ({ap(T.realism[1].ap)}). Calibrating the painter to real images: {ap(T.realism[2].ap)}. Adding the GAN refiner: {ap(T.realism[3].ap)}, with no real labels at all.</p>
+          <img src="/data/story/refiner_heldout.png" alt="Procedural render, GAN-refined, real PolyT of the same mask, refined with outline" style={{ width: '100%', borderRadius: 8, background: '#fff' }} />
+          <p className="muted" style={{ fontSize: 13 }}>Left to right: our render, GAN-refined, the real image of the same mask, refined with the mask on top. Pairs held out of the GAN's training (training samples, not test).</p>
+          <p><b>Measurably realistic.</b> Stock Cellpose scores our images like real ones now: naive renders {ap(R.probe.rows[0].lo!)}–{ap(R.probe.rows[0].ap)}, calibrated {ap(R.probe.rows[2].ap)}, real {ap(R.probe.rows[3].ap)}. Realism alone wasn't enough as training data ({ap(R.probe.alone.calibrated)} vs {ap(R.probe.alone.uncalibrated)}).</p>
+          <p><b>Synthetic first, then real.</b> With the same 87 real crops: {ap(R.breakthrough.rows[0].ap)} → {ap(R.breakthrough.rows[3].ap)} (seed 0), mean +{ap(R.breakthrough.seed_mean)} over 5 seeds; on the sealed test +{ap(R.breakthrough.test.paired)}.</p>
           <p><b>Order matters.</b> {T.order.map((o) => `${o.label}: ${ap(o.ap)}`).join(' · ')}. Synthetic data works as a warm-up; training on it last costs about 0.07.</p>
           <p><b>Honest size of the gain.</b> In the full pipeline synthetic pretraining adds +0.006, about seed-to-seed noise. It helps most when real outlines are scarce (see Annotate less).</p>
           <p className="src">{T.src}</p>
         </Detail>} />
 
-        {cmp && !(cmp instanceof Error) && cmp.whole.adit_v3 ? <ExpandCard title="Every expert cell" tile={<>
+        {cmp && !(cmp instanceof Error) && cmp.whole_test?.adit_v3 ? <ExpandCard title="Every expert cell" tile={<>
           <h3>Big cells solved, small cells still merge</h3>
-          <p className="sub">What happened to each expert-drawn cell, held-out callus 1 + 2</p>
-          <div style={{ marginTop: 'auto' }}><Outcomes data={cmp} /></div>
+          <p className="sub">What happened to each expert-drawn cell, sealed test callus 5, 7, 8, 11</p>
+          <div style={{ marginTop: 'auto' }}><Outcomes whole={cmp.whole_test} /></div>
           <Key items={[...OUTCOMES.map((o) => [o.color, o.label] as [string, string])]} />
-        </>} detail={<Detail title="What happens to each expert-drawn cell" chart={<Outcomes data={cmp} big />}>
-          <p>Large cells: {pct(cmp.whole.adit_v3.by_bin.large.good / Object.values(cmp.whole.adit_v3.by_bin.large).reduce((a, b) => a + b, 0))} get a tight outline from our model. Stock misses most small and medium cells and half of the large ones.</p>
+        </>} detail={<Detail title="What happens to each expert-drawn cell (sealed test)" chart={<Outcomes whole={cmp.whole_test} big />}>
+          <p><b>Giant cells.</b> {R.test_head.giant_share}. Our model finds {pct(R.test_head.giant_found[1])} of them (stock {pct(R.test_head.giant_found[0])}); {pct(cmp.whole_test.adit_v3.by_bin.large.good / Object.values(cmp.whole_test.adit_v3.by_bin.large).reduce((a, b) => a + b, 0))} get a tight outline. Overall it finds {pct(R.test_head.area_found[1])} of the cell area vs {pct(R.test_head.area_found[0])}.</p>
+          <p><b>RNA.</b> {pct(R.test_head.rna[1])} of RNA molecules land in the same cell as the expert's, vs {pct(R.test_head.rna[0])} for stock; per sample {Object.entries(R.test_head.rna_by_sample).map(([k, v]) => `callus ${k} ${pct(v[1])}`).join(', ')}.</p>
           <p>Small cells are where every model struggles: they get merged with a neighbour. That is the next problem to work on.</p>
-          <p>Ours draws <b>{cmp.whole.adit_v3.pred.extra_bg + cmp.whole.adit_v3.pred.extra_tissue}</b> cells that aren't there (pink in the Compare view), against {cmp.whole.adit_v3.n_true.toLocaleString()} expert cells.</p>
+          <p>Ours draws <b>{cmp.whole_test.adit_v3.pred.extra_bg + cmp.whole_test.adit_v3.pred.extra_tissue}</b> cells that aren't there (pink in the Compare view), against {cmp.whole_test.adit_v3.n_true.toLocaleString()} expert cells.</p>
           <h3 style={{ fontSize: 16, marginTop: 12 }}>Where ours still goes wrong</h3>
-          <FailGallery data={cmp} />
-          <p className="src">Ours = Wallflower (Adit's Cellpose-DINO v3) · tight = overlap ≥ 75 %, loose = 50–75 % · extra cells shown in <span style={{ color: EXTRA }}>pink</span> in Segment → Compare · Hazel {cmp.job}, {cmp.made}</p>
+          <FailGallery gallery={cmp.gallery_test ?? cmp.gallery} />
+          <p className="src">Ours = Wallflower (Adit's Cellpose-DINO v3) · tight = overlap ≥ 75 %, loose = 50–75 % · extra cells shown in <span style={{ color: EXTRA }}>pink</span> in Segment → Compare · Hazel {cmp.job}, {cmp.made} · {R.test_head.src}</p>
         </Detail>} /> : <ExpandCard title="Cell sizes" tile={<>
           <h3>Big cells were the easy win</h3>
           <p className="sub">Share of expert cells found, by size</p>
@@ -232,18 +240,16 @@ export function Results() {
           <p className="src">{R.sizes_src}</p>
         </Detail>} />}
 
-        <ExpandCard title="Zero labels" tile={<>
-          <h3>No outlines at all still helps</h3>
-          <p className="sub">Stock Cellpose outlines the images itself, keeps its confident cells, retrains</p>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 18, marginTop: 'auto' }}>
-            {R.selftrain.map((s, i) => (
-              <div key={s.label}><div className="stat__n num" style={{ fontSize: 34, color: i ? 'var(--ours)' : 'var(--stock)' }}>{ap(s.ap)}</div><div className="stat__l">{s.label}</div></div>
-            ))}
-          </div>
-        </>} detail={<Detail title="Self-training with zero human outlines">
-          <p>0.150 → 0.205 → 0.221 after two rounds, still rising. It mostly removes false alarms; small-cell recall doesn't improve.</p>
-          <p>Starting self-training from a weak 3 % model did <b>not</b> help (it learns "big cell = background").</p>
-          <p className="src">{R.selftrain_src}</p>
+        <ExpandCard title="Bonus track" tile={<>
+          <h3>Re-stacking serial sections</h3>
+          <p className="sub">{R.bonus.sections.join(' + ')} cut slices back into one 3D stack, automatically. Landmark error, µm</p>
+          <div style={{ marginTop: 'auto' }}><BonusChart big={false} /></div>
+        </>} detail={<Detail title="Bonus: re-stacking serial sections automatically" chart={<BonusChart />}>
+          <p><b>Task.</b> Put {R.bonus.sections[0]} + {R.bonus.sections[1]} consecutive slices (sets align-1, align-2) back into one 3D stack. Cell masks were given; there is no answer key.</p>
+          <p><b>How.</b> Match neighbouring slices on maps built from the cell masks (outline, cell size, density): every rotation, flipped or not, then fine refinement. All slices are solved together so errors don't build up, and bad input slices are flagged first.</p>
+          <p><b>Checked against</b> landmarks a teammate clicked blind, before seeing any result: {R.bonus.landmarks[0].raw} → {R.bonus.landmarks[0].ours} µm (align-1) and {R.bonus.landmarks[1].raw} → {R.bonus.landmarks[1].ours} µm (align-2), close to the {R.bonus.click_noise} click noise. Scrambled pairs recovered within one cell {R.bonus.scramble.join(' of ')} times; mirror flips caught {R.bonus.flips.join(' of ')}.</p>
+          <p><b>Found in the data.</b> {R.bonus.defect} {R.bonus.stretch}</p>
+          <p className="src">{R.bonus.src}</p>
         </Detail>} />
 
         <ExpandCard className="tile--wide" title="Honest limits" tile={<>

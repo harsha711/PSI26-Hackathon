@@ -17,6 +17,7 @@ export type CompareData = {
   windows: Win[]; names: Record<string, { label: string; owner: string }>; whole: Record<string, Whole>
   gallery: Record<string, Record<string, { file: string; sample: number; area_native: number }[]>>
   whole_test?: Record<string, Whole>; featured_test?: string[]
+  gallery_test?: Record<string, Record<string, { file: string; sample: number; area_native: number }[]>>
 }
 
 const D = '/data/compare/'
