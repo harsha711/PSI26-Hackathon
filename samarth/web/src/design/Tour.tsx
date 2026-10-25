@@ -34,6 +34,11 @@ export function Tour({ go, done }: { view: ViewId; go: (v: ViewId, s?: number) =
     setI(i + 1)
     go(HINTS[i + 1].view, HINTS[i + 1].step)
   }
+  const back = () => {                      // the first hint goes back to the welcome card
+    if (i === 0) return setI(-1)
+    setI(i - 1)
+    go(HINTS[i - 1].view, HINTS[i - 1].step)
+  }
   return (
     <Glass className="tour" style={h.at} role="dialog" aria-label={`Tour ${i + 1} of ${HINTS.length}`}>
       <p>{h.text}</p>
@@ -41,6 +46,7 @@ export function Tour({ go, done }: { view: ViewId; go: (v: ViewId, s?: number) =
         <span>{i + 1} of {HINTS.length}</span>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="btn btn--ghost" onClick={done}>End tour</button>
+          <button type="button" className="btn btn--ghost" onClick={back}>Back</button>
           <button type="button" className="btn" onClick={next}>{i === HINTS.length - 1 ? 'Done' : 'Next'}</button>
         </div>
       </div>
