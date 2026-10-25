@@ -1,0 +1,24 @@
+# Brev A100 lane A (Sat Oct 24, ~10:55 am EDT). Arguments identical to the VM's arms_v2.txt lines.
+# 1) real_only_both again with the VM's seed 0: does the A100 reproduce the VM's 0.403 (3x)? (platform check)
+--name real_only_both_brev --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# 2) a second seed: run-to-run noise, so differences of 0.01-0.03 between arms can be judged
+--name real_only_both_s1 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 10:58 am: real-only with 60 epochs (6,000 real draws). Fair partner for the VM run synth_cal_plus_real_both_e60, and
+# shows whether real-only itself is under-trained at 30 epochs.
+--name real_only_both_e60 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 60 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 11:00 am: third seed of real_only_both (with the VM seed 0 and Brev seeds 0, 1: run-to-run spread)
+--name real_only_both_s2 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+# appended 11:30 am: real_only_both_s1 was stopped. Cellpose reseeds NumPy every epoch (np.random.seed(iepoch)), so --seed 1
+# replayed seed 0 sampling. train_arms.py now offsets that reseed (same as Adit train_arms_v2.py); this is the valid seed-1 run.
+--name real_only_both_s1b --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 11:47 am: old-geometry seed 2 for the geometry test (moved here from lane D)
+--name synth_v3_plus_real_both_s2 --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+--name synth_v3edge_plus_real_both --channels polyt+dapi --synth data/synth_v3edge_tissue:300 --synth data/synth_v3edge_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:58 pm EDT (main agent): seed 1 of calg2_then_real_both (waits for calg2_only_both in lane B)
+--name calg2_then_real_both_s1 --init-model runs/calg2_only_both/models/calg2_only_both --wait-file runs/calg2_only_both/summary.json --wait-hours 2.5 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# appended 1:45 pm Sat (Claude Code; proposed 12:25 pm): more paired seeds of the headline (seed 2 showed no gain at 3x),
+# then the appearance ablation for pretraining on pixel-identical masks (naive vs v3 vs pix2pix; flat shading here).
+--name real_only_both_s3 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 3
+--name real_only_both_s4 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 4
+--name naive_only_both --synth data/naive_tissue:300 --synth data/naive_sections:300 --channels polyt+dapi --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name naive_then_real_both --init-model runs/naive_only_both/models/naive_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

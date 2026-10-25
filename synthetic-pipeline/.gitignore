@@ -1,0 +1,10 @@
+# Large or regenerable artefacts live on the GPU box, not in git
+models/
+datasets/
+cache/
+maskbank/
+*.npy
+*.npz
+*.out
+*.log
+__pycache__/

@@ -1,0 +1,42 @@
+organ,sample,coverage,diam_max,diam_median,diam_p5,diam_p95,frac_area_in_cells_gt_120px,frac_cells_gt_120px,img_shape,mask_dtype,mask_shape,n_cells,note,stains
+callus,callus_1,0.315,1410.5,134.7,68.6,384.3,0.926,0.606,12000x12000,uint32,12000x12000,1240,,dapi+polyt
+callus,callus_10,0.441,1233.5,115.5,52.6,359.9,0.886,0.468,12000x12000,int32,12000x12000,2290,,dapi+polyt
+callus,callus_11,0.407,1083.6,126.3,57.2,447.2,0.918,0.535,12000x12000,uint32,12000x12000,1647,,dapi+polyt
+callus,callus_2,0.315,1113.8,143.4,61.3,482.6,0.944,0.649,12000x12000,uint32,12000x12000,1081,,dapi+polyt
+callus,callus_3,0.267,983.7,172.9,75.4,535.3,0.969,0.758,12000x12000,uint32,12000x12000,707,,dapi+polyt
+callus,callus_4,0.54,1347.2,110.7,53.1,422.1,0.887,0.429,12000x12000,uint32,12000x12000,2601,,dapi+polyt
+callus,callus_5,0.544,1207.9,162.8,75.6,502.8,0.959,0.725,12000x12000,uint32,12000x12000,1663,,dapi+polyt
+callus,callus_6,0.351,1635.3,162.5,70.5,593.4,0.971,0.713,12000x12000,uint16,12000x12000,774,,dapi+polyt
+callus,callus_7,0.297,1207.9,123.3,54.3,481.2,0.922,0.521,12000x12000,uint16,12000x12000,1171,,dapi+polyt
+callus,callus_8,0.293,1441.3,152.5,71.1,499.0,0.953,0.686,12000x12000,uint32,12000x12000,900,,dapi+polyt
+callus,callus_9,0.467,1620.6,113.8,58.4,398.0,0.906,0.458,12000x12000,int32,12000x12000,1885,,dapi+polyt
+im,im_1,0.141,134.3,46.6,28.5,77.6,0.006,0.001,10299x10444,uint16,10299x10444,7439,,cellwall+dapi
+im,im_10,0.522,161.6,77.2,48.3,115.3,0.089,0.036,3480x14589,uint16,3480x14589,5084,,cellwall+dapi
+im,im_11,0.594,224.2,77.6,46.0,117.4,0.11,0.042,2896x13936,uint16,2896x13936,4553,,cellwall+dapi
+im,im_12,0.467,181.9,73.5,45.8,108.7,0.064,0.022,5526x18174,uint16,5526x18174,9987,,cellwall+dapi
+im,im_13,0.439,158.4,74.8,46.8,107.9,0.041,0.015,5586x18504,uint16,5586x18504,9531,,cellwall+dapi
+im,im_14,0.437,128.2,78.3,54.0,108.5,0.033,0.014,1496x2764,uint16,1496x2764,354,,cellwall+dapi
+im,im_15,,,,,,,,10720x6432,,,,no mask (inference only),cellwall+dapi
+im,im_2,0.416,141.7,46.8,28.5,65.9,0.001,0.0,4341x14122,uint32,4341x14122,13910,,cellwall+dapi
+im,im_3,0.259,115.2,47.1,27.2,72.9,0.0,0.0,4202x11557,uint16,4202x11557,6416,,cellwall+dapi
+im,im_4,0.308,133.6,47.6,26.7,75.3,0.001,0.0,5722x14738,uint16,5722x14738,12747,,cellwall+dapi
+im,im_5,0.276,132.1,46.9,26.9,73.5,0.002,0.0,5722x15293,uint16,5722x15293,12251,,cellwall+dapi
+im,im_6,0.298,143.1,53.9,32.3,81.4,0.002,0.0,5723x15293,uint16,5723x15293,10266,,cellwall+dapi
+im,im_7,0.376,137.5,70.5,44.2,99.7,0.01,0.003,12864x4288,uint16,12864x4288,4949,,cellwall+dapi
+im,im_8,0.636,136.6,71.4,46.3,99.8,0.011,0.004,2605x3988,uint16,2604x3988,1540,,cellwall+dapi
+im,im_9,0.466,245.2,80.3,52.8,126.8,0.184,0.067,6432x15008,uint16,6432x15008,7639,,cellwall+dapi
+nodule,nodule_1,0.045,228.4,26.2,10.7,84.8,0.041,0.004,12104x12654x3,uint32,12104x12654,4182,,dapi_cellwall
+nodule,nodule_2,0.067,213.2,24.3,9.2,86.0,0.352,0.032,12090x12661,uint32,12090x12661,5311,,dapi_cellwall
+nodule,nodule_3,0.091,203.7,20.2,10.2,91.2,0.28,0.024,13019x12661,uint32,13019x12661,8182,,dapi_cellwall
+root,root_1,,,,,,,,,,268x13920x1837,,3D mask - skipped,
+root,root_3,,,,,,,,,,262x9696x2223,,3D mask - skipped,
+root,root_4,,,,,,,,,,265x10656x1275,,3D mask - skipped,
+root,root_5,,,,,,,,,,262x10224x2544,,3D mask - skipped,
+root,root_6,,,,,,,,,,265x10224x1829,,3D mask - skipped,
+sam,sam_1,0.899,247.7,88.2,39.4,150.8,0.396,0.178,8576x12864,uint16,8576x12864,13393,,cellwall
+sam,sam_2,0.825,252.4,89.0,55.1,150.6,0.362,0.159,12864x12864,uint16,12864x12864,17804,,cellwall
+sam,sam_3,,,,,,,,12864x12864,,,,no mask (inference only),cellwall
+sam,sam_4,,,,,,,,15008x10720,,,,no mask (inference only),cellwall
+sam,sam_5,,,,,,,,12864x12864,,,,no mask (inference only),cellwall
+sam,sam_6,,,,,,,,12864x12864,,,,no mask (inference only),cellwall
+sam,sam_7,,,,,,,,12864x12864,,,,no mask (inference only),cellwall

@@ -1,0 +1,3 @@
+# Lane I: best synthetic set so far (GAN-refined v1, synthetic-only 0.235) as pretraining for the best base (cpdino, real-only 0.431).
+--name i_dino_pre_refined_v1_e50 --channels polyt --init-model cpdino --synth data/refined_v1_sections:1200 --synth-zoom 1.333333 --factor 3 --epochs 50 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_dino_pt_refined_v1_real5_e100 --channels polyt --init-model runs/i_dino_pre_refined_v1_e50/models/i_dino_pre_refined_v1_e50 --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 2,3,6

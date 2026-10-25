@@ -1,0 +1,400 @@
+N C P L A N T S C I E N C E S I N I T I AT I V E H AC K AT H O N 2 0 2 6 · A DVA N C E D T R AC K
+
+Computer Vision Targets in Cellular Biology
+Team playbook: the problem, our direction, the build plan, and what to read
+
+   Our pitch in one line: the real data has too few labeled cells, and almost no
+   labeled giant cells. We generate unlimited perfectly-labeled synthetic
+   DAPI/PolyT images from 3D plant tissue, at the scales the segmenter can
+   actually learn from, and show that this measurably improves Cellpose on real
+   plant images.
+
+Contents
+1. TL;DR: what we're doing                                          9. Training plan and experiment matrix
+2. The problem in plain English                                     10. Evaluation protocol
+3. Biology in 5 minutes                                             11. Timeline, roles, and GPU budget
+4. What the organizers give us                                      12. Pitfalls checklist
+5. Why off-the-shelf Cellpose fails                                 13. Ideas backlog (stretch goals)
+6. Our direction and core idea                                      14. Pitch and demo outline
+7. Solution architecture                                            15. Reading list and resources
+8. Renderer spec (the generator)                                    16. Glossary
+
+Prepared Oct 21, 2026 from the organizers' starter notebooks (01–03), the "Know before you go" brief, and three
+literature reviews. The Cellpose facts in this playbook were checked against the official docs on Oct 21, 2026.
+Recheck them against the version we pin.
+
+                                             NCPSI Hackathon 2026 · Team Playbook · 1/14
+1. TL;DR: what we're doing
+  THE CHALLENGE
+  Build a function generate(mask) → (DAPI image, PolyT image) that turns a labeled plant-cell mask
+  into realistic synthetic microscope images. Then prove that training a segmentation model (Cellpose)
+  on those fake pairs improves segmentation of real images. We are judged on that improvement, not
+  on how pretty the images are.
+
+1. Masks for free: slice the organizers' 3D root mesh at many angles to get unlimited 2D cell masks
+   (notebook 01 already does this).
+2. Renderer: paint each mask to look like the real data: bright cell walls in DAPI, a few nuclei, PolyT filled
+   in small cells and rim-only in big ones, plus blur, noise, uneven lighting, and stitching marks.
+3. Scale-aware training: the real failure is cell size (28 px to 1,600 px across). We generate many giant
+   cells and train at scales Cellpose-SAM can handle.
+4. Two-pass inference: one pass for small cells, one downscaled pass for big cells, then merge.
+5. Proof: a controlled comparison on held-out regions of the real image: baseline vs. real-only vs.
+   synthetic + real, broken down by cell size.
+
+2. The problem in plain English
+Analogy: self-driving car companies can't hand-label millions of road photos, so they render roads in a
+video-game engine. The computer drew the scene, so it already knows where every car is, and the labels
+come for free. They train on the fake images and the model still works on real roads. We're doing the
+same thing for plant-cell microscope images.
+ Piece           In CS terms
+ Segmentation    Instance segmentation: output a label map where every pixel holds a cell ID (0 = background)
+ Cellpose        The standard open-source deep-learning cell segmenter. Version 4's default model, cpsam , is
+                 built on a SAM (Segment Anything) backbone.
+ The             Fine-tuning needs (image, mask) training pairs. Hand-drawing masks takes weeks, so they barely
+ bottleneck      exist.
+ Our lever       Synthetic data: render images from masks we already have, so every fake image comes with a
+                 perfect label.
+ Success         AP@0.5 and AP@0.75 on real held-out data go up compared to off-the-shelf Cellpose
+
+3. Biology in 5 minutes (for non-biologists)
+Think of plant tissue as an apartment block: each cell is a room with rigid shared walls.
+
+                                         NCPSI Hackathon 2026 · Team Playbook · 2/14
+Term                   Analogy                         What it looks like in our images
+Cell wall              Brick walls of the room         Bright thin lines. In our data these show up strongly in the
+                                                       DAPI channel because walls naturally glow
+                                                       (autofluorescence).
+Nucleus                The office holding the          Small bright blob in DAPI. Often missing because the slice
+                       DNA instruction manual          didn't cut through it.
+Cytoplasm              The workshop floor, full        Lit up by PolyT. Fills small cells completely.
+                       of RNA "recipe copies"
+Vacuole                A giant water balloon           In big mature cells it pushes everything to the edge, so PolyT
+                                                       looks like a thin ring with a dark center.
+DAPI / PolyT           Two glow-in-the-dark            Two grayscale channels of the same field of view
+                       dyes
+MERFISH / spatial      Mapping which genes             Why biologists need good segmentation: every RNA
+transcriptomics        are active where                molecule must be assigned to the correct cell
+
+4. What the organizers give us
+Asset               Details (from notebooks 01–03)                                         Implication
+3D mesh             MorphoGraphX root: 1,847 labeled cells, about 1.46M triangles.         Unlimited masks: vary the
+ example_root.ply   Notebook 01's section_mesh(mesh, labels, origin,                       slice angle ( normal ),
+                    normal, pixel_size) returns a 2D label mask (about 340                 position ( origin ), and
+                    cells per slice, 99%+ of polygons closed).                              pixel_size (scale)
+
+Real images         DAPI and PolyT, each 12,000 × 12,000 uint16, plus a manual             Our only labeled real data,
+ sample_01          mask (int32) with 1,885 cells. Cell area ranges from 594 px to         so train, validation, and
+                    2.06M px (median about 10k px).                                        test must be spatial
+                                                                                           regions of this one image
+Baseline code       CellposeModel(gpu=True) (cpsam), percentile                    Only pictures, no scores.
+                    normalization plus Gaussian smoothing (sigma 1.5). Tried DAPI, We must compute the
+                    PolyT, combined, and diameter = auto or 500.                   baseline number
+                                                                                   ourselves.
+Fine-tune code      train.train_seg(model.net, ..., learning_rate=1e-5,                    Ready to use. We just
+                    weight_decay=0.1, n_epochs=100) . Files named                          write our synthetic pairs in
+                    *_img.tif / *_img_masks.tif .                                          that format.
+Final eval          "The exact evaluation datasets and metrics will be defined for         Keep the evaluation code
+                    the hackathon."                                                        swappable for a new
+                                                                                           dataset and metric
+
+                                       NCPSI Hackathon 2026 · Team Playbook · 3/14
+Real sample_01 (from notebook 02). DAPI mostly shows cell walls, not nuclei. PolyT has a bright dense core of tiny cells
+surrounded by huge dim rim-only cells. The manual mask covers about 1,885 cells.
+
+                                  One virtual slice of the 3D root mesh becomes a 2D label
+                                  mask (notebook 01). This is the input to our generator.
+
+5. Why off-the-shelf Cellpose fails
+
+Notebook 03. Left: Cellpose with automatic diameter on PolyT only finds the small cells. Middle: diameter = 500 on DAPI only
+finds the large ones. Right: manual annotation.
+
+                                              NCPSI Hackathon 2026 · Team Playbook · 4/14
+ # Observation                       Root cause (our hypothesis)                             What we do
+ 1     No single size setting        Cellpose-SAM was trained on cells 7.5–120 px Scale-aware synthetic training
+       works: auto finds only        across (mean 30) [Cellpose docs]. Our cells   plus two-pass inference
+       small cells, 500 finds only   span about 28 to 1,600 px, so the biggest are
+       big ones                      13× outside its training range.
+ 2 DAPI shows mostly cell            Plant cell walls autofluoresce in the DAPI              Renderer: DAPI = wall lines +
+   walls and only sparse             channel (documented for plant spatial                   sparse nuclei, not one blob per
+   nuclei                            transcriptomics) [Li et al. 2026]                       cell
+ 3 PolyT is bright in small          Vacuoles push the cytoplasm to the edge                 Renderer: switch between filled
+   cells and rim-only in big                                                                 and rim based on cell size
+   ones
+ 4 Combining both channels           Possibly a normalization mismatch. Cellpose             Normalize each channel
+   did worse than the best           v4 uses the first 3 channels in any order and           separately, randomly drop a
+   single channel                    treats a missing channel as zero.                       channel during training, and test
+                                                                                             single-channel vs. two-channel
+ 5 Stitching grid (dark star         The microscope captures tiles and stitches              Add these artifacts to the
+   marks), uneven lighting,          them together                                           renderer, and use tile
+   background glow                                                                           normalization
+
+     SCALE MATH EVERYONE MUST KNOW
+     Passing diameter=D makes Cellpose rescale the image by 30 / D (for example, D = 90 shrinks it 3×).
+     To bring a 1,600 px cell under 120 px, the image must shrink about 13× (D ≈ 400+). At that size our 28
+     px cells become about 2 px and disappear. This is why one pass can't get everything.
+
+6. Our direction and core idea
+     CORE THESIS
+     Plant-cell segmentation fails mainly because of scale and appearance mismatch. Synthetic data is
+     the ideal tool for both. The real image has hundreds of small cells but very few giant ones. Our
+     generator can produce unlimited giant (and small) vacuolated cells with exact labels, rendered at the
+     scales the model learns well and with plant-specific appearance (wall-bright DAPI, rim PolyT).
+
+We push three directions together. If one fails, the others still give us a result:
+ Direction               Idea                                      Risk                             Why judges care
+     A. Core             Procedural renderer with domain           Medium. The gain may be          This is literally the
+ Plant-aware             randomization, used to fine-tune          small (published Cellpose        challenge
+ synthetic data          Cellpose-SAM                              gains range from tiny to
+                                                                   large).
+
+                                               NCPSI Hackathon 2026 · Team Playbook · 5/14
+ Direction              Idea                                      Risk                                  Why judges care
+  B. Scale              Train on multi-scale synthetic            Medium. No published merge Fixes the failure shown in
+ Scale-aware            crops, then run small and large           rule exists, so we design our their own notebook
+ training + two-        passes and merge them                     own.
+ pass inference
+  C. Ablation           "Naive" renderer (blobs, filled           Low                                   A plant-science audience
+ Prove the biology      cells) vs. our plant-aware                                                      wants to see that the
+ matters                renderer                                                                        biology made the
+                                                                                                        difference
+
+Deliberately not doing: GAN, diffusion, or ControlNet generators (expensive, they can break label
+alignment, and there's no evidence they beat good procedural rendering on segmentation scores). Also no
+transcript-based tools (Baysor, Proseg, RNA2seg) unless transcript coordinates are provided. We'll
+mention both as future work.
+
+7. Solution architecture
+
+        1. Mask factory                  2. Renderer                            3. Calibrate                        4. Dataset
+     Slice 3D mesh, many             Mask to DAPI + PolyT                     Match stats of real                Multi-scale crops
+        angles + scales               + optics + artifacts                     TRAIN tiles only                *_img / *_img_masks
+
+          7. Evaluate               6. Two-pass inference                       5. Fine-tune
+    AP@0.5/0.75 on held-            Native (small) + down-                 Cellpose-SAM on H100
+     out regions, by size            scaled (large), merge                  synthetic + real tiles
+
+   Real image (12k x 12k) split BEFORE anything else
+                                                                                     Contiguous blocks, not random tiles
+                                                                                     Gap (halo) between regions
+                TRAIN regions                VAL                  TEST               Each region covers small + big cells
+                                                                                     TEST touched once, at the very end
+
+8. Renderer spec (the generator)
+Pure NumPy, SciPy, and scikit-image, running on CPU. Every number below is a starting guess to
+calibrate against the real train tiles, not a biological fact. Everything gets randomized per image (domain
+randomization).
+
+                                              NCPSI Hackathon 2026 · Team Playbook · 6/14
+ Layer              What to render                                                       Randomize
+ Scale              Choose pixel_size when slicing so cell diameters                     Zoom factor, slice angle, slice
+                    match the real distribution (real median is about 114 px             position; elastic warping of the
+                    across). Also produce downsampled copies so big cells                mask
+                    land at 30–120 px.
+ DAPI: walls        Mask boundaries ( find_boundaries ), dilated 1–3 px,                 Wall brightness per cell and per
+                    then blurred. This is the main DAPI signal.                          region, thickness, gaps in the
+                                                                                         line
+ DAPI: nuclei       Small ellipse inside the cell: near the center for small cells, Size, brightness, texture, how
+                    near the wall for big ones. Leave it out with probability 0.3– often it's missing
+                    0.7 (the slice missed it).
+ PolyT              Small cells: filled with texture. Big cells: a rim along the         Rim thickness t, the size cutoff
+                    inside of the wall (distance transform < t), with a dark             between fill and rim, per-cell
+                    interior.                                                            brightness, Perlin/low-frequency
+                                                                                         texture
+ Tissue level       A bright dense "core" region and a dimmer periphery;                 Strength and position of the
+                    diffuse glow around the tissue                                       glow
+ Optics             Gaussian blur (point spread function), then Poisson shot             Blur sigma, photon count, noise
+                    noise, then Gaussian read noise, plus a camera offset (real          level
+                    min is about 1,700–2,300 counts)
+ Artifacts          Uneven lighting / vignetting per tile; stitching grid of faint       Grid spacing and strength,
+                    dark star marks; gamma (brightness curve) changes                    gamma
+ Channels           Output DAPI-only, PolyT-only, and both. Randomly drop a              Which channel is dropped
+                    channel during training.
+
+ def render(mask, rng, params):
+      walls = blur(dilate(find_boundaries(mask), w)) * wall_gain                           # DAPI walls (dominant)
+      nuclei = place_nuclei(mask, p_missing, edge_bias_by_size)                            # sparse DAPI blobs
+      dapi   = walls + nuclei
+      polyt = where(area(cell) < A_cut, fill_texture, rim(dist < t))                       # fill vs. rim
+      for ch in (dapi, polyt):
+          ch = tissue_glow(ch) * illumination_field() * stitch_grid()
+          ch = poisson(gaussian_blur(ch, sigma) * photons) + normal(0, read) + offset
+      return dapi, polyt
+
+Calibration (only after v1 works): compare fake vs. real train tiles using intensity histograms, the
+frequency spectrum (FFT), and per-cell mean PolyT. Optional upgrade: tune the renderer settings to
+minimize a DINOv2 embedding distance to real tiles (the SynthMT recipe).
+
+                                           NCPSI Hackathon 2026 · Team Playbook · 7/14
+9. Training plan and experiment matrix
+Base recipe (official Cellpose-SAM fine-tune defaults, verified in the docs)
+ from cellpose import models, train
+ model = models.CellposeModel(gpu=True)                                           # pretrained cpsam
+ model_path, tr_loss, te_loss = train.train_seg(
+     model.net, train_data=X, train_labels=Y, test_data=Xv, test_labels=Yv,
+        learning_rate=1e-5, weight_decay=0.1, n_epochs=100,     # batch size 1 by default in CLI
+        min_train_masks=1,      # DEFAULT IS 5: crops of giant cells get silently dropped!
+        model_name="plant_synth")
+
+     SILENT KILLER
+     min_train_masks defaults to 5: any crop with fewer than 5 cells is skipped. Giant-cell crops often
+     hold only 1–3 cells. Lower this setting (check that our pinned version supports it) or use bigger crops.
+
+Experiment matrix (same initial model, same validation tiles, same inference settings,
+similar number of training updates)
+ Arm Training data                                                  Question it answers                            Priority
+ 0       None (pretrained cpsam), with diameter swept               Baseline number                                 Must
+         on VAL
+ 0b      None, but two-pass inference + merge                       How much does scale handling alone fix?         Must
+
+ 1       Real TRAIN tiles only                                      The few-label floor (Cellpose 2.0 suggests      Must
+                                                                    this alone can be strong)
+ 2       Synthetic only                                             Does our synthetic data transfer on its own?    Must
+
+ 3       Synthetic + real, mixed                                    The headline result                             Must
+
+ 4       Synthetic pretrain, then real fine-tune                    Mixing vs. sequential training                  Should
+
+ 5       Synthetic with naive biology (centered nuclei,             Does our plant-aware biology matter?            Should
+         filled cells, no walls) + real
+ 6       Arm 3 trained single-channel vs. two-channel               The organizers' single-channel requirement      Should
+
+ 7       Scaling curve: score vs. number of real tiles, with The most persuasive plot                               Nice
+         and without synthetic
+
+Mixing ratios to try (on VAL only): synthetic:real patches at 1:1, 3:1, and 10:1. Keep all training images in
+one folder; the docs warn that retraining from an already-retrained model biases it toward the earlier data.
+
+10. Evaluation protocol
+     Split first, before anything else. Divide the 12k image into contiguous blocks (for example, a 4×4 grid
+     of 3,000 px blocks): about 60% TRAIN, 20% VAL, 20% TEST. Each split must contain both small and
+
+                                              NCPSI Hackathon 2026 · Team Playbook · 8/14
+  giant cells. Leave a gap between regions. Never split by random overlapping tiles: it leaks information
+  and inflates scores.
+  TEST rules: no calibration, threshold tuning, or pseudo-labeling on TEST. Touch it once, for the final
+  numbers.
+  Metrics: Cellpose-style AP(τ) = TP / (TP + FP + FN) at IoU 0.5 and 0.75
+  ( cellpose.metrics.average_precision ), plus F1, plus split and merge counts. Say explicitly that this is
+  not COCO mAP.
+  Score by cell size (critical): freeze the bins in advance, e.g. small < 5k px, medium 5k–100k, large >
+  100k. Report AP and the number of cells per bin. The giant-cell improvement is our story, and an overall
+  average would hide it.
+  Optional: Boundary IoU (sensitive to edge errors on big objects) and AJI (note that AJI is area-
+  weighted, so giant cells dominate it).
+  Unannotated areas: pixels where the mask is 0 inside tissue may just be unlabeled. Don't count
+  predictions there as false positives unless we confirm it's background.
+  Tune inference settings ( flow_threshold , default 0.4; cellprob_threshold , default 0.0; diameter ) on
+  VAL only, then lock them for TEST.
+  Report per-region values and their spread, not just a single mean. With few regions, show the spread;
+  don't claim statistical significance.
+
+11. Timeline, roles, and GPU budget
+Roles (adapt to team size)
+Role              Owns                                                 Deliverable
+R1: Renderer      Mask factory + renderer + calibration                 render.py , 1–2k synthetic pairs, side-by-side
+lead                                                                   images of real vs. fake
+R2: Eval + data   Spatial split, tiling, metric script, size-bin        split.py , evaluate.py , the baseline number
+lead              breakdown                                            (Day 1 morning)
+R3: Training      H100 environment, experiment-matrix                   train_arms.py , results table
+lead              runner, checkpoints
+R4: Inference +   Two-pass inference + merge rule,                      infer_multiscale.py , slide deck, demo
+pitch             figures, slides
+
+Schedule
+When              Goals                                                                                  Done when
+Before event      Everyone reads this playbook plus the 3 starter notebooks. Pin and install             All laptops run
+                   cellpose (4.x) and confirm its settings, size range, and                              notebook 03
+                   min_train_masks in that version's docs. Test the Brev H100 login. Read                locally
+                  Li et al. 2026 and Cellpose 2.0.
+Day 1, first 2    R2: freeze the split and compute baseline arm 0 (diameter sweep) on VAL.               A baseline AP
+hours             R1: renderer v1. R3: H100 environment up, synthetic-data loader. R4: draft             number on the
+                  the two-pass inference code.                                                           whiteboard
+
+                                           NCPSI Hackathon 2026 · Team Playbook · 9/14
+When                 Goals                                                                            Done when
+Day 1 midday         Generate 1k synthetic pairs. Quick 10-minute training test to measure GPU        First fine-tune
+                     speed. Arm 0b (two-pass, no training).                                           finishes
+Day 1 evening        Run arms 1, 2, 3 (overnight if needed). R1 calibrates the renderer against       First synthetic vs.
+                     TRAIN tiles.                                                                     real comparison
+Day 2 morning        Error analysis by size bin. Fix whatever fails most (more giant cells, thicker   Ablation table
+                     or thinner rims, more missing nuclei). Run arms 4, 5, 6.                         filled in
+Day 2 midday         Freeze the best setup and run it once on TEST. Make the figures.                 Final numbers
+                                                                                                      locked
+Day 2 afternoon      Slides, demo, rehearse Q&A                                                       Submitted
+
+H100 budget (about $80 of Brev credit, roughly 20–25 GPU-hours depending on the
+provider's rate)
+Use                                     Hours        Rule
+Speed test + baseline inference         ~1           Debug on CPU with tiny data first; don't debug on the H100
+Arms 1–3                                ~6–8         Save checkpoints and results to persistent storage
+Arms 4–7 + reruns                       ~6–8         Only after arms 1–3 look reasonable
+Buffer + final test run                 ~3           Stop the instance whenever nothing is training
+
+12. Pitfalls checklist
+☐ Tile leakage: random overlapping tiles shared between train and test give fake wins. Use contiguous
+regions with a gap between them.
+☐ Giant crops silently dropped: min_train_masks = 5 by default.
+☐ Scale mismatch: synthetic cells must match the real size distribution and the 30–120 px range the
+model handles.
+☐ Normalization mismatch: Cellpose normalizes each training crop to the [1, 99] percentile, so full tiles
+can look different. Try normalize={"tile_norm_blocksize": 128} and normalize each channel separately.
+☐ Nucleus shortcut: if every fake cell has a nucleus, the model learns "nucleus = cell" and misses cells
+without one. Leave nuclei out often.
+☐ Renderer artifacts: great scores on fakes but poor on real means the model learned our rendering
+quirks. Watch the real VAL score during every run.
+☐ Wrong shapes: the mesh is a root, but the real image is a different tissue. Vary slice angles widely and
+add elastic warping.
+☐ Overfitting to the real tiles: keep real-only fine-tunes short and use early stopping on VAL.
+☐ Merge rule: one bad giant mask can swallow many real small cells. Test the merge rule on VAL.
+☐ Assuming synthetic helps: one study found training on fakes alone made results worse. Report the
+result honestly either way; a small but well-controlled gain still wins.
+
+                                             NCPSI Hackathon 2026 · Team Playbook · 10/14
+13. Ideas backlog (stretch goals, ranked by value vs. effort)
+# Idea                                                                            Effort   Source / evidence
+1     Multi-zoom test-time selection: run inference at several zoom               Low      S3-TTA (+3.4%, no retraining)
+      levels and keep the most consistent result per tile
+2 Style transfer / histogram matching of fake images toward the                   Low–     CellStyle (zero-shot gains)
+  real look, keeping the masks exact                                              Med
+3 Diverse tile selection: pick real training tiles that differ as much            Low      CGMD (2 well-chosen images
+  as possible (sizes, regions)                                                             approach full supervision)
+4 Tune the renderer to real images with DINOv2: adjust renderer                   Med      SynthMT
+  settings to minimize embedding distance to real tiles
+5 Pseudo-label unlabeled real tissue (teacher–student self-                       Med      SelfAdapt, ST++ (gains mostly over
+  training)                                                                                the un-fine-tuned model)
+6 PlantSeg/PanSeg boundary baseline on DAPI walls; boundary                       Med      PlantSeg (built for wall signal)
+  map as an extra input
+7 Nucleus-seeded proofreading: split merged cells that contain                    Med      Vijayan et al. 2024
+  two nuclei
+8 microsim point-spread function in place of Gaussian blur                        Med      microsim
+9 Mask-conditioned GAN or diffusion model (future work only)                      High     PLOS ONE cGAN; Cascaded
+                                                                                           Diffusion (+9% when mixed)
+
+14. Pitch and demo outline (5 slides)
+1. The problem: their own notebook figure (auto diameter vs. 500 vs. manual). "No single model setting
+   sees both tiny and giant plant cells, and there are almost no labels."
+2. Our insight: the 30/D scale math, plus the giant-cell label gap. "Synthetic data fills exactly that gap."
+3. Our generator: mask, fake DAPI, fake PolyT, next to a real crop. Point out the plant biology: walls in
+   DAPI, missing nuclei, PolyT rims.
+4. Results: table of arms 0–3 with AP@0.5 and AP@0.75 broken down by size bin, plus before/after
+   overlays on TEST.
+5. Ablation and future work: naive vs. plant-aware renderer (arm 5), single-channel result, then GAN,
+   diffusion, and transcript channels as next steps.
+
+    RESULTS SENTENCE TO FILL IN
+    "Fine-tuning Cellpose-SAM on plant-aware synthetic + real data changed AP@0.5 on held-out real
+    regions from X (off-the-shelf) to Y, with the largest gain on cells over 100k px (Z). Removing the plant
+    biology from the renderer cut the gain by W."
+
+                                           NCPSI Hackathon 2026 · Team Playbook · 11/14
+15. Reading list and resources
+Must read before the event (about 1 hour total)
+Resource                           Why
+Li et al. 2026, J. Exp. Bot.:      Closest paper to our problem (includes wheat MERSCOPE with DAPI + polyT).
+Optimizing cell segmentation for   Cell-wall autofluorescence, diameter sweeps, nucleus fallback.
+plant probe-based spatial
+transcriptomics
+Cellpose 2.0 (Pachitariu &         Fine-tuning with few labels; 100–200 corrected cells reached near-max
+Stringer, Nat. Methods 2022)       accuracy
+Cellpose-SAM (Pachitariu,          Our base model; robust to noise, blur, and channel order

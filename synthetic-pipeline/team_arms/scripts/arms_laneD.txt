@@ -1,0 +1,1 @@
+--name i_synth_v2app_v1geo_600 --channels polyt --synth data/ours_v2app_v1geo:600 --synth-zoom 1.333333 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

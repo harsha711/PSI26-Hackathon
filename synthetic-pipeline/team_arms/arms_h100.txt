@@ -1,0 +1,8 @@
+# H100 arms (Brev). Same split, schedule and scoring as arms_v2.txt on hack04.
+# 1. sanity check: reproduce hack04 real_only_polyt (val AP@0.5 0.385 at 3x)
+--name real_only_polyt --channels polyt --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# 2-4. our ABC-calibrated generator (src/synth.py, calibrated on dev 9,3,4 only), rendered at 4x scale, zoomed 4/3 to 3x.
+# ours_cal_sections = 3D sections only (no real labels); ours_cal_v1 = 60% sections + 40% dev 9,3,4 mask geometry.
+--name h100_ours_synth_only_polyt --channels polyt --synth data/ours_cal_sections:600 --synth-zoom 1.333333 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name h100_ours_synth_plus_real_polyt --channels polyt --synth data/ours_cal_v1:600 --synth-zoom 1.333333 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name h100_ours_synth_plus_real_both --channels polyt+dapi --synth data/ours_cal_v1:600 --synth-zoom 1.333333 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

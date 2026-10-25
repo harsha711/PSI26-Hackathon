@@ -1,0 +1,25 @@
+{
+ "dev": [
+  9,
+  3,
+  4
+ ],
+ "val": [
+  1,
+  2
+ ],
+ "test": [
+  5,
+  7,
+  8,
+  11
+ ],
+ "train_extra": [
+  6,
+  10
+ ],
+ "rule": "dev = calibration, renderer/geometry tuning and real training crops (9 is the organizers tutorial sample); val = choosing inference settings, checkpoints and mixing ratios; test = scored once at the end with frozen settings; train_extra = spare real training data. Test drawn from the 6 reserved samples after mask QC, before any results on them.",
+ "draw": "sorted(random.Random(2026).sample([5, 6, 7, 8, 10, 11], 4)) with Python stdlib random",
+ "mask_qc": "all 11 masks tile the tissue (cell-cell contact 0.89-0.94), label order not raster (0.42-0.55, so not raw Cellpose output), few cells < 200 px; callus_10 has a small tear and loose cells at the base",
+ "decided": "2026-10-23 (VM clock ~00:05 Oct 24 UTC)"
+}

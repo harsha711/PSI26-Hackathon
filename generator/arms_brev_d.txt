@@ -1,0 +1,11 @@
+# Brev A100 lane D (Sat Oct 24; rewritten 11:47 am and again ~12:12 pm, both before its chain started; starts after the
+# generator's full check). cal_then_real_both_s1, _s2 moved to the VM at ~12:12 pm (its GPU was idle; see scripts/arms_v3.txt there).
+# 1) old-geometry seed 1 for the geometry test (seed 0 = VM, seed 2 in lane A)
+--name synth_v3_plus_real_both_s1 --channels polyt+dapi --synth data/synth_v3_tissue:300 --synth data/synth_v3_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+# 2) rerun of the VM run lost to RAM at 11:18 am (60 epochs, matched real draws)
+--name synth_cal_plus_real_both_e60 --channels polyt+dapi --synth data/synth_cal_tissue:300 --synth data/synth_cal_sections:300 --real-dev 9,3,4 --real-frac 0.5 --factor 3 --epochs 60 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+# appended 1:58 pm EDT (main agent): seed 2 of calg2_then_real_both (waits for calg2_only_both in lane B)
+--name calg2_then_real_both_s2 --init-model runs/calg2_only_both/models/calg2_only_both --wait-file runs/calg2_only_both/summary.json --wait-hours 2.5 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+# appended 1:45 pm Sat (Claude Code): pix2pix appearance as pretraining (synth_gen_*: same masks as synth_v3_* and naive_*)
+--name p2p_only_both --synth data/synth_gen_tissue:300 --synth data/synth_gen_sections:300 --channels polyt+dapi --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name p2p_then_real_both --init-model runs/p2p_only_both/models/p2p_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

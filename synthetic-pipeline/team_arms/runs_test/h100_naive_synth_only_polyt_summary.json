@@ -1,0 +1,49 @@
+{
+ "tag": "h100_naive_synth_only_polyt",
+ "model": "runs/h100_naive_synth_only_polyt/models/h100_naive_synth_only_polyt",
+ "channels": "polyt",
+ "samples": [
+  5,
+  7,
+  8,
+  11
+ ],
+ "pooled": {
+  "f3": {
+   "all_AP50": 0.1431,
+   "all_recall50": 0.1968,
+   "all_AP75": 0.0403,
+   "all_recall75": 0.061,
+   "small_AP50": 0.0594,
+   "small_recall50": 0.1589,
+   "small_AP75": 0.0071,
+   "small_recall75": 0.0212,
+   "medium_AP50": 0.1586,
+   "medium_recall50": 0.1923,
+   "medium_AP75": 0.0377,
+   "medium_recall75": 0.0502,
+   "large_AP50": 0.2757,
+   "large_recall50": 0.2851,
+   "large_AP75": 0.1875,
+   "large_recall75": 0.2048
+  },
+  "f6": {
+   "all_AP50": 0.1341,
+   "all_recall50": 0.1503,
+   "all_AP75": 0.0491,
+   "all_recall75": 0.0595,
+   "small_AP50": 0.0243,
+   "small_recall50": 0.0303,
+   "small_AP75": 0.0012,
+   "small_recall75": 0.0015,
+   "medium_AP50": 0.1265,
+   "medium_recall50": 0.1409,
+   "medium_AP75": 0.0314,
+   "medium_recall75": 0.0381,
+   "large_AP50": 0.3842,
+   "large_recall50": 0.3896,
+   "large_AP75": 0.2976,
+   "large_recall75": 0.3173
+  }
+ }
+}

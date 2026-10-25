@@ -1,0 +1,26 @@
+{
+ "name": "real_only_polyt_s1",
+ "channels": "polyt",
+ "synth": [],
+ "synth_zoom": 1.0,
+ "real_dev": "9,3,4",
+ "real_max": 0,
+ "real_frac": null,
+ "factor": 3,
+ "crop": 512,
+ "epochs": 30,
+ "nimg_per_epoch": 100,
+ "lr": 1e-05,
+ "val": "1,2",
+ "eval_factors": "3,6",
+ "out": "runs",
+ "seed": 1,
+ "init_model": "",
+ "dry_run": false,
+ "skip_eval": false,
+ "wait_hours": 3.0,
+ "sources": {
+  "real_dev:9,3,4@f3": 87
+ },
+ "n_train": 87
+}

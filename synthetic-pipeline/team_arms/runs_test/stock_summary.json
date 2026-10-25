@@ -1,0 +1,49 @@
+{
+ "tag": "stock",
+ "model": "stock cpsam_v2",
+ "channels": "polyt",
+ "samples": [
+  5,
+  7,
+  8,
+  11
+ ],
+ "pooled": {
+  "f3": {
+   "all_AP50": 0.1722,
+   "all_recall50": 0.2135,
+   "all_AP75": 0.0758,
+   "all_recall75": 0.1024,
+   "small_AP50": 0.0792,
+   "small_recall50": 0.1316,
+   "small_AP75": 0.0166,
+   "small_recall75": 0.0303,
+   "medium_AP50": 0.1793,
+   "medium_recall50": 0.2151,
+   "medium_AP75": 0.0762,
+   "medium_recall75": 0.0997,
+   "large_AP50": 0.3008,
+   "large_recall50": 0.3092,
+   "large_AP75": 0.203,
+   "large_recall75": 0.2209
+  },
+  "f6": {
+   "all_AP50": 0.1548,
+   "all_recall50": 0.1686,
+   "all_AP75": 0.0709,
+   "all_recall75": 0.0833,
+   "small_AP50": 0.0378,
+   "small_recall50": 0.0408,
+   "small_AP75": 0.0082,
+   "small_recall75": 0.0091,
+   "medium_AP50": 0.1439,
+   "medium_recall50": 0.158,
+   "medium_AP75": 0.0544,
+   "medium_recall75": 0.0649,
+   "large_AP50": 0.4185,
+   "large_recall50": 0.4277,
+   "large_AP75": 0.3071,
+   "large_recall75": 0.3373
+  }
+ }
+}

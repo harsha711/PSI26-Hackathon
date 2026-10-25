@@ -1,0 +1,27 @@
+{
+ "name": "h100_ours_synth_only_polyt",
+ "channels": "polyt",
+ "synth": [
+  "data/ours_cal_sections:600"
+ ],
+ "synth_zoom": 1.333333,
+ "real_dev": "",
+ "real_max": 0,
+ "real_frac": null,
+ "factor": 3,
+ "crop": 512,
+ "epochs": 30,
+ "nimg_per_epoch": 100,
+ "lr": 1e-05,
+ "val": "1,2",
+ "eval_factors": "3,6",
+ "out": "runs",
+ "seed": 0,
+ "dry_run": false,
+ "skip_eval": false,
+ "wait_hours": 3.0,
+ "sources": {
+  "data/ours_cal_sections:600": 600
+ },
+ "n_train": 600
+}

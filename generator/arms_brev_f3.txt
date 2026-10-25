@@ -1,0 +1,3 @@
+# Brev lane F3 (Sat Oct 24 ~6:50 pm; Harsha OK ~6:48 pm): extra seeds, headline pair s5-7 and appearance check s1-2. Run with scripts/run_chain_gpuwait.sh.
+--name real_only_both_s7 --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 7
+--name cal_then_real_both_s7 --init-model runs_vm/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 7

@@ -1,0 +1,4 @@
+# Brev lane E3 (Sat Oct 24 ~4:10 pm; Harsha OK ~4:05 pm): label efficiency, DEV sample 9 only (33 crops), seed 2 pair.
+# Run with scripts/run_chain_gpuwait.sh. Evaluation and read-out: NOTES Timeline 4:10 pm.
+--name real_only_both_1s9_s2 --channels polyt+dapi --real-dev 9 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2
+--name cal_then_real_both_1s9_s2 --init-model runs_vm/synth_cal_only_both --channels polyt+dapi --real-dev 9 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2

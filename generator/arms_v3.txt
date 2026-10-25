@@ -1,0 +1,5 @@
+# VM queue started Sat Oct 24 ~12:12 pm EDT (Claude Code). The paired seeds of cal_then_real_both, moved here from Brev lane D:
+# the VM GPU was idle after synth_v3_plus_real_both, and the models land where the final test runs. Same arguments as lane D
+# had, except the init-model path (the VM's own synth_cal_only_both; Brev's runs_vm copy has the same size and timestamp).
+--name cal_then_real_both_s1 --init-model runs/synth_cal_only_both/models/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 1
+--name cal_then_real_both_s2 --init-model runs/synth_cal_only_both/models/synth_cal_only_both --channels polyt+dapi --real-dev 9,3,4 --factor 3 --epochs 30 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6 --seed 2

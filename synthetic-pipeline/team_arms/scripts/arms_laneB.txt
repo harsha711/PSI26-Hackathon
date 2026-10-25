@@ -1,0 +1,5 @@
+--name i_real5_tx_e100 --channels polyt+tx --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_pre_synth_tx --channels polyt+tx --synth data/ours_v2_sections_tx:3000 --synth-zoom 1.333333 --factor 3 --epochs 100 --nimg-per-epoch 200 --val 1,2 --eval-factors 3
+--name i_pt_synth_tx_real5_e100 --channels polyt+tx --init-model runs/i_pre_synth_tx/models/i_pre_synth_tx --real-dev 9,3,4,6,10 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_aug_mix_real5_e100 --channels polyt --synth data/realaug_dev5:2000 --real-dev 9,3,4,6,10 --real-frac 0.5 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6
+--name i_synth_mix_real5_e100 --channels polyt --synth data/ours_v2_sections:2000 --synth-zoom 1.333333 --real-dev 9,3,4,6,10 --real-frac 0.5 --factor 3 --epochs 100 --nimg-per-epoch 100 --val 1,2 --eval-factors 3,6

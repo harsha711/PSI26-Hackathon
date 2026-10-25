@@ -1,0 +1,29 @@
+{
+ "name": "i_dino_real5_f2_e100",
+ "channels": "polyt",
+ "synth": [],
+ "synth_zoom": 1.0,
+ "real_dev": "9,3,4,6,10",
+ "real_max": 0,
+ "min_train_masks": 1,
+ "min_fg": 0.2,
+ "real_frac": null,
+ "factor": 2,
+ "crop": 512,
+ "epochs": 100,
+ "nimg_per_epoch": 100,
+ "lr": 1e-05,
+ "val": "1,2",
+ "eval_factors": "2",
+ "out": "runs",
+ "seed": 0,
+ "init_model": "cpdino",
+ "dry_run": false,
+ "skip_eval": false,
+ "wait_hours": 3.0,
+ "tf32": true,
+ "sources": {
+  "real_dev:9,3,4,6,10@f2": 299
+ },
+ "n_train": 299
+}

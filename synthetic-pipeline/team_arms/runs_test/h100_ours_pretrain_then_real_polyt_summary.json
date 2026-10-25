@@ -1,0 +1,49 @@
+{
+ "tag": "h100_ours_pretrain_then_real_polyt",
+ "model": "runs/h100_ours_pretrain_then_real_polyt/models/h100_ours_pretrain_then_real_polyt",
+ "channels": "polyt",
+ "samples": [
+  5,
+  7,
+  8,
+  11
+ ],
+ "pooled": {
+  "f3": {
+   "all_AP50": 0.4009,
+   "all_recall50": 0.4821,
+   "all_AP75": 0.1978,
+   "all_recall75": 0.2782,
+   "small_AP50": 0.2252,
+   "small_recall50": 0.292,
+   "small_AP75": 0.0829,
+   "small_recall75": 0.121,
+   "medium_AP50": 0.4136,
+   "medium_recall50": 0.4969,
+   "medium_AP75": 0.1977,
+   "medium_recall75": 0.2809,
+   "large_AP50": 0.5601,
+   "large_recall50": 0.6084,
+   "large_AP75": 0.3825,
+   "large_recall75": 0.4639
+  },
+  "f6": {
+   "all_AP50": 0.3005,
+   "all_recall50": 0.3265,
+   "all_AP75": 0.153,
+   "all_recall75": 0.1875,
+   "small_AP50": 0.0448,
+   "small_recall50": 0.0454,
+   "small_AP75": 0.0088,
+   "small_recall75": 0.0091,
+   "medium_AP50": 0.294,
+   "medium_recall50": 0.3243,
+   "medium_AP75": 0.1303,
+   "medium_recall75": 0.1649,
+   "large_AP50": 0.6885,
+   "large_recall50": 0.7189,
+   "large_AP75": 0.5348,
+   "large_recall75": 0.6165
+  }
+ }
+}

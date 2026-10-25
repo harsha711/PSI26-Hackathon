@@ -1,0 +1,85 @@
+{
+ "generator": "render.py",
+ "naive": true,
+ "stains": [
+  "dapi",
+  "polyt"
+ ],
+ "n_images": 300,
+ "seed": 11,
+ "calibration_samples": [
+  "callus_3",
+  "callus_4",
+  "callus_9"
+ ],
+ "mask_sources": {
+  "folder": "slices/mesh_ds3/all",
+  "samples": []
+ },
+ "mesh_sources": [
+  "im_tip_10.ply",
+  "im_tip_12.ply",
+  "im_tip_13.ply",
+  "im_tip_14.ply",
+  "im_tip_16.ply",
+  "im_tip_18.ply",
+  "im_tip_19.ply",
+  "im_tip_1.ply",
+  "im_tip_20.ply",
+  "im_tip_21.ply",
+  "im_tip_22.ply",
+  "im_tip_2.ply",
+  "im_tip_3.ply",
+  "im_tip_4.ply",
+  "im_tip_5.ply",
+  "im_tip_6.ply",
+  "im_tip_7.ply",
+  "im_tip_8.ply",
+  "im_tip_9.ply",
+  "sam_1.ply",
+  "sam_2.ply",
+  "root.ply"
+ ],
+ "calibration": {
+  "d_ref": 37.0,
+  "dapi": {
+   "offset": [
+    907.75,
+    4462.25
+   ],
+   "ratio": [
+    1.2,
+    8.57233885195261
+   ],
+   "measured_p1": [
+    1318.0,
+    4052.0
+   ],
+   "measured_ratio": [
+    1.57,
+    7.66
+   ],
+   "n_crops": 18
+  },
+  "polyt": {
+   "offset": [
+    100.0,
+    20353.7025
+   ],
+   "ratio": [
+    1.810114013725288,
+    8.550081708400988
+   ],
+   "measured_p1": [
+    2251.0,
+    17992.4
+   ],
+   "measured_ratio": [
+    2.59,
+    7.77
+   ],
+   "n_crops": 18
+  }
+ },
+ "created": "2026-10-24 03:54"
+}
