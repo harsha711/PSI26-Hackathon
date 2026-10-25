@@ -84,12 +84,17 @@ function useDerived(src: string | undefined, key: string, fn: (d: ImageData) => 
   return url
 }
 
-/** Soft, stable colour per cell number (golden-angle hues), as in Harsha's frontend. */
-function cellRGB(id: number): [number, number, number] {
-  const h = (id * 137.508) % 360, s = 0.42, l = 0.68
-  const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l)
-  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))
-  return [f(0), f(8), f(4)].map((v) => Math.round(v * 255)) as [number, number, number]
+/** Generate's cell-size palette, so expert labels and generated cuts read the same way: viridis from 1.0 (small,
+ *  yellow) to 0.18 (large, indigo) over 7.2–34.4 µm, as web/scripts/callus_mesh.py colours the callus cells and
+ *  sweep.json's legend shows. Background and borders use server/imaging.py label_rgb's background colour. */
+export const SIZE_STOPS = ['#fde724', '#92d741', '#38b976', '#1f928c', '#2f6a8d', '#423d84']
+const SIZE_LO_UM = 7.2, SIZE_HI_UM = 34.4
+const BG: [number, number, number] = [10, 16, 14]
+const STOPS_RGB = SIZE_STOPS.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)))
+function sizeRGB(diameterUm: number): [number, number, number] {
+  const t = Math.min(1, Math.max(0, (diameterUm - SIZE_LO_UM) / (SIZE_HI_UM - SIZE_LO_UM))) * (STOPS_RGB.length - 1)
+  const i = Math.min(STOPS_RGB.length - 2, Math.floor(t)), f = t - i
+  return [0, 1, 2].map((k) => Math.round(STOPS_RGB[i][k] * (1 - f) + STOPS_RGB[i + 1][k] * f)) as [number, number, number]
 }
 
 /** Edges of a colour-coded label map as a transparent overlay. The server's maps (server/imaging.py label_rgb, walls=True)
@@ -112,8 +117,9 @@ function edgesOf(d: ImageData): ImageData {
 }
 
 /** Filled cells from an outline overlay (outlines and any off-tissue fill opaque, cell interiors transparent): every
- *  connected transparent region is one cell and gets its own colour; outlines stay dark, off-tissue stays black. */
-function fillOutlines(d: ImageData): ImageData {
+ *  connected transparent region is one cell, coloured by its width (equivalent diameter of its 2D area) on Generate's
+ *  size scale; outlines and off-tissue take the background colour, like the borders of Generate's cell maps. */
+const fillOutlines = (umPerPx: number) => (d: ImageData): ImageData => {
   const { width: w, height: h, data: p } = d
   const n = w * h, lab = new Int32Array(n), out = new ImageData(w, h)
   const q = new Int32Array(n)
@@ -131,18 +137,22 @@ function fillOutlines(d: ImageData): ImageData {
       }
     }
     // a region bigger than half the frame that touches the border is unannotated background, not a cell
-    const [r, g, b] = touchesEdge && tail > n / 2 ? [0, 0, 0] : cellRGB(id)
+    // Generate colours by 3D cell size; a section shows each cell narrower (a random cut through a sphere averages π/4
+    // of its diameter), and the drawn outline (~3 px) eats into the fill. Undo both to compare like with like.
+    const width2d = (2 * Math.sqrt(tail / Math.PI) + 3) * umPerPx
+    const [r, g, b] = touchesEdge && tail > n / 2 ? BG : sizeRGB(width2d * 4 / Math.PI)
     for (let k = 0; k < tail; k++) { const o = q[k] * 4; out.data[o] = r; out.data[o + 1] = g; out.data[o + 2] = b; out.data[o + 3] = 255 }
   }
   for (let i = 0; i < n; i++) {
     if (lab[i]) continue
-    const o = i * 4, outline = p[o + 3] === 255           // opaque = outline; translucent = off-tissue fill
-    out.data[o] = outline ? 18 : 0; out.data[o + 1] = outline ? 22 : 0; out.data[o + 2] = outline ? 20 : 0; out.data[o + 3] = 255
+    const o = i * 4
+    out.data[o] = BG[0]; out.data[o + 1] = BG[1]; out.data[o + 2] = BG[2]; out.data[o + 3] = 255
   }
   return out
 }
 
 /** Outline overlay for a colour-coded label map (Generate's cuts). */
 export const useEdges = (labelMap?: string) => useDerived(labelMap, 'edges', edgesOf)
-/** Filled, one-colour-per-cell labels from an outline overlay (Segment's expert outlines). */
-export const useFilledLabels = (outlines?: string) => useDerived(outlines, 'fill', fillOutlines)
+/** Filled labels from an outline overlay (Segment's expert outlines), coloured by cell size like Generate's cuts.
+ *  umPerPx = the overlay's pixel size. */
+export const useFilledLabels = (outlines?: string, umPerPx = 0.324) => useDerived(outlines, `fill${umPerPx}`, fillOutlines(umPerPx))

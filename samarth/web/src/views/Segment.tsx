@@ -29,7 +29,7 @@ const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'W
 const color = (m: string) => (m === 'stock' ? 'var(--stock)' : 'var(--ours)')
 const BIG = '#FB923C'
 const EXPERT_NOTES: Partial<Record<ChannelMode, string>> = {
-  labels: 'the expert\'s hand-drawn cells, one colour each. This is the answer every model is scored against.',
+  labels: 'the expert\'s hand-drawn cells, the answer every model is scored against. Colour = estimated cell size, on the same scale as Generate: yellow small, indigo large.',
   outlined: 'the expert\'s outlines on both stains: where the real cell borders are.',
 }
 const GENE_COLORS = ['#FFC828', '#50C8FF', '#8CFF8C']
@@ -101,7 +101,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const adit = aditRec && !(aditRec instanceof Error) ? aditRec : null
   const stockR = stockRec && !(stockRec instanceof Error) ? stockRec : null
   const base = res ?? adit                                        // the image on screen
-  const expertLabels = useFilledLabels(base?.expert)              // the expert's outlines as one colour per cell
+  const expertLabels = useFilledLabels(base?.expert, base?.um_per_px_display)   // the expert's cells, coloured by size as in Generate
   if (!base) return <Center>{aditRec instanceof Error ? `Couldn't load the recorded run (${aditRec.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
 
   // everything that can sit on either side of the slider: the saved callus 1 runs only when the image is callus 1
