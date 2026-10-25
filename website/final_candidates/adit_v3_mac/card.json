@@ -1,0 +1,13 @@
+{
+ "name": "adit_v3_mac",
+ "owner": "adit",
+ "model": "model.pt",
+ "channels": "polyt",
+ "inference": "script",
+ "script": "predict.py",
+ "pythonpath": [
+  "/Users/samarth/Downloads/final_upload/_deps"
+ ],
+ "val_ap_expected": 0.487,
+ "notes": "adit_v3 with the same weights (symlink) and Adit's predict.py, changed only to run on the Mac GPU (MPS). Adit v3: Cellpose-DINO ViT-L pretrained on GAN-refined synthetic sections (1,200 pairs, 50x200), then real crops 9,3,4 + 6,10 at 3x (139 crops, 100x100, batch 1). His own predict.py (verbatim from synthetic-pipeline/final_candidate_v3): 4 scales 3/6/4/2, plain + CLAHE inputs averaged, TTA, 6x cells >= 50,000 px2, 2x cells >= 4,000 px2. Picked from ~40 VAL configs (expect lower on new data). Model sha256 cf73145cd0b225f64ae66cdb832be708133e3fa5699af99ebdc1128d1dc1b164."
+}

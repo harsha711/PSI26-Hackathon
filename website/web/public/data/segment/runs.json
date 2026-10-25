@@ -1,0 +1,20 @@
+{
+ "sample": "Callus 2 \u00b7 259 \u00b5m window",
+ "id": "callus_2",
+ "runs": [
+  {
+   "model": "adit_v3_mac",
+   "label": "Wallflower",
+   "cells": 235,
+   "seconds": 383.2,
+   "file": "run_adit_v3_mac.json"
+  },
+  {
+   "model": "stock",
+   "label": "Stock Cellpose",
+   "cells": 80,
+   "seconds": 8.4,
+   "file": "run_stock.json"
+  }
+ ]
+}

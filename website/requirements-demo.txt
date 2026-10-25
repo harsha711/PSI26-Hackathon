@@ -1,0 +1,18 @@
+# Wallflower demo server (server/app.py) on Python 3.12. Exact versions from the laptop the demo was recorded on.
+#   python3.12 -m venv .venv && .venv/bin/pip install -r requirements-demo.txt
+cellpose==4.2.1.1
+torch==2.14.1
+fastapi==0.118.0
+uvicorn==0.37.0
+python-multipart==0.0.20
+numpy==2.5.4
+scipy==1.18.1
+scikit-image==0.26.0
+tifffile==2026.10.15
+imageio==2.38.1
+opencv-python-headless==5.0.0.93
+trimesh==5.2.0
+shapely==2.2.0
+fast-simplification==0.2.0
+matplotlib==3.11.2
+pydantic==2.14.1

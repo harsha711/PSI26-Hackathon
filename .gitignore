@@ -9,3 +9,7 @@ __pycache__/
 *.npy
 models/
 data/
+
+# website recorded data (real-image crops, NC State only)
+!website/web/public/data/
+!website/web/public/data/**

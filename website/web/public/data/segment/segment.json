@@ -1,0 +1,275 @@
+{
+ "sample": "callus_2",
+ "window_native": [
+  4800,
+  3600,
+  2400
+ ],
+ "scale": 3,
+ "size": [
+  800,
+  800
+ ],
+ "um_per_px": 0.324,
+ "expert_cells": 250,
+ "transcripts": {
+  "in_window": 45500,
+  "genes": 548,
+  "in_expert_cell": 1.0,
+  "top": [
+   {
+    "gene": "gene_451",
+    "n": 1402
+   },
+   {
+    "gene": "gene_57",
+    "n": 1162
+   },
+   {
+    "gene": "gene_480",
+    "n": 1096
+   }
+  ]
+ },
+ "stock": {
+  "cells": 80,
+  "seconds": 77.4,
+  "tp": 27,
+  "fp": 53,
+  "fn": 223,
+  "ap50_window": 0.089,
+  "rna_same_cell_as_expert": 0.1547
+ },
+ "advisor": {
+  "grid": 6,
+  "tiles": [
+   {
+    "r": 0,
+    "c": 0,
+    "unsure": 0.0,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 0,
+    "c": 1,
+    "unsure": 0.2933,
+    "stock_f1": 0.182
+   },
+   {
+    "r": 0,
+    "c": 2,
+    "unsure": 0.3075,
+    "stock_f1": 0.4
+   },
+   {
+    "r": 0,
+    "c": 3,
+    "unsure": 0.2084,
+    "stock_f1": 0.133
+   },
+   {
+    "r": 0,
+    "c": 4,
+    "unsure": 0.1684,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 0,
+    "c": 5,
+    "unsure": 0.1451,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 1,
+    "c": 0,
+    "unsure": 0.0,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 1,
+    "c": 1,
+    "unsure": 0.3169,
+    "stock_f1": 0.222
+   },
+   {
+    "r": 1,
+    "c": 2,
+    "unsure": 0.4484,
+    "stock_f1": 0.231
+   },
+   {
+    "r": 1,
+    "c": 3,
+    "unsure": 0.3875,
+    "stock_f1": 0.087
+   },
+   {
+    "r": 1,
+    "c": 4,
+    "unsure": 0.6255,
+    "stock_f1": 0.154,
+    "rank": 3
+   },
+   {
+    "r": 1,
+    "c": 5,
+    "unsure": 0.2074,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 2,
+    "c": 0,
+    "unsure": 0.006,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 2,
+    "c": 1,
+    "unsure": 0.1595,
+    "stock_f1": 0.364
+   },
+   {
+    "r": 2,
+    "c": 2,
+    "unsure": 0.4987,
+    "stock_f1": 0.174,
+    "rank": 6
+   },
+   {
+    "r": 2,
+    "c": 3,
+    "unsure": 0.661,
+    "stock_f1": 0.207,
+    "rank": 2
+   },
+   {
+    "r": 2,
+    "c": 4,
+    "unsure": 0.7208,
+    "stock_f1": 0.333,
+    "rank": 1
+   },
+   {
+    "r": 2,
+    "c": 5,
+    "unsure": 0.4374,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 3,
+    "c": 0,
+    "unsure": 0.1457,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 3,
+    "c": 1,
+    "unsure": 0.4081,
+    "stock_f1": 0.462
+   },
+   {
+    "r": 3,
+    "c": 2,
+    "unsure": 0.1324,
+    "stock_f1": 0.75
+   },
+   {
+    "r": 3,
+    "c": 3,
+    "unsure": 0.4438,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 3,
+    "c": 4,
+    "unsure": 0.5385,
+    "stock_f1": 0.087,
+    "rank": 5
+   },
+   {
+    "r": 3,
+    "c": 5,
+    "unsure": 0.3393,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 4,
+    "c": 0,
+    "unsure": 0.1035,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 4,
+    "c": 1,
+    "unsure": 0.4265,
+    "stock_f1": 0.5
+   },
+   {
+    "r": 4,
+    "c": 2,
+    "unsure": 0.1549,
+    "stock_f1": 0.571
+   },
+   {
+    "r": 4,
+    "c": 3,
+    "unsure": 0.2823,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 4,
+    "c": 4,
+    "unsure": 0.5512,
+    "stock_f1": 0.0,
+    "rank": 4
+   },
+   {
+    "r": 4,
+    "c": 5,
+    "unsure": 0.4491,
+    "stock_f1": 0.091,
+    "rank": 9
+   },
+   {
+    "r": 5,
+    "c": 0,
+    "unsure": 0.2345,
+    "stock_f1": 0.5
+   },
+   {
+    "r": 5,
+    "c": 1,
+    "unsure": 0.2352,
+    "stock_f1": 0.8
+   },
+   {
+    "r": 5,
+    "c": 2,
+    "unsure": 0.2537,
+    "stock_f1": 0.4
+   },
+   {
+    "r": 5,
+    "c": 3,
+    "unsure": 0.4514,
+    "stock_f1": 0.0,
+    "rank": 8
+   },
+   {
+    "r": 5,
+    "c": 4,
+    "unsure": 0.3561,
+    "stock_f1": 0.0
+   },
+   {
+    "r": 5,
+    "c": 5,
+    "unsure": 0.4653,
+    "stock_f1": 0.0,
+    "rank": 7
+   }
+  ],
+  "rule": "share of tissue pixels with |cellprob| < 1.5 (stock model)",
+  "spearman_unsure_vs_f1": 0.246
+ }
+}
