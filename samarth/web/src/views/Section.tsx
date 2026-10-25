@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Glass } from '../glass/Glass'
 import { useJSON, ap } from '../lib/data'
-import { post, useLive, type SectionCell, type SectionRes } from '../lib/api'
+import { cancelRun, post, useLive, type SectionCell, type SectionRes } from '../lib/api'
 import { Center } from './Segment'
 import { CountUp } from '../design/Motion'
 
@@ -20,7 +20,7 @@ type Imgs = { w: number; h: number; el: Partial<Record<keyof SectionRes['images'
 
 const S = '/data/section/'
 const POLYT = '#FF4FD8', DAPI = '#4C8DFF'           // = --polyt / --dapi (the canvas can't read CSS variables)
-const NAMES: Record<string, string> = { stock: 'Stock Cellpose' }
+const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Adit v3', adit_v3: 'Adit v3' }
 const ACCEPT = '.tif,.tiff,.png,.jpg,.jpeg,.webp'
 
 export function Section({ step, go }: { step: number; go: (s: number) => void }) {
@@ -31,6 +31,8 @@ export function Section({ step, go }: { step: number; go: (s: number) => void })
   const [res, setRes] = useState<SectionRes | null>(null)
   const [files, setFiles] = useState<{ image?: File; dapi?: File; mask?: File }>({})
   const [model, setModel] = useState('stock')
+  const bestId = live.live ? [...live.models].filter((m) => m.ready && m.val_ap != null).sort((x, y) => (y.val_ap ?? 0) - (x.val_ap ?? 0))[0]?.id : undefined
+  useEffect(() => { if (bestId) setModel(bestId) }, [bestId])   // start on the best model this laptop has
   const [scale, setScale] = useState(0)
   const [running, setRunning] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -148,8 +150,8 @@ export function Section({ step, go }: { step: number; go: (s: number) => void })
           <div className="busy__ring" aria-hidden="true" />
           <span className="kicker kicker--mint">{live.live && live.device === 'mps' ? 'Laptop GPU' : live.live ? live.device : 'Server'} · {running} s</span>
           <b>Outlining every cell…</b>
-          <span>Stock Cellpose takes 20–40 s for a 2,000 px crop on this laptop; a model's own script can take longer.</span>
-          <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 6 }} onClick={() => ctl.current?.abort()}>Cancel</button>
+          <span>{model === 'stock' ? 'Stock Cellpose takes 20–40 s for a 2,000 px crop on this laptop.' : 'Adit v3 looks at the image at four sizes, twice each: about 2–3 min for a 2,000 px crop on this laptop.'}</span>
+          <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 6 }} onClick={() => cancelRun(ctl.current)}>Cancel</button>
         </div>}
       </div>
 

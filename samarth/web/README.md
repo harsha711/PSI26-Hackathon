@@ -43,6 +43,22 @@ both panes show the same picture. `?run=harsha-tissue-00027&cell=2#/section/2` o
 
 A link can carry a look: `?palette=abyss&layout=rail` (also `forest`, `graphite`, `float`). `?notour` skips the tour.
 
+## Demo day
+```bash
+./demo.sh            # from samarth/: builds the site, serves site + live API on http://localhost:8000
+```
+- **Instant, no model needed:**
+  - Segment → *Compare models*: any two team models on 7 real held-out windows (Hazel job 12, imported with `web/scripts/import_overlays.py <overlays folder>`).
+  - Section → recorded runs *Callus 1 crop · Adit v3* (266 cells) and *· Stock Cellpose-SAM* (50 cells), saved with `web/scripts/record_section.py --model adit_v3_mac,stock`.
+  - Results → *Every expert cell*.
+- **Live: Adit v3 on the Mac GPU, about 2½–3 min for a 2,048 px crop.** It needs the card folder `final_candidates/adit_v3_mac/`:
+  - Adit's frozen `predict.py`, changed only to choose the Apple GPU. Its output is pixel-identical to the original run on the CPU (callus 1 crop: 266 cells, strict 0.479 against the expert), which takes 334 s.
+  - `model.pt`, a link to the downloaded weights.
+  - `card.json`, with `pythonpath` set to the downloaded `_deps`.
+
+  Stock Cellpose takes 10–40 s.
+- **What runs Adit's script:** Segment and Section both run cards that bring their own script. Segment's "Where to annotate" ranking needs the network's confidence map, so it's skipped for them.
+
 ## What's real and what's pending
 - **Real:**
   - the callus 1 window (PolyT, DAPI, expert outlines, 110,331 transcripts);

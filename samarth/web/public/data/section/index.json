@@ -1,8 +1,15 @@
 [
  {
   "id": "demo",
-  "title": "Callus 1 crop",
-  "sub": "Real \u00b7 stock Cellpose",
+  "title": "Callus 1 crop \u00b7 Adit v3",
+  "sub": "Real \u00b7 Adit v3 \u00b7 205 s on mps",
+  "thumb": "/data/section/demo_thumb.jpg",
+  "cells": 266
+ },
+ {
+  "id": "demo-stock",
+  "title": "Callus 1 crop \u00b7 Stock Cellpose-SAM",
+  "sub": "Real \u00b7 Stock Cellpose-SAM \u00b7 10 s on mps",
   "thumb": "/data/section/demo_thumb.jpg",
   "cells": 50
  },

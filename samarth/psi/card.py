@@ -232,6 +232,18 @@ class Runner:
         return out.astype(np.int32), secs
 
 
+_RUNNING = set()                 # script predictors running now (so the web server can cancel them)
+
+
+def cancel_scripts():
+    """Stop every running script predictor (used by the web app's Cancel button). → how many were stopped"""
+    procs = list(_RUNNING)
+    for p in procs:
+        p.cancelled = True
+        p.kill()
+    return len(procs)
+
+
 def run_script(card, polyt_path, dapi_path, out_path, log=print, timeout=3600):
     """Run a 'script' card's own predictor on image files (card must come from load()). Returns (int32 mask, secs)."""
     import tifffile
@@ -248,10 +260,21 @@ def run_script(card, polyt_path, dapi_path, out_path, log=print, timeout=3600):
     env["PYTHONPATH"] = os.pathsep.join(extra + [env.get("PYTHONPATH", "")]).strip(os.pathsep)
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     t = time.time()
-    r = subprocess.run(cmd, cwd=str(d), env=env, capture_output=True, text=True, timeout=timeout)
-    if r.returncode != 0:
-        tail = "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:])
-        raise CardError(f"{card['name']}: script failed (exit {r.returncode}):\n{tail}")
+    proc = subprocess.Popen(cmd, cwd=str(d), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    _RUNNING.add(proc)
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+        raise CardError(f"{card['name']}: script took longer than {timeout} s and was stopped")
+    finally:
+        _RUNNING.discard(proc)
+    if proc.returncode != 0:
+        if proc.returncode < 0 and getattr(proc, "cancelled", False):
+            raise CardError(f"{card['name']}: cancelled")
+        tail = "\n".join((out or "").strip().splitlines()[-15:])
+        raise CardError(f"{card['name']}: script failed (exit {proc.returncode}):\n{tail}")
     out = tifffile.imread(out_path).astype(np.int32)
     log(f"{card['name']}: own script ran in {time.time() - t:.0f}s → {out.shape}, {len(np.unique(out)) - 1} cells")
     return out, time.time() - t

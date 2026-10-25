@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ExpandCard } from '../glass/Glass'
-import { ap, pct } from '../lib/data'
+import { ap, pct, useJSON } from '../lib/data'
+import { EXTRA, OUTCOMES, type CompareData } from './CompareModels'
 import R from '../data/results.json'
 
 const C = { stock: 'var(--stock)', ours: 'var(--ours)', team: 'var(--ours)', real: 'var(--muted)' } as Record<string, string>
@@ -92,6 +93,44 @@ function Sizes() {
   )
 }
 
+const BINS = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['all', 'All cells']] as const
+const PAIR = [['stock', 'Stock', 'var(--stock)'], ['adit_v3', 'Ours', 'var(--ours)']] as const
+
+/** What happened to each expert-drawn cell, stock vs ours, by size (Hazel job 12, whole callus 1 + 2). */
+function Outcomes({ data, big = false }: { data: CompareData; big?: boolean }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', alignItems: 'center', columnGap: 10, rowGap: big ? 8 : 3, fontSize: big ? 14 : 12 }}>
+      {BINS.map(([bin, label]) => PAIR.map(([c, who, color], j) => {
+        const w = data.whole[c]
+        const t = bin === 'all' ? w.true : w.by_bin[bin]
+        const parts = [t.good, t.loose, t.merged + t.split, t.missed]
+        const sum = parts.reduce((a, b) => a + b, 0) || 1
+        return [
+          <span key={`${bin}${c}l`} style={{ color: 'var(--text)', visibility: j ? 'hidden' : 'visible' }}>{label}</span>,
+          <span key={`${bin}${c}w`} className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: color, display: 'inline-block' }} />{who}</span>,
+          <div key={`${bin}${c}b`} role="img" aria-label={`${label}, ${who}: ` + OUTCOMES.map((o, i) => `${o.label} ${pct(parts[i] / sum)}`).join(', ')}
+            style={{ display: 'flex', gap: 2, height: big ? 16 : 10, borderRadius: 4, overflow: 'hidden', marginBottom: j ? (big ? 8 : 4) : 0 }}>
+            {OUTCOMES.map((o, i) => parts[i] > 0 && <i key={o.key} title={`${who} · ${label}: ${o.label} ${parts[i]} of ${sum} (${pct(parts[i] / sum)})`} style={{ flex: parts[i] / sum, background: o.color }} />)}
+          </div>,
+        ]
+      }))}
+    </div>
+  )
+}
+
+function FailGallery({ data }: { data: CompareData }) {
+  const g = data.gallery.adit_v3 ?? {}
+  const rows = [['merged', 'Two or more cells drawn as one'], ['missed', 'Expert cell not found'], ['extra_tissue', 'Cell that isn\'t there']] as const
+  return <>{rows.filter(([k]) => g[k]?.length).map(([k, label]) => (
+    <div key={k} style={{ marginTop: 10 }}>
+      <p style={{ margin: '0 0 4px', fontSize: 13 }}>{label}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
+        {g[k].slice(0, 6).map((it) => <img key={it.file} src={`/data/compare/${it.file}`} alt={`${label}, callus ${it.sample}`} style={{ width: '100%', borderRadius: 4, display: 'block' }} />)}
+      </div>
+    </div>
+  ))}</>
+}
+
 function Key({ items }: { items: [string, string][] }) {
   return (
     <div style={{ display: 'flex', gap: 14, fontSize: 12, marginTop: 6 }} className="muted">
@@ -113,6 +152,7 @@ function Detail({ title, chart, children }: { title: string; chart?: ReactNode; 
 }
 
 export function Results() {
+  const cmp = useJSON<CompareData>('/data/compare/compare.json')
   return (
     <div className="canvas" style={{ background: 'var(--base)' }}>
       <div className="bento">
@@ -153,16 +193,27 @@ export function Results() {
           <p className="src">E06 (older recipe)</p>
         </Detail>} />
 
-        <ExpandCard title="Cell sizes" tile={<>
+        {cmp && !(cmp instanceof Error) && cmp.whole.adit_v3 ? <ExpandCard title="Every expert cell" tile={<>
+          <h3>Big cells solved, small cells still merge</h3>
+          <p className="sub">What happened to each expert-drawn cell, held-out callus 1 + 2</p>
+          <div style={{ marginTop: 'auto' }}><Outcomes data={cmp} /></div>
+          <Key items={[...OUTCOMES.map((o) => [o.color, o.label] as [string, string])]} />
+        </>} detail={<Detail title="What happens to each expert-drawn cell" chart={<Outcomes data={cmp} big />}>
+          <p>Large cells: {pct(cmp.whole.adit_v3.by_bin.large.good / Object.values(cmp.whole.adit_v3.by_bin.large).reduce((a, b) => a + b, 0))} get a tight outline from our model. Stock misses most small and medium cells and half of the large ones.</p>
+          <p>Small cells are where every model struggles: they get merged with a neighbour. That is the next problem to work on.</p>
+          <p>Ours draws <b>{cmp.whole.adit_v3.pred.extra_bg + cmp.whole.adit_v3.pred.extra_tissue}</b> cells that aren't there (pink in the Compare view), against {cmp.whole.adit_v3.n_true.toLocaleString()} expert cells.</p>
+          <h3 style={{ fontSize: 16, marginTop: 12 }}>Where ours still goes wrong</h3>
+          <FailGallery data={cmp} />
+          <p className="src">Ours = Adit v3 · tight = overlap ≥ 75 %, loose = 50–75 % · extra cells shown in <span style={{ color: EXTRA }}>pink</span> in Segment → Compare · Hazel {cmp.job}, {cmp.made}</p>
+        </Detail>} /> : <ExpandCard title="Cell sizes" tile={<>
           <h3>Big cells were the easy win</h3>
           <p className="sub">Share of expert cells found, by size</p>
           <div className="chart"><Sizes /></div>
           <Key items={[['var(--stock)', 'Stock'], ['var(--ours)', 'Ours']]} />
         </>} detail={<Detail title="Found, by cell size" chart={<Sizes />}>
-          <p>Cellpose learned on cells about 30 px across. Callus cells span two orders of magnitude, so we run the image at three sizes and keep each cell from the size it looks best at.</p>
           <p>Small cells are still the weak spot: {pct(R.sizes[0].ours)} found.</p>
           <p className="src">{R.sizes_src}</p>
-        </Detail>} />
+        </Detail>} />}
 
         <ExpandCard title="Zero labels" tile={<>
           <h3>No outlines at all still helps</h3>

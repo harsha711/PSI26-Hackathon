@@ -37,6 +37,12 @@ export async function post<T>(url: string, body: FormData | object, signal?: Abo
   return j as T
 }
 
+/** Cancel button: stop waiting, and tell the server to stop the model script so the GPU is free for the next run. */
+export function cancelRun(ctl: AbortController | null) {
+  ctl?.abort()
+  fetch('/api/cancel', { method: 'POST' }).catch(() => {})
+}
+
 export type SliceRes = {
   cells: number; empty?: boolean; message?: string; slice_ms: number; render_ms?: number; w: number; h: number
   um_per_px: number; mask: string; polyt?: string; dapi?: string

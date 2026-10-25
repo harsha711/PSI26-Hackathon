@@ -143,6 +143,31 @@ def load_sample(name):
     return polyt, dapi, mask, (xy[k, 0] - x0, xy[k, 1] - y0)
 
 
+@app.post("/api/cancel")
+def cancel():
+    """Stop a running model script (Cancel button). Stock Cellpose runs in-process and finishes in seconds."""
+    from psi import card as cards
+    return dict(stopped=cards.cancel_scripts())
+
+
+def script_predict(card, P, D):
+    """Run a script card's own predict.py on native-resolution TIFFs, exactly as on the cluster → (labels, seconds)."""
+    import tempfile
+    from psi import card as cards
+    with tempfile.TemporaryDirectory(prefix="cellstudio-") as tmp:
+        tmp = Path(tmp)
+        tifffile.imwrite(tmp / "polyt.tif", P)
+        if D is not None:
+            tifffile.imwrite(tmp / "dapi.tif", D)
+        try:
+            return cards.run_script(card, tmp / "polyt.tif", tmp / "dapi.tif" if D is not None else None,
+                                    tmp / "pred.tif", log=lambda *a: None)
+        except cards.CardError as e:
+            if str(e).endswith("cancelled"):
+                raise HTTPException(409, "Cancelled.") from e
+            raise HTTPException(500, str(e).splitlines()[0] + " See the server log for the script's output.") from e
+
+
 @app.post("/api/segment")
 def segment(model: str = Form("stock"), sample: Optional[str] = Form(None), advise: bool = Form(True),
             polyt: Optional[UploadFile] = File(None), dapi: Optional[UploadFile] = File(None),
@@ -167,14 +192,14 @@ def segment(model: str = Form("stock"), sample: Optional[str] = Form(None), advi
         raise HTTPException(404, e.args[0])
     if card["channels"] == "both" and D is None:
         raise HTTPException(422, f"Model '{model}' looks at PolyT and DAPI. Add the DAPI TIFF too.")
-    if runner is None:
-        raise HTTPException(501, f"Model '{model}' runs its own script; the live server doesn't run scripts yet.")
-
     with GPU:                                               # the laptop GPU serves one request at a time
         t = time.time()
-        pred, cp_secs = runner.run(P, D)
         cellprob = None
-        if advise:
+        if runner is None:                                  # a script card: its own predictor on full-resolution TIFFs
+            pred, cp_secs = script_predict(card, P, D)
+        else:
+            pred, cp_secs = runner.run(P, D)
+        if advise and runner is not None:                   # the advisor needs the network's confidence map
             s = pio.F
             x = pio.down_image(P, s) if card["channels"] == "polyt" else np.stack(
                 [pio.down_image(P, s), pio.down_image(D, s)], -1)

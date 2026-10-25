@@ -57,11 +57,11 @@ export const BEATS: Beat[] = [
   {
     short: 'Result',
     title: 'Three times more cells drawn correctly.',
-    say: `On held-out callus, strict scoring: stock ${ap(R.ladder[0].ap)}, ours ${ap(R.ladder[3].ap)}, best team model ${ap(R.ladder[5].ap)}. Retraining noise is ±${R.noise_floor.value}.`,
+    say: `On held-out callus, strict scoring: stock ${ap(R.ladder[0].ap)}, our best model (Adit v3, synthetic first) ${ap(R.ladder[R.ladder.length - 1].ap)}. Retraining noise is ±${R.noise_floor.value}.`,
     visual: () => (
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 28 }}>
         <div><div className="bignum num" style={{ color: 'var(--stock)' }}>{ap(R.ladder[0].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Stock</p></div>
-        <div><div className="bignum num" style={{ color: 'var(--ours)' }}>{ap(R.ladder[3].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Ours · team best {ap(R.ladder[5].ap)}</p></div>
+        <div><div className="bignum num" style={{ color: 'var(--ours)' }}>{ap(R.ladder[R.ladder.length - 1].ap)}</div><p className="muted" style={{ fontSize: 18 }}>Ours · Adit v3</p></div>
       </div>
     ),
   },

@@ -35,7 +35,10 @@ def write(sid, res, index, title, sub, thumb):
     print(f"{sid}: {res['cells_n']} cells, {(OUT / f'{sid}.json').stat().st_size / 1e6:.1f} MB")
 
 
-def demo(index, model):
+LABEL = {"stock": "Stock Cellpose-SAM", "adit_v3_mac": "Adit v3", "adit_v3": "Adit v3"}
+
+
+def demo(index, model, sid="demo"):
     P, D, M = (tifffile.imread(DEMO / f"callus1_{k}_2048.tif") for k in ("polyt", "dapi", "masks"))
     f = pio.F
     from server.models import Registry
@@ -46,11 +49,12 @@ def demo(index, model):
     Pw, Dw, Mw = (a[:L.shape[0], :L.shape[1]] for a in (sec.to_work(P, f), sec.to_work(D, f), pio.down_mask(M.astype(np.int32), f)))
     res = sec.build(Pw, Dw, L, im.UM_PER_PX_NATIVE * f, im.STOCK if model == "stock" else im.OURS, Mw)
     how = next(r["describe"] for r in reg.public() if r["id"] == model)
-    name = "Stock Cellpose-SAM" if model == "stock" else model
+    name = LABEL.get(model, model)
     res.update(source="recorded", title="Callus 1 · 2,048 px crop", model=model, device=cp_device(), scale=f,
                seconds=round(secs, 1), labels_from=f"{name} · {how}", recorded=time.strftime("%a %b %d, %H:%M"))
     iio.imwrite(OUT / "demo_thumb.jpg", im.gray(pio.down_image(P, 16)), quality=85)
-    write("demo", res, index, "Callus 1 crop", f"Real · {name} · {round(time.time() - t)} s", "/data/section/demo_thumb.jpg")
+    write(sid, res, index, f"Callus 1 crop · {name}", f"Real · {name} · {round(time.time() - t)} s on {cp_device()}",
+          "/data/section/demo_thumb.jpg")
 
 
 def cp_device():
@@ -74,16 +78,18 @@ def harsha(index):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="stock", help="card name for the demo run (final_candidates/<name>/ or $PSI_CARDS)")
+    ap.add_argument("--model", default="stock", help="card name(s) for the demo runs, comma-separated (final_candidates/<name>/ or "
+                    "$PSI_CARDS); the first is saved as 'demo', the others as 'demo-<name>'")
     ap.add_argument("--skip-cellpose", action="store_true", help="keep the recorded demo run, redo Harsha's samples")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     index = []
     if args.skip_cellpose:
         old = json.loads((OUT / "index.json").read_text())
-        index += [e for e in old if e["id"] == "demo"]
+        index += [e for e in old if e["id"] == "demo" or e["id"].startswith("demo-")]
     else:
-        demo(index, args.model)
+        for i, m in enumerate(args.model.split(",")):
+            demo(index, m, "demo" if i == 0 else f"demo-{m}")
     harsha(index)
     kept = [e for e in (json.loads((OUT / "index.json").read_text()) if (OUT / "index.json").exists() else [])
             if e["id"].startswith("run-")]                  # runs recorded from the site stay listed, first
