@@ -1,48 +1,63 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReactCompareSlider } from 'react-compare-slider'
 import { Glass } from '../glass/Glass'
-import { useJSON, pct, ap } from '../lib/data'
-import { cancelRun, post, useLive, type SegRes } from '../lib/api'
-import R from '../data/results.json'
-import { CompareModels, type CompareData } from './CompareModels'
+import { useJSON, pct } from '../lib/data'
+import { cancelRun, post, useLive } from '../lib/api'
+import { Stain } from '../lib/Stain'
 
-export const SEGMENT_STEPS = ['Choose image', 'Compare models', 'Your run vs expert', 'Where to annotate', 'RNA in cells']
+/** Segment: the biologist's job. Your image → cells outlined → can I trust them? → take them away.
+ *  The two callus 1 runs (Adit v3, stock) are recorded with web/scripts/record_segment.py through the same code as a live
+ *  run (POST /api/segment), so the page works with the server off. */
+export const SEGMENT_STEPS = ['Image', 'Outlines', 'Check', 'Export']
 
-type Seg = {
-  size: [number, number]; um_per_px: number; expert_cells: number
-  transcripts: { in_window: number; genes: number; in_expert_cell: number; top: { gene: string; n: number }[] }
-  stock?: { cells: number; seconds: number; tp: number; fp: number; fn: number; ap50_window: number; rna_same_cell_as_expert: number }
-  advisor?: { grid: number; tiles: { r: number; c: number; unsure: number; rank?: number }[]; spearman_unsure_vs_f1?: number }
+type Hist = { area_hist: number[]; area_bins_um2: number[] }
+export type Check = Hist & {
+  cells: number; area_um2_median: number; big_cells: number[]; big_rule: string
+  score?: { ap_strict: number; tp: number; fp: number; fn: number; expert_cells: number }
+  transcripts?: { molecules: number; in_a_cell: number; per_cell_median: number; per_cell_hist: number[]; per_cell_bins: (number | null)[]; same_cell_as_expert?: number }
 }
-type Source = {
-  live: boolean; polyt: string; dapi?: string
-  outlines: string; outlineColor: string; outlineLabel: string
-  expert?: string; expertLabel: string
-  advisor?: Seg['advisor']; transcripts?: string; widthUm: number
+export type Run = {
+  run_id: string; model: string; describe: string; device: string; seconds: number; cells: number
+  size: [number, number]; um_per_px_display: number; polyt: string; dapi?: string; outlines: string; big: string
+  check: Check; expert?: string; expert_check?: Check; tx_dots?: string; exports: string[]
+  source?: 'recorded'; label?: string; export_base?: string; recorded?: string
 }
+type RunsIndex = { sample: string; runs: { model: string; label: string; cells: number; seconds: number; file: string }[] }
 
 const D = '/data/segment/'
-const GENE_COLORS = ['#FFC828', '#50C8FF', '#8CFF8C']
 const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Adit v3', adit_v3: 'Adit v3' }
+const color = (m: string) => (m === 'stock' ? 'var(--stock)' : 'var(--ours)')
+const BIG = '#FB923C'
+const GENE_COLORS = ['#FFC828', '#50C8FF', '#8CFF8C']
+const EXPORTS: Record<string, [string, string]> = {
+  'mask.tif': ['Label image (TIFF)', 'One number per cell, 0 = background. Opens in Fiji, napari and QuPath; Cellpose and Xenium Ranger can import it.'],
+  'cells.geojson': ['Cell outlines (GeoJSON)', 'One polygon per cell, in µm. QuPath, napari and Xenium Ranger (import-segmentation) read it.'],
+  'cell_by_gene.csv': ['Cell × gene table (CSV)', 'One row per cell (area, centre, total RNA), one column per gene. Load into Scanpy or Seurat.'],
+}
 
 export function Segment({ step, go }: { step: number; go: (s: number) => void }) {
-  const seg = useJSON<Seg>(D + 'segment.json')
-  const cmp = useJSON<CompareData>('/data/compare/compare.json')
   const live = useLive()
-  const [chan, setChan] = useState({ polyt: true, dapi: false, gray: false })
+  const index = useJSON<RunsIndex>(D + 'runs.json')
+  const [pick, setPick] = useState('adit_v3_mac')                 // which recorded run is shown
+  const recorded = useJSON<Run>(D + `run_${pick}.json`)
+  const stockRec = useJSON<Run>(D + 'run_stock.json')
+  const [res, setRes] = useState<Run | null>(null)                 // a live run replaces the recorded one
+  const [files, setFiles] = useState<{ polyt?: File; dapi?: File; mask?: File; transcripts?: File }>({})
   const [model, setModel] = useState('stock')
   const bestId = live.live ? [...live.models].filter((m) => m.ready && m.val_ap != null).sort((x, y) => (y.val_ap ?? 0) - (x.val_ap ?? 0))[0]?.id : undefined
   useEffect(() => { if (bestId) setModel(bestId) }, [bestId])   // start on the best model this laptop has
+  const [chan, setChan] = useState({ polyt: true, dapi: true })
+  const [against, setAgainst] = useState<'expert' | 'stock'>('expert')
+  const [layers, setLayers] = useState({ big: true, rna: false })
   const [flip, setFlip] = useState(0)
-  const [files, setFiles] = useState<{ polyt?: File; dapi?: File; mask?: File }>({})
-  const [res, setRes] = useState<(SegRes & { sample?: string }) | null>(null)
   const [running, setRunning] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [srcName, setSrcName] = useState('')
   const ctl = useRef<AbortController | null>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && step === 2 && !(e.target as HTMLElement).closest('input, button')) { e.preventDefault(); setFlip((f) => f + 1) }
+      if (e.code === 'Space' && step === 1 && !(e.target as HTMLElement).closest('input, button, select')) { e.preventDefault(); setFlip((f) => f + 1) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -54,10 +69,6 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
     return () => clearInterval(id)
   }, [running === null])
 
-  if (step === 1) return <CompareModels />
-  if (seg instanceof Error) return <Center>Couldn't load the recorded callus image ({seg.message}). Run web/scripts/export_assets.py, then reload.</Center>
-  if (!seg) return <Center>Loading the recorded callus image…</Center>
-
   const run = async (sample?: string) => {
     const fd = new FormData()
     fd.set('model', model)
@@ -67,222 +78,223 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
       fd.set('polyt', files.polyt)
       if (files.dapi) fd.set('dapi', files.dapi)
       if (files.mask) fd.set('mask', files.mask)
+      if (files.transcripts) fd.set('transcripts', files.transcripts)
     }
     ctl.current?.abort()
     ctl.current = new AbortController()
     setError(''); setRunning(0)
+    const label = sample ? 'Callus 1 (live)' : files.polyt?.name ?? 'Your image'
     try {
-      const r = await post<SegRes>('/api/segment', fd, ctl.current.signal)
-      setRes({ ...r, sample })
-      go(2)
+      setRes(await post<Run>('/api/segment', fd, ctl.current.signal))
+      setSrcName(label)
+      go(1)
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setError((e as Error).message)
     } finally { setRunning(null) }
   }
 
-  const src: Source = res ? {
-    live: true, polyt: res.polyt, dapi: res.dapi,
-    outlines: res.outlines, outlineColor: res.model === 'stock' ? 'var(--stock)' : 'var(--ours)', outlineLabel: NAMES[res.model] ?? res.model,
-    expert: res.expert, expertLabel: 'Expert',
-    advisor: res.advisor, transcripts: res.sample === 'callus_1' ? D + 'transcripts.png' : undefined,
-    widthUm: res.size[1] * 0.108,
-  } : {
-    live: false, polyt: D + 'polyt.png', dapi: D + 'dapi.png',
-    outlines: D + 'stock.png', outlineColor: 'var(--stock)', outlineLabel: 'Stock Cellpose',
-    expert: D + 'expert.png', expertLabel: 'Expert',
-    advisor: seg.advisor, transcripts: D + 'transcripts.png', widthUm: seg.size[1] * seg.um_per_px,
-  }
+  const r = res ?? (recorded && !(recorded instanceof Error) ? recorded : null)
+  if (!r) return <Center>{recorded instanceof Error ? `Couldn't load the recorded run (${recorded.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
 
-  const barUm = src.widthUm > 150 ? 50 : 20
-  const image = (
-    <>
-      {chan.polyt && <Chan src={src.polyt} color="var(--polyt)" />}
-      {chan.dapi && src.dapi && <Chan src={src.dapi} color="var(--dapi)" />}
-    </>
-  )
+  const name = r.label ?? NAMES[r.model] ?? r.model
+  const stock = !res && r.model !== 'stock' && stockRec && !(stockRec instanceof Error) ? stockRec : null
+  const compareSrc = against === 'stock' && stock ? stock.outlines : r.expert
+  const compareName = against === 'stock' && stock ? 'Stock Cellpose' : 'Expert'
+  const widthUm = r.size[1] * 0.108
+  const barUm = widthUm > 150 ? 50 : 20
+  const stains = <>
+    {chan.polyt && <Stain src={r.polyt} color="polyt" />}
+    {chan.dapi && r.dapi && <Stain src={r.dapi} color="dapi" />}
+  </>
   const models = live.live ? live.models.filter((m) => m.ready) : []
-  const sampleName = res ? (res.sample ? 'Callus 1 (live)' : files.polyt?.name ?? 'Your image') : 'Callus 1 (recorded)'
+  const exportHref = (f: string) => (r.export_base ? r.export_base + f : `/api/export/${r.run_id}/${f}`)
+  const source = res ? srcName : index && !(index instanceof Error) ? index.sample : 'Callus 1'
 
   return (
-    <div className="canvas" data-gray={chan.gray ? '1' : '0'}>
+    <div className="canvas">
       <div className="imgframe">
-        {step === 2 ? (
-          <ReactCompareSlider key={`${flip}-${res?.seconds}`} defaultPosition={flip % 2 ? 85 : 50} style={{ position: 'absolute', inset: 0 }}
-            itemOne={<Stack>{image}<img className="layer" src={src.outlines} alt={`${src.outlineLabel} outlines`} /></Stack>}
-            itemTwo={<Stack>{image}{src.expert && <img className="layer" src={src.expert} alt="Expert outlines in yellow" />}</Stack>} />
+        {step === 1 ? (
+          <ReactCompareSlider key={`${flip}-${r.run_id}-${against}`} defaultPosition={flip % 2 ? 85 : 50} style={{ position: 'absolute', inset: 0 }}
+            itemOne={<Stack>{stains}<img className="layer" src={r.outlines} alt={`${name} outlines`} /></Stack>}
+            itemTwo={<Stack>{stains}{compareSrc && <img className="layer" src={compareSrc} alt={`${compareName} outlines`} />}</Stack>} />
         ) : (
           <Stack>
-            {image}
-            {step === 0 && (src.expert ? <img className="layer" src={src.expert} alt="Expert outlines in yellow" />
-              : <img className="layer" src={src.outlines} alt={`${src.outlineLabel} outlines`} />)}
-            {step === 3 && src.advisor && (
-              <div className="tiles6" aria-label="Crops ranked by how unsure the model is">
-                {src.advisor.tiles.map((t) => <div key={`${t.r}-${t.c}`} className={t.rank ? 'hot' : ''}>{t.rank && <span>{t.rank}</span>}</div>)}
-              </div>
-            )}
-            {step === 4 && <>
-              <img className="layer" src={src.expert ?? src.outlines} alt="" style={{ opacity: 0.35 }} />
-              {src.transcripts && <img className="layer" src={src.transcripts} alt="RNA molecules of the three most common genes" />}
-            </>}
+            {stains}
+            {step >= 2 && <img className="layer" src={r.outlines} alt={`${name} outlines`} style={step === 2 && layers.big ? { opacity: 0.55 } : undefined} />}
+            {step === 2 && layers.big && <img className="layer" src={r.big} alt="Unusually large cells in orange" />}
+            {step === 2 && layers.rna && (r.tx_dots ?? (!res ? D + 'transcripts.png' : undefined)) && <img className="layer" src={r.tx_dots ?? D + 'transcripts.png'} alt="RNA molecules of the three most common genes" />}
           </Stack>
         )}
-        {step === 2 && <>
-          <span className="tag" style={{ left: 12 }}><i style={{ background: src.outlineColor }} />{src.outlineLabel}</span>
-          <span className="tag" style={{ right: 12 }}><i style={{ background: 'var(--expert)' }} />{src.expert ? src.expertLabel : 'No expert outlines'}</span>
+        {step === 1 && <>
+          <span className="tag" style={{ left: 12 }}><i style={{ background: color(r.model) }} />{name}</span>
+          <span className="tag" style={{ right: 12 }}><i style={{ background: compareName === 'Expert' ? 'var(--expert)' : 'var(--stock)' }} />{compareSrc ? compareName : 'No expert outlines'}</span>
         </>}
         {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 2–3 min'} for a 2,000 px crop</span>
-          <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10, pointerEvents: 'auto' }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
-        <div className="scalebar"><i style={{ width: `${(barUm / src.widthUm) * 100}%`, minWidth: 30 }} />{barUm} µm</div>
+          <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10 }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
+        {step === 0 && <span className="tag" style={{ left: 12 }}>{res ? srcName : 'Real MERSCOPE image · callus 1'} · no cell walls are stained</span>}
+        <div className="stainbar" role="group" aria-label="Stains">
+          <Toggle on={chan.polyt} set={(v) => setChan({ ...chan, polyt: v })} color="var(--polyt)">PolyT · RNA</Toggle>
+          {r.dapi && <Toggle on={chan.dapi} set={(v) => setChan({ ...chan, dapi: v })} color="var(--dapi)">DAPI · nuclei</Toggle>}
+        </div>
+        <div className="scalebar"><i style={{ width: `${(barUm / widthUm) * 100}%`, minWidth: 30 }} />{barUm} µm</div>
       </div>
 
       <Glass className="panel panel--left">
-        <h2>Your image</h2>
-        <p className="lede">{res && !res.sample ? `${files.polyt?.name}: ${res.size[1]} × ${res.size[0]} px.` : 'Callus 1, a sample no model trained on. A 259 µm window, shown at one third of full resolution.'}</p>
-        <button type="button" className="choice" aria-pressed={!res || !!res.sample} onClick={() => setRes(null)}>
-          <b>Callus 1</b><span>Held-out check sample · {seg.expert_cells} cells outlined by an expert</span>
-        </button>
-        {live.live ? <>
-          <FileSlot label="PolyT .tif" hint="Required · one plane, up to 2,048 px a side" file={files.polyt} set={(f) => setFiles({ ...files, polyt: f })} big />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            <FileSlot label="DAPI" hint="Optional" file={files.dapi} set={(f) => setFiles({ ...files, dapi: f })} />
-            <FileSlot label="Expert mask" hint="Optional, to score" file={files.mask} set={(f) => setFiles({ ...files, mask: f })} />
+        {step === 0 && <>
+          <h2>Your image</h2>
+          <p className="lede">Outline every cell, check the result, download it.</p>
+          <h3>Example: callus 1</h3>
+          <div className="seg" role="group" aria-label="Saved run to show">
+            {index && !(index instanceof Error) && index.runs.map((x) => (
+              <button key={x.model} type="button" aria-pressed={!res && pick === x.model} onClick={() => { setRes(null); setPick(x.model) }}>
+                {x.model === 'stock' ? 'Stock' : x.label} <span className="muted num">{x.cells} cells</span>
+              </button>
+            ))}
           </div>
-          <h3>Model</h3>
-          {models.map((m) => (
-            <button key={m.id} type="button" className="choice" aria-pressed={model === m.id} onClick={() => setModel(m.id)} title={m.describe}>
-              <b>{NAMES[m.id] ?? m.id}</b><span>{m.owner} · scores {m.val_ap != null ? ap(m.val_ap) : 'n/a'} on held-out callus</span>
-            </button>
-          ))}
-          {models.length < 2 && <p className="src" style={{ marginTop: 0 }}>Only stock Cellpose is on this laptop. Copy a teammate's card folder into final_candidates/ and restart the server to add theirs.</p>}
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-            <button type="button" className="btn" disabled={running !== null || !files.polyt} onClick={() => run()}>Outline my image</button>
-            <button type="button" className="btn btn--ghost" disabled={running !== null} onClick={() => run('callus_1')}>Run on callus 1</button>
-          </div>
-          {error && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{error}</p>}
-        </> : <>
-          <div className="drop">
-            <strong>Drop a PolyT .tif to try your own</strong>Start the Wallflower server on this laptop to outline your own images. Files never leave this computer.
+          <h3>Or your own</h3>
+          {live.live ? <>
+            <Dropzone files={files} setFiles={setFiles} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <select className="field" style={{ flex: 1, height: 40, cursor: 'pointer' }} aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
+                {models.map((m) => <option key={m.id} value={m.id}>{NAMES[m.id] ?? m.id}{m.val_ap != null ? ` · ${Math.round(m.val_ap * 100)}/100` : ''}</option>)}
+              </select>
+              <button type="button" className="btn" style={{ height: 40 }} disabled={running !== null || !files.polyt} onClick={() => run()}>Outline</button>
+            </div>
+            <button type="button" className="linkbtn" disabled={running !== null} onClick={() => run('callus_1')}>or run callus 1 live ({model === 'stock' ? '~15 s' : '~5 min'})</button>
+            {error && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{error}</p>}
+          </> : <p className="muted" style={{ fontSize: 13, margin: 0 }}>Start the server on this laptop (./demo.sh) to outline your own images. Files never leave this computer.</p>}
+        </>}
+        {step === 1 && <>
+          <h2>Compare</h2>
+          <p className="lede">Drag the line, or press Space.</p>
+          <h3>Right side</h3>
+          <div className="chips">
+            <button type="button" className="chip" aria-pressed={against === 'expert'} disabled={!r.expert} onClick={() => setAgainst('expert')}><i style={{ background: 'var(--expert)' }} />Expert outlines</button>
+            {stock && <button type="button" className="chip" aria-pressed={against === 'stock'} onClick={() => setAgainst('stock')}><i style={{ background: 'var(--stock)' }} />Stock Cellpose</button>}
           </div>
         </>}
-        <h3>Stains</h3>
-        <div className="chips">
-          <Toggle on={chan.polyt} set={(v) => setChan({ ...chan, polyt: v })} color="var(--polyt)">PolyT (RNA)</Toggle>
-          <Toggle on={chan.dapi} set={(v) => setChan({ ...chan, dapi: v })} color="var(--dapi)">DAPI (nuclei)</Toggle>
-          <Toggle on={chan.gray} set={(v) => setChan({ ...chan, gray: v })}>Greyscale</Toggle>
-        </div>
+        {step === 2 && <>
+          <h2>On the image</h2>
+          <div className="chips" style={{ marginTop: 8 }}>
+            <Toggle on={layers.big} set={(v) => setLayers({ ...layers, big: v })} color={BIG}>Unusually large cells</Toggle>
+            <Toggle on={layers.rna} set={(v) => setLayers({ ...layers, rna: v })} color={GENE_COLORS[0]}>RNA dots</Toggle>
+          </div>
+        </>}
+        {step === 3 && <>
+          <h2>Take it away</h2>
+          <p className="lede">The same cells as on screen, at full resolution.</p>
+        </>}
       </Glass>
 
       <Glass className="panel panel--right" aria-live="polite">
-        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{sampleName}{res ? ` · ${res.seconds} s on ${res.device}` : ''}</p>
+        <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
         {step === 0 && <>
           <h2>What you're looking at</h2>
-          <p className="lede">PolyT lights up RNA in each cell. The yellow lines are an expert's outlines. Every RNA dot has to land inside the right outline before you can say which genes a cell uses.</p>
-          <h3>Plant cells are hard</h3>
-          <p className="muted" style={{ fontSize: 14 }}>Cellpose learned on cells about 30 px across. Callus cells have a median of about 114 px at full resolution, reach 1,600 px, are stretched, and their walls aren't stained.</p>
-          <p className="src">Next: compare models on the same image (→)</p>
+          <p className="lede"><b style={{ color: 'var(--polyt)' }}>Magenta</b> is RNA (PolyT stain), <b style={{ color: 'var(--dapi)' }}>blue</b> is DNA in nuclei (DAPI). The walls between callus cells aren't stained, so a model has to work out where one cell ends and the next begins.</p>
+          <p className="muted" style={{ fontSize: 14 }}>Once every cell has an outline, each RNA molecule can be given to a cell, and you can say which genes each cell uses.</p>
+          <p className="src">Next: the outlines (→)</p>
         </>}
-        {step === 2 && (res ? <LiveScore res={res} /> : <>
-          <h2>Cells drawn correctly</h2>
-          <p className="lede"><span className="term" title="Strict AP@0.5 = correct ÷ (correct + false alarms + misses), on all of callus 1">Out of every 100 cells</span>, counting misses and false alarms against the model.</p>
-          <div className="stat">
-            <div><div className="stat__n num" style={{ color: 'var(--stock)' }}>{Math.round(R.callus1.stock * 100)}</div><div className="stat__l"><i style={{ background: 'var(--stock)' }} />Stock</div></div>
-            <div><div className="stat__n num" style={{ color: 'var(--ours)' }}>{Math.round(R.callus1.ours * 100)}</div><div className="stat__l"><i style={{ background: 'var(--ours)' }} />Ours</div></div>
-          </div>
-          <p className="src">Whole callus 1 · {R.callus1.src}</p>
-          {seg.stock && <>
-            <h3>In this window</h3>
-            <p className="muted" style={{ fontSize: 14 }}>Stock Cellpose found <b style={{ color: 'var(--text)' }}>{seg.stock.cells}</b> cells; the expert outlined {seg.expert_cells}. {seg.stock.tp} of them match.</p>
-          </>}
-          <SizeBars />
-        </>)}
+        {step === 1 && <>
+          <h2 className="num">{r.cells} cells</h2>
+          <p className="lede">{name} · {r.describe}</p>
+          {r.check.score ? <>
+            <h3><span className="term" title="Strict AP@0.5: correct ÷ (correct + extra + missed). A cell is correct when it overlaps the expert's by at least half.">Drawn correctly, out of 100</span></h3>
+            <div className="stat">
+              <div><div className="stat__n num" style={{ color: color(r.model) }}>{Math.round(r.check.score.ap_strict * 100)}</div><div className="stat__l">this image</div></div>
+              <div><div className="stat__n num" style={{ fontSize: 28 }}>{r.check.score.tp}<span className="muted" style={{ fontSize: '0.6em' }}> / {r.check.score.expert_cells}</span></div><div className="stat__l">expert cells found</div></div>
+            </div>
+            <p className="muted" style={{ fontSize: 14 }}>{r.check.score.fp} extra cells, {r.check.score.fn} missed.</p>
+            {stock && <p className="muted" style={{ fontSize: 14 }}>Stock Cellpose on the same image: <b style={{ color: 'var(--stock)' }}>{Math.round((stock.check.score?.ap_strict ?? 0) * 100)}</b> out of 100, {stock.check.score?.tp} cells found.</p>}
+          </> : <p className="muted" style={{ fontSize: 14 }}>Add an expert mask to see how many cells it got right.</p>}
+        </>}
+        {step === 2 && <TrustPanel c={r.check} expert={r.expert_check} name={name} col={color(r.model)} />}
         {step === 3 && <>
-          <h2>Outline these first</h2>
-          <p className="lede">Numbered crops are where the model is least sure of itself. Outlining a few well-chosen crops beat outlining everything.</p>
-          <div className="stat">
-            <div><div className="stat__n num">11 %</div><div className="stat__l">of cells outlined</div></div>
-            <div><div className="stat__n num" style={{ fontSize: 28 }}>≈ all</div><div className="stat__l">same score ({ap(R.cliff[1].real)} vs {ap(R.cliff[2].real)})</div></div>
-          </div>
-          <h3>Which crops matters most</h3>
-          <p className="muted" style={{ fontSize: 14 }}>Three random 3 % picks scored {ap(R.picks.min)} to {ap(R.picks.max)}. Starting from our synthetic images added +{ap(R.picks.gain_mean)} on top, {R.picks.positive} picks.</p>
-          {src.advisor && <p className="src">Ranking: share of tissue where {src.outlineLabel} is unsure.{src.advisor.spearman_unsure_vs_f1 != null && ` Check against the expert: ρ = ${src.advisor.spearman_unsure_vs_f1.toFixed(2)} (closer to −1 means unsure tiles really are the wrong ones), so treat it as a hint.`} · {R.picks.src}</p>}
-          {!src.advisor && <p className="src">No ranking for this run.</p>}
-        </>}
-        {step === 4 && <>
-          <h2>Does each RNA land in the right cell?</h2>
-          {src.transcripts ? <>
-            <p className="lede">{seg.transcripts.in_window.toLocaleString()} molecules of {seg.transcripts.genes} genes sit in this window. Three common genes are shown.</p>
-            <div className="chips" style={{ margin: '10px 0' }}>
-              {seg.transcripts.top.map((g, i) => <span key={g.gene} className="chip" aria-pressed="true"><i style={{ background: GENE_COLORS[i] }} />{g.gene} · {g.n.toLocaleString()}</span>)}
-            </div>
-          </> : <p className="lede">Transcripts are only bundled for callus 1. Uploading a transcript table is next on the list.</p>}
-          {res?.rna && <>
-            <h3>This run</h3>
-            <div className="stat">
-              <div><div className="stat__n num" style={{ color: src.outlineColor }}>{pct(res.rna.same_cell_as_expert)}</div><div className="stat__l"><i style={{ background: src.outlineColor }} />{src.outlineLabel}</div></div>
-            </div>
-          </>}
-          {cmp && !(cmp instanceof Error) && cmp.whole.stock && cmp.whole.adit_v3 && <>
-            <h3>Whole callus 1 + 2</h3>
-            <div className="stat">
-              <div><div className="stat__n num" style={{ color: 'var(--stock)' }}>{pct(cmp.whole.stock.rna_same_cell)}</div><div className="stat__l"><i style={{ background: 'var(--stock)' }} />Stock</div></div>
-              <div><div className="stat__n num" style={{ color: 'var(--ours)' }}>{pct(cmp.whole.adit_v3.rna_same_cell)}</div><div className="stat__l"><i style={{ background: 'var(--ours)' }} />Ours (Adit v3)</div></div>
-            </div>
-            <p className="src">Every filtered transcript on both held-out samples · Hazel job 12</p>
-          </>}
-          <p className="muted" style={{ fontSize: 14, marginTop: 8 }}>Share of RNA assigned to the same cell as with the expert's outlines. The filtered transcript file keeps only in-cell molecules ({pct(seg.transcripts.in_expert_cell, 1)} sit in an expert cell), so "inside any cell" can't tell models apart.</p>
+          <h2>Downloads</h2>
+          {r.exports.map((f) => (
+            <a key={f} className="choice" href={exportHref(f)} download style={{ textDecoration: 'none', color: 'inherit', display: 'grid', gap: 2 }}>
+              <b>↓ {EXPORTS[f]?.[0] ?? f}</b><span>{EXPORTS[f]?.[1]}</span>
+            </a>
+          ))}
+          {!r.exports.includes('cell_by_gene.csv') && <p className="muted" style={{ fontSize: 14 }}>Add a transcript table when you run the image to also get a cell × gene table.</p>}
+          <p className="src">Coordinates: x right, y down, from the image's top-left corner · 0.108 µm per pixel</p>
         </>}
       </Glass>
     </div>
   )
 }
 
-function LiveScore({ res }: { res: SegRes }) {
-  const color = res.model === 'stock' ? 'var(--stock)' : 'var(--ours)'
+function TrustPanel({ c, expert, name, col }: { c: Check; expert?: Check; name: string; col: string }) {
+  const t = c.transcripts
   return <>
-    <h2 className="num">{res.cells} cells found</h2>
-    <p className="lede">{res.describe}</p>
-    {res.score ? <>
-      <h3><span className="term" title="Strict AP@0.5 = correct ÷ (correct + false alarms + misses), this crop only">Drawn correctly, out of 100</span></h3>
+    <h2>Can you trust it?</h2>
+    <h3>Cells and their sizes</h3>
+    <p className="muted" style={{ fontSize: 14, margin: '0 0 4px' }}><b className="num" style={{ color: col }}>{c.cells}</b> cells{expert ? <> · the expert drew <b className="num" style={{ color: 'var(--expert)' }}>{expert.cells}</b></> : ''}</p>
+    <SizeHist c={c} expert={expert} col={col} />
+    <p className="muted" style={{ fontSize: 13, margin: '2px 0 0' }}>
+      Share of cells by size. Median {Math.round(c.area_um2_median)} µm²{expert ? `, expert ${Math.round(expert.area_um2_median)} µm²` : ''}. A similar shape with far fewer cells means whole regions were skipped.
+    </p>
+    <h3>Unusually large cells</h3>
+    <p className="muted" style={{ fontSize: 14, margin: 0 }}><b style={{ color: BIG }}>{c.big_cells.length}</b> cells are {c.big_rule}. These are often two cells drawn as one: check them first.</p>
+    {t && <>
+      <h3>RNA in cells</h3>
       <div className="stat">
-        <div><div className="stat__n num" style={{ color }}>{Math.round(res.score.ap_strict * 100)}</div><div className="stat__l">this crop</div></div>
-        <div><div className="stat__n num" style={{ fontSize: 28 }}>{res.score.tp} / {res.score.expert_cells}</div><div className="stat__l">expert cells matched</div></div>
+        <div><div className="stat__n num" style={{ fontSize: 30, color: col }}>{pct(t.in_a_cell)}</div><div className="stat__l">of RNA lands in a cell</div></div>
+        {t.same_cell_as_expert != null && <div><div className="stat__n num" style={{ fontSize: 30, color: col }}>{pct(t.same_cell_as_expert)}</div><div className="stat__l">in the same cell as the expert</div></div>}
       </div>
-      <p className="muted" style={{ fontSize: 14 }}>{res.score.fp} false alarms, {res.score.fn} misses.</p>
-      <p className="src">{res.score.note}</p>
-    </> : <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>Add an expert mask to see how many cells it got right.</p>}
-    <SizeBars />
+      <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>{t.molecules.toLocaleString()} molecules · median {Math.round(t.per_cell_median)} per cell{expert?.transcripts ? ` (expert ${Math.round(expert.transcripts.per_cell_median)})` : ''}. RNA outside every cell is lost to the analysis.</p>
+    </>}
+    <p className="src">Checks biologists use in Xenium Explorer and Vizgen's tools: outlines on the stain, cell sizes, RNA per cell · {name}</p>
   </>
 }
 
-function SizeBars() {
-  return <>
-    <h3>Found, by cell size (held-out callus)</h3>
-    {R.sizes.map((s) => (
-      <div key={s.label} style={{ marginBottom: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>{s.label}</span><span className="num muted">{pct(s.stock)} → {pct(s.ours)}</span></div>
-        <div className="bar"><i style={{ width: pct(s.stock), background: 'var(--stock)' }} /></div>
-        <div className="bar" style={{ marginTop: 2 }}><i style={{ width: pct(s.ours), background: 'var(--ours)' }} /></div>
-      </div>
-    ))}
-    <p className="src">Space flips the slider · {R.sizes_src}</p>
-  </>
-}
-
-function FileSlot({ label, hint, file, set, big = false }: { label: string; hint: string; file?: File; set: (f?: File) => void; big?: boolean }) {
+/** Share of cells per size bin (log scale), this run vs the expert. */
+function SizeHist({ c, expert, col }: { c: Check; expert?: Check; col: string }) {
+  const W = 300, H = 92, n = c.area_hist.length
+  const norm = (h: number[]) => { const s = h.reduce((a, b) => a + b, 0) || 1; return h.map((v) => v / s) }
+  const a = norm(c.area_hist), e = expert ? norm(expert.area_hist) : null
+  const top = Math.max(...a, ...(e ?? [0])) || 1
+  const bw = W / n
+  const tick = (um2: number) => (Math.log(um2 / c.area_bins_um2[0]) / Math.log(c.area_bins_um2[n] / c.area_bins_um2[0])) * W
   return (
-    <div className="drop" style={big ? undefined : { padding: 10, marginTop: 6 }}>
-      <strong>{file ? file.name : label}</strong>{file ? `${(file.size / 1e6).toFixed(1)} MB · click to replace` : hint}
-      <input type="file" accept=".tif,.tiff" aria-label={label} onChange={(e) => set(e.target.files?.[0])} />
-    </div>
+    <svg viewBox={`0 0 ${W} ${H + 16}`} width="100%" role="img" aria-label="Cell size histogram">
+      {a.map((v, i) => <rect key={i} x={i * bw + 1} y={H - (v / top) * H} width={bw - 2} height={(v / top) * H} rx={2} fill={col} opacity={0.85}><title>{`${Math.round(c.area_bins_um2[i])}–${Math.round(c.area_bins_um2[i + 1])} µm²: ${c.area_hist[i]} cells`}</title></rect>)}
+      {e && <polyline fill="none" stroke="var(--expert)" strokeWidth={2} points={e.map((v, i) => `${i * bw + bw / 2},${H - (v / top) * H}`).join(' ')} />}
+      {[100, 1000, 10000].map((u) => <text key={u} x={tick(u)} y={H + 13} fontSize={10} fill="var(--muted)" textAnchor="middle">{u.toLocaleString()} µm²</text>)}
+      {e && <text x={W} y={10} fontSize={10} fill="var(--expert)" textAnchor="end">— expert</text>}
+    </svg>
   )
+}
+
+type Files = { polyt?: File; dapi?: File; mask?: File; transcripts?: File }
+const ROLES: [keyof Files, string][] = [['polyt', 'PolyT'], ['dapi', 'DAPI'], ['mask', 'Expert mask'], ['transcripts', 'Transcripts']]
+/** Guess what a file is from its name: *.csv = transcripts, *dapi* = DAPI, *mask* / *label* = expert mask, else PolyT. */
+const roleOf = (f: File): keyof Files =>
+  /\.(csv|tsv|txt)$/i.test(f.name) ? 'transcripts' : /dapi/i.test(f.name) ? 'dapi' : /mask|label/i.test(f.name) ? 'mask' : 'polyt'
+
+function Dropzone({ files, setFiles }: { files: Files; setFiles: (f: Files) => void }) {
+  const add = (list: FileList | null) => {
+    const next = { ...files }
+    for (const f of Array.from(list ?? [])) next[roleOf(f)] = f
+    setFiles(next)
+  }
+  const have = ROLES.filter(([k]) => files[k])
+  return <>
+    <div className="drop" style={{ padding: 12 }}>
+      <strong>Drop files here</strong>PolyT .tif (≤ 2,048 px) · optional DAPI, expert mask, transcripts .csv (gene, x, y)
+      <input type="file" multiple accept=".tif,.tiff,.csv,.tsv,.txt" aria-label="Add image files" onChange={(e) => add(e.target.files)} />
+    </div>
+    {have.length > 0 && <ul className="filelist">
+      {have.map(([k, label]) => (
+        <li key={k}><span className="filelist__role">{label}</span><span className="filelist__name" title={files[k]!.name}>{files[k]!.name}</span>
+          <button type="button" aria-label={`Remove ${label}`} onClick={() => setFiles({ ...files, [k]: undefined })}>×</button></li>
+      ))}
+    </ul>}
+    {have.length > 0 && !files.polyt && <p className="src" style={{ color: '#FFC2B8' }}>Add the PolyT image (a .tif without "dapi" or "mask" in its name).</p>}
+  </>
 }
 
 function Stack({ children }: { children: ReactNode }) {
   return <div style={{ position: 'absolute', inset: 0 }}>{children}</div>
-}
-
-function Chan({ src, color }: { src: string; color: string }) {
-  return <div className="chan" style={{ '--c': color } as React.CSSProperties}><img src={src} alt="" /></div>
 }
 
 function Toggle({ on, set, color, children }: { on: boolean; set: (v: boolean) => void; color?: string; children: ReactNode }) {

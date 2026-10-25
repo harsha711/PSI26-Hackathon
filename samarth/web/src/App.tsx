@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { StainFilters } from './lib/Stain'
 import { Glass, GlassDock, GlassSwitcher } from './glass/Glass'
 import { Segment, SEGMENT_STEPS } from './views/Segment'
-import { Section, SECTION_STEPS } from './views/Section'
+import { CompareModels } from './views/CompareModels'
 import { MakeData, MAKE_STEPS } from './views/MakeData'
 import { Results } from './views/Results'
 import { Story, BEATS } from './views/Story'
@@ -10,18 +11,18 @@ import { Tour } from './design/Tour'
 import { Logo } from './design/Motion'
 import { LiveContext, useHealth } from './lib/api'
 
-export type ViewId = 'segment' | 'section' | 'make' | 'results' | 'story'
+export type ViewId = 'segment' | 'make' | 'compare' | 'results' | 'story'
 const VIEWS: { id: ViewId; label: string; key: string }[] = [
   { id: 'segment', label: 'Segment', key: '1' },
-  { id: 'section', label: 'Section', key: '2' },
-  { id: 'make', label: 'Make data', key: '3' },
+  { id: 'make', label: 'Generate', key: '2' },
+  { id: 'compare', label: 'Compare', key: '3' },
   { id: 'results', label: 'Results', key: '4' },
   { id: 'story', label: 'Story', key: '5' },
 ]
 const STEPS: Record<ViewId, string[]> = {
   segment: SEGMENT_STEPS,
-  section: SECTION_STEPS,
   make: MAKE_STEPS,
+  compare: [],
   results: [],
   story: BEATS.map((b) => b.short),
 }
@@ -92,9 +93,10 @@ export default function App() {
       data-refract={design.refract ? '1' : '0'}
       data-hide-left={hide.left ? '1' : '0'} data-hide-right={hide.right ? '1' : '0'} data-hide-ui={hide.ui ? '1' : '0'} style={style}>
       <RefractionFilter />
+      <StainFilters />
       <main className="stage">
         {view === 'segment' && <Segment step={step} go={(s) => go('segment', s)} />}
-        {view === 'section' && <Section step={step} go={(s) => go('section', s)} />}
+        {view === 'compare' && <CompareModels />}
         {view === 'make' && <MakeData step={step} go={(s) => go('make', s)} planeGlass={design.planeGlass} />}
         {view === 'results' && <Results />}
         {view === 'story' && <Story step={step} jump={go} />}

@@ -1,65 +1,70 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, useGLTF, Edges } from '@react-three/drei'
+import { ReactCompareSlider } from 'react-compare-slider'
 import * as THREE from 'three'
 import { Glass } from '../glass/Glass'
 import { useJSON, ap } from '../lib/data'
 import { post, useLive, type SliceRes } from '../lib/api'
+import { Stain, type StainColor } from '../lib/Stain'
 import { Center } from './Segment'
 import R from '../data/results.json'
 
-export const MAKE_STEPS = ['Cut the tissue', 'Paint the stains', 'Train (replay)']
+/** Generate: for people who build segmentation models. Labelled tissue (a 3D mesh, or a 2D mask) → realistic PolyT/DAPI
+ *  image + mask pairs to train on, checked against a real image of the same cells. Recorded examples come from
+ *  web/scripts/export_assets.py (the 30 root cuts) and web/scripts/record_generate.py (real vs fake, sample zip). */
+export const MAKE_STEPS = ['Source', 'Paint', 'Real vs fake', 'Download']
 
 type Sweep = {
   normal: [number, number, number]; um_per_px: number
   frames: { i: number; offset_um: number; cells: number; w: number; h: number; slice_seconds: number }[]
 }
-const S = '/data/sweep/'
+type Hist = { real: number[]; fake: number[]; edges: number[]; real_median: number; fake_median: number }
+type Cmp = { title: string; cells: number; w: number; um_per_px: number; render_ms: number; draws: { seed: number; hist: Hist }[]; note: string }
+type PaintRes = { cells: number; w: number; h: number; render_ms: number; um_per_px: number; mask: string; polyt: string; dapi: string; real?: string; hist?: Hist }
+type Source = { kind: 'root' } | { kind: 'mesh'; id: string; name: string; cells: number; size: number } | { kind: 'mask'; file: File }
+
+const S = '/data/sweep/', G = '/data/generate/'
 const pad = (i: number) => String(i).padStart(2, '0')
 
-const MESHES = [
-  { id: 'root', name: 'Root', sub: '1,847 cells · on this laptop' },
-  { id: 'callus', name: 'Callus', sub: 'On the cluster (1.7 GB)' },
-  { id: 'leaf', name: 'Leaf', sub: '4 meshes · on the cluster' },
-  { id: 'im', name: 'Inflorescence meristem', sub: '19 meshes · on the cluster' },
+// psi/render.py's 12 layers in four groups a person can reason about
+const GROUPS: { key: string; label: string; why: string; layers: string[] }[] = [
+  { key: 'cells', label: 'Inside the cells', why: 'Each cell its own RNA level, RNA hugging the wall, blotchy texture, dark inclusions, rare nuclei', layers: ['tissue_field', 'per_cell_var', 'cytoplasm_rim', 'texture', 'inclusions', 'nuclei'] },
+  { key: 'walls', label: 'Walls and gaps', why: 'Faint wall glow in DAPI; no dark gaps between cells, as in real callus', layers: ['wall_af', 'gap_fill'] },
+  { key: 'debris', label: 'Debris', why: 'Unlabelled clutter the model must learn to ignore', layers: ['debris'] },
+  { key: 'optics', label: 'Microscope and camera', why: 'Lens blur, camera offset, shot and read noise', layers: ['blur', 'camera', 'regime'] },
 ]
-
-// psi/render.py LAYERS, each with what it copies from real callus
-const LAYERS: [string, string, string][] = [
-  ['tissue_field', 'Tissue brightness field', 'Neighbouring cells look alike (r ≈ 0.8)'],
-  ['per_cell_var', 'Per-cell brightness', 'Each cell has its own RNA level'],
-  ['cytoplasm_rim', 'Cytoplasm rim', 'RNA hugs the wall in big vacuolated cells'],
-  ['texture', 'Soft texture', 'Blotchy RNA inside cells'],
-  ['inclusions', 'Dark inclusions', 'Small dark bodies in the cytoplasm'],
-  ['nuclei', 'Rare nuclei', 'Only 4–7 % of cells show one in a 10 µm section'],
-  ['wall_af', 'Wall glow', 'Faint DAPI autofluorescence at cell walls'],
-  ['gap_fill', 'Gap fill', 'Real tissue shows no dark gaps between cells'],
-  ['debris', 'Debris', 'Unlabelled clutter the model must learn to ignore'],
-  ['blur', 'Lens blur', 'The microscope’s point spread'],
-  ['camera', 'Camera noise', 'Offset, shot and read noise'],
-  ['regime', 'Intensity regime', 'Raw camera offset vs background-subtracted'],
-]
-const ALL_ON = Object.fromEntries(LAYERS.map(([k]) => [k, true])) as Record<string, boolean>
+const layersOf = (on: Record<string, boolean>) =>
+  Object.fromEntries(GROUPS.flatMap((g) => g.layers.map((l) => [l, on[g.key]]))) as Record<string, boolean>
+const ALL_ON = Object.fromEntries(GROUPS.map((g) => [g.key, true])) as Record<string, boolean>
 
 export function MakeData({ step, planeGlass }: { step: number; go: (s: number) => void; planeGlass: boolean }) {
   const sweep = useJSON<Sweep>(S + 'sweep.json')
+  const cmp = useJSON<Cmp>(G + 'compare.json')
   const live = useLive()
+  const [src, setSrc] = useState<Source>({ kind: 'root' })
   const [off, setOff] = useState(-2.7)
-  const [layers, setLayers] = useState(ALL_ON)
+  const [groups, setGroups] = useState(ALL_ON)
   const [cut, setCut] = useState<SliceRes | null>(null)
+  const [painted, setPainted] = useState<PaintRes | null>(null)       // a painted uploaded mask
+  const [mine, setMine] = useState<PaintRes | null>(null)             // real-vs-fake on the user's own image
+  const [draw, setDraw] = useState(0)
+  const [showOutlines, setShowOutlines] = useState(false)
+  const [n, setN] = useState(20)
+  const [seed, setSeed] = useState(7)
   const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [last, setLast] = useState('cytoplasm_rim')
+  const [busy, setBusy] = useState('')
 
   const frames = sweep && !(sweep instanceof Error) ? sweep.frames : []
-  const lo = frames[0]?.offset_um ?? -70, hi = frames[frames.length - 1]?.offset_um ?? 60
-  // live slicing needs the root mesh on this machine; without it the server is up but the view replays the recorded cuts
-  const canSlice = live.live && live.meshes.some((m) => m.id === 'root' && m.ready)
+  const meshRange = src.kind === 'mesh' ? src.size / 2 : null
+  const lo = meshRange ? -meshRange : frames[0]?.offset_um ?? -70, hi = meshRange ?? frames[frames.length - 1]?.offset_um ?? 60
+  const canSlice = live.live && (src.kind === 'mesh' || live.meshes.some((m) => m.id === 'root' && m.ready))
   const stepUm = canSlice ? 0.5 : (hi - lo) / Math.max(1, frames.length - 1)
+  const layers = layersOf(groups)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input')) return
+      if ((e.target as HTMLElement).closest('input, select')) return
       if (e.key === 'ArrowUp') { e.preventDefault(); setOff((x) => Math.min(x + stepUm, hi)) }
       if (e.key === 'ArrowDown') { e.preventDefault(); setOff((x) => Math.max(x - stepUm, lo)) }
     }
@@ -67,140 +72,278 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
     return () => window.removeEventListener('keydown', onKey)
   }, [stepUm, lo, hi])
 
-  // live: re-slice and re-paint (debounced) whenever the cut or a layer changes
+  // live: re-slice and re-paint a mesh (debounced) whenever the cut or a layer group changes
   useEffect(() => {
-    if (!canSlice || !sweep || sweep instanceof Error) { setCut(null); return }
+    if (src.kind === 'mask' || !canSlice || !sweep || sweep instanceof Error) { setCut(null); return }
     const ctl = new AbortController()
     const t = setTimeout(() => {
-      setBusy(true)
-      post<SliceRes>('/api/slice', { mesh: 'root', offset_um: off, normal: sweep.normal, layers }, ctl.signal)
+      post<SliceRes>('/api/slice', { mesh: src.kind === 'mesh' ? src.id : 'root', offset_um: off, normal: sweep.normal, layers, seed }, ctl.signal)
         .then((r) => { setCut(r); setErr('') })
         .catch((e) => { if (e.name !== 'AbortError') setErr(e.message) })
-        .finally(() => setBusy(false))
     }, 120)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [canSlice, off, layers, sweep])
+  }, [canSlice, off, JSON.stringify(layers), sweep, src, seed])
+
+  // live: repaint an uploaded mask when the layer groups change
+  useEffect(() => {
+    if (src.kind !== 'mask' || !live.live) return
+    const ctl = new AbortController()
+    const fd = new FormData()
+    fd.set('mask', src.file); fd.set('layers', JSON.stringify(layers)); fd.set('seed', String(seed))
+    setBusy('Painting your mask…')
+    post<PaintRes>('/api/paint', fd, ctl.signal).then((r) => { setPainted(r); setErr('') })
+      .catch((e) => { if (e.name !== 'AbortError') setErr(e.message) }).finally(() => setBusy(''))
+    return () => ctl.abort()
+  }, [src, JSON.stringify(layers), live.live, seed])
 
   if (sweep instanceof Error) return <Center>Couldn't load the recorded cuts ({sweep.message}).</Center>
   if (!sweep) return <Center>Loading the 3D tissue…</Center>
 
   const near = frames.reduce((b, f) => (Math.abs(f.offset_um - off) < Math.abs(b.offset_um - off) ? f : b), frames[0])
-  const shownOff = cut ? off : near.offset_um
-  const img = {
-    mask: cut?.mask ?? `${S}mask_${pad(near.i)}.png`,
-    polyt: cut?.polyt ?? `${S}polyt_${pad(near.i)}.jpg`,
-    dapi: cut?.dapi ?? `${S}dapi_${pad(near.i)}.jpg`,
+  const shownOff = cut || src.kind === 'mesh' ? off : near.offset_um
+  const img = src.kind === 'mask'
+    ? { mask: painted?.mask, polyt: painted?.polyt, dapi: painted?.dapi, cells: painted?.cells ?? 0, widthUm: (painted?.w ?? 0) * (painted?.um_per_px ?? 0.324) }
+    : { mask: cut?.mask ?? (src.kind === 'root' ? `${S}mask_${pad(near.i)}.png` : undefined),
+        polyt: cut?.polyt ?? (src.kind === 'root' ? `${S}polyt_${pad(near.i)}.jpg` : undefined),
+        dapi: cut?.dapi ?? (src.kind === 'root' ? `${S}dapi_${pad(near.i)}.jpg` : undefined),
+        cells: cut && !cut.empty ? cut.cells : src.kind === 'root' ? near.cells : 0,
+        widthUm: (cut?.w ?? near.w) * sweep.um_per_px }
+  const n3 = new THREE.Vector3(...sweep.normal)
+  const c = cmp && !(cmp instanceof Error) ? cmp : null
+  const hist = mine?.hist ?? c?.draws[draw]?.hist
+  const sourceName = src.kind === 'root' ? 'Root (3D mesh)' : src.kind === 'mesh' ? src.name : src.file.name
+
+  const uploadMesh = async (f?: File) => {
+    if (!f) return
+    const fd = new FormData(); fd.set('file', f)
+    setBusy('Reading your mesh…'); setErr('')
+    try {
+      const r = await post<{ id: string; name: string; cells: number; size_um: number[] }>('/api/mesh', fd)
+      setSrc({ kind: 'mesh', id: r.id, name: r.name, cells: r.cells, size: Math.max(...r.size_um) }); setOff(0)
+    } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
   }
-  const cells = cut && !cut.empty ? cut.cells : near.cells
-  const widthUm = (cut?.w ?? near.w) * sweep.um_per_px
-  const n = new THREE.Vector3(...sweep.normal)
+  const compareMine = async (real?: File, mask?: File) => {
+    if (!real || !mask) return setErr('Add both a real PolyT TIFF and its mask (same region).')
+    const fd = new FormData(); fd.set('real', real); fd.set('mask', mask); fd.set('layers', JSON.stringify(layers))
+    setBusy('Painting your mask…'); setErr('')
+    try { setMine(await post<PaintRes>('/api/paint', fd)) } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
+  }
+  const download = async () => {
+    const fd = new FormData(); fd.set('n', String(n)); fd.set('layers', JSON.stringify(layers))
+    if (src.kind === 'mask') fd.set('mask', src.file); else fd.set('mesh_id', src.kind === 'mesh' ? src.id : 'root')
+    setBusy(`Making ${n} ${src.kind === 'mask' ? 'paintings' : 'cuts'}…`); setErr('')
+    try {
+      const r = await fetch('/api/generate', { method: 'POST', body: fd })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? `The server answered ${r.status}.`)
+      const url = URL.createObjectURL(await r.blob())
+      Object.assign(document.createElement('a'), { href: url, download: `wallflower_pairs_${r.headers.get('X-Pairs') ?? n}.zip` }).click()
+      setTimeout(() => URL.revokeObjectURL(url), 5000)
+    } catch (e) { setErr((e as Error).message) } finally { setBusy('') }
+  }
 
   return (
     <div className="canvas">
-      <div style={{ position: 'absolute', inset: 0 }}>
-        <Canvas camera={{ position: [260, 170, 320], fov: 38, near: 1, far: 3000 }} gl={{ localClippingEnabled: true, antialias: true }} dpr={[1, 2]}>
-          <hemisphereLight args={['#ffffff', '#30403a', 1.4]} />
-          <directionalLight position={[200, 300, 200]} intensity={1.6} />
-          <Suspense fallback={null}>
-            <Tissue normal={n} offset={shownOff} />
-          </Suspense>
-          <CutPlane normal={n} offset={shownOff} glass={planeGlass} />
-          <OrbitControls makeDefault enablePan={false} minDistance={150} maxDistance={900} />
-        </Canvas>
-      </div>
+      {/* the stage: the 3D tissue while choosing the cut, otherwise the 2D images */}
+      {step === 0 && src.kind === 'root' ? (
+        <div style={{ position: 'absolute', inset: 0 }}>
+          <Canvas camera={{ position: [260, 170, 320], fov: 38, near: 1, far: 3000 }} gl={{ localClippingEnabled: true, antialias: true }} dpr={[1, 2]}>
+            <hemisphereLight args={['#ffffff', '#30403a', 1.4]} />
+            <directionalLight position={[200, 300, 200]} intensity={1.6} />
+            <Suspense fallback={null}><Tissue normal={n3} offset={shownOff} /></Suspense>
+            <CutPlane normal={n3} offset={shownOff} glass={planeGlass} />
+            <OrbitControls makeDefault enablePan={false} minDistance={150} maxDistance={900} />
+          </Canvas>
+        </div>
+      ) : (
+        <div className="imgframe">
+          {step === 2 ? (
+            <ReactCompareSlider key={`${draw}-${mine ? 1 : 0}`} style={{ position: 'absolute', inset: 0 }}
+              itemOne={<Frame>{(mine?.real ?? (c && G + 'real_polyt.png')) && <Stain src={mine?.real ?? G + 'real_polyt.png'} color="polyt" />}{showOutlines && <img className="layer" src={mine?.mask ?? G + 'mask.png'} alt="Expert outlines" />}</Frame>}
+              itemTwo={<Frame>{<Stain src={mine?.polyt ?? `${G}fake_polyt_${draw}.png`} color="polyt" />}{showOutlines && <img className="layer" src={mine?.mask ?? G + 'mask.png'} alt="Expert outlines" />}</Frame>} />
+          ) : step === 0 ? (
+            <Frame>{img.mask ? <img className="layer" src={img.mask} alt="Cell map, one colour per cell" style={{ objectFit: 'contain', imageRendering: 'pixelated' }} /> : <Hint>{src.kind === 'mesh' ? 'Move the cut to slice your mesh.' : 'Painting…'}</Hint>}</Frame>
+          ) : (
+            <Frame>{img.polyt ? <Stain src={img.polyt} color="polyt" fit="contain" /> : <Hint>No image yet.</Hint>}</Frame>
+          )}
+          {step === 2 && <>
+            <span className="tag" style={{ left: 12 }}>Real{mine ? ' (yours)' : ' callus 1'}</span>
+            <span className="tag" style={{ right: 12 }}>Generated from {mine ? 'your' : "the expert's"} outlines</span>
+          </>}
+          {step !== 2 && img.widthUm > 0 && <div className="scalebar"><i style={{ width: `${(50 / img.widthUm) * 100}%`, minWidth: 20 }} />50 µm</div>}
+        </div>
+      )}
+      {busy && <div className="busy" role="status" style={{ zIndex: 7 }}><b>{busy}</b></div>}
 
       <Glass className="panel panel--left">
         {step === 0 && <>
-          <h2>Cut the tissue</h2>
-          <p className="lede">This is a real 3D model of a plant root in which every cell has its own label. Move the cut and our slicer turns it into a 2D map of cell outlines that's correct by construction.</p>
-          <h3>Move the cut</h3>
-          <input className="range" type="range" min={lo} max={hi} step={stepUm} value={off} onChange={(e) => setOff(+e.target.value)} aria-label="Cut depth in micrometres" />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }} className="muted">
-            <span>{shownOff > 0 ? '+' : ''}{shownOff.toFixed(1)} µm from the centre</span><span>↑ ↓ keys</span>
-          </div>
-          <p className="src">{canSlice ? 'Live: every position is sliced on this laptop.' : live.live ? 'Recorded: the cut snaps to 30 saved positions (the root mesh isn\'t on this laptop, so live slicing is off).' : 'Recorded: the cut snaps to 30 saved positions. Start the server for any position.'}</p>
-          <h3>Tissue</h3>
-          {MESHES.map((m) => {
-            const ready = m.id === 'root' || (live.live && live.meshes.some((x) => x.id === m.id && x.ready))
-            return (
-              <button key={m.id} type="button" className="choice" aria-pressed={m.id === 'root'} disabled={!ready} title={ready ? '' : 'Copy this mesh from the cluster to enable it'}>
-                <b>{m.name}</b><span>{m.sub}</span>
-              </button>
-            )
-          })}
+          <h2>Where the cells come from</h2>
+          <p className="lede">Training a segmentation model needs images where every cell is already outlined. We make them from tissue whose cells are known.</p>
+          <button type="button" className="choice" aria-pressed={src.kind === 'root'} onClick={() => { setSrc({ kind: 'root' }); setOff(-2.7) }}>
+            <b>Root · 3D mesh</b><span>1,847 labelled cells, imaged in 3D (MorphoGraphX)</span>
+          </button>
+          {live.live ? <>
+            <Upload label={src.kind === 'mesh' ? src.name : 'Your 3D mesh (.ply)'} hint={src.kind === 'mesh' ? `${src.cells.toLocaleString()} cells · click to replace` : 'MorphoGraphX export with a label per cell'} accept=".ply" active={src.kind === 'mesh'} onFile={uploadMesh} />
+            <Upload label={src.kind === 'mask' ? src.file.name : 'Your 2D mask (.tif)'} hint={src.kind === 'mask' ? 'click to replace' : 'One number per cell, e.g. an expert annotation'} accept=".tif,.tiff" active={src.kind === 'mask'} onFile={(f) => f && setSrc({ kind: 'mask', file: f })} />
+          </> : <p className="src">Start the server (./demo.sh) to use your own mesh or mask.</p>}
+          {src.kind !== 'mask' && <>
+            <h3>Move the cut</h3>
+            <input className="range" type="range" min={lo} max={hi} step={stepUm} value={off} onChange={(e) => setOff(+e.target.value)} aria-label="Cut depth in micrometres" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }} className="muted">
+              <span>{shownOff > 0 ? '+' : ''}{shownOff.toFixed(1)} µm from the centre</span><span>↑ ↓ keys</span>
+            </div>
+            <p className="src">{canSlice ? 'Live: every position is sliced on this laptop.' : 'Recorded: the cut snaps to 30 saved positions. Start the server for any position.'}</p>
+          </>}
         </>}
         {step === 1 && <>
-          <h2>Paint the stains</h2>
-          <p className="lede">Each layer copies something we measured in real callus images. {canSlice ? 'Switch one off and the image repaints.' : 'Live repainting needs the server and the root mesh on this laptop.'}</p>
-          <div className="chips" style={{ marginTop: 12 }}>
-            {LAYERS.map(([k, a, b]) => (
-              <button key={k} type="button" className="chip" aria-pressed={layers[k]} disabled={!canSlice} title={b}
-                style={{ textDecoration: layers[k] ? 'none' : 'line-through' }}
-                onClick={() => { setLayers({ ...layers, [k]: !layers[k] }); setLast(k) }}>{a}</button>
-            ))}
-          </div>
-          {(() => { const L = LAYERS.find(([k]) => k === last); return L && (
-            <p className="muted" style={{ fontSize: 14, marginTop: 12 }}><b style={{ color: 'var(--text)' }}>{L[1]} {layers[L[0]] ? 'on' : 'off'}.</b> {L[2]}.</p>
-          ) })()}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
-            <p className="src" style={{ margin: 0 }}>No single layer moved the score beyond noise (E11).</p>
-            <button type="button" className="chip" onClick={() => setLayers(ALL_ON)} disabled={!canSlice}>Reset</button>
-          </div>
+          <h2>Paint it like a microscope</h2>
+          <p className="lede">Each switch copies something we measured in real callus images.{canSlice || src.kind === 'mask' ? ' Switch one off and the image repaints.' : ' Start the server to repaint live.'}</p>
+          {GROUPS.map((g) => (
+            <button key={g.key} type="button" className="choice" aria-pressed={groups[g.key]} disabled={!(canSlice || (src.kind === 'mask' && live.live))}
+              onClick={() => setGroups({ ...groups, [g.key]: !groups[g.key] })}>
+              <b>{groups[g.key] ? 'On' : 'Off'} · {g.label}</b><span>{g.why}</span>
+            </button>
+          ))}
+          {(canSlice || (src.kind === 'mask' && live.live)) && <button type="button" className="chip" style={{ marginTop: 8 }} onClick={() => setSeed((x) => x + 1)}>New random draw</button>}
         </>}
         {step === 2 && <>
-          <h2>Train on it</h2>
-          <p className="lede">What a full run takes on one cluster GPU. This is a replay, not live.</p>
-          <ol className="timeline">
-            {R.timeline.map((t, i) => <li key={t.step}><b>{i + 1}</b><span>{t.step}</span><span className="muted num">{t.time}</span></li>)}
-          </ol>
+          <h2>Does it look real?</h2>
+          <p className="lede">Left: a real image. Right: our generator painting the same cells from their outlines. Drag the line.</p>
+          {!mine && c && <>
+            <h3>Random draw</h3>
+            <div className="chips">
+              {c.draws.map((d, i) => <button key={d.seed} type="button" className="chip" aria-pressed={draw === i} onClick={() => setDraw(i)}>{i + 1}</button>)}
+            </div>
+            <p className="src">Each draw varies brightness, texture and noise on purpose, so a model doesn't learn one look. These are the first four, not picked.</p>
+          </>}
+          <div className="chips" style={{ marginTop: 8 }}>
+            <button type="button" className="chip" aria-pressed={showOutlines} onClick={() => setShowOutlines(!showOutlines)}><i style={{ background: 'var(--expert)' }} />Show outlines</button>
+          </div>
+          {live.live && <MineForm onGo={compareMine} active={!!mine} reset={() => setMine(null)} />}
         </>}
+        {step === 3 && <>
+          <h2>Download training pairs</h2>
+          <p className="lede">Image + mask pairs ready to train a segmentation model on.</p>
+        </>}
+        <div className="genaction">
+          <h3 style={{ marginTop: step === 3 ? 12 : 16 }}>Make training pairs</h3>
+          <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>From <b style={{ color: 'var(--text)' }}>{sourceName}</b>, with the paint switches set in step 2.</p>
+          {live.live ? <>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <select className="field" style={{ flex: 'none', width: 108, height: 40, cursor: 'pointer' }} aria-label="How many" value={n} onChange={(e) => setN(+e.target.value)}>
+                {[5, 10, 20, 50, 100].map((k) => <option key={k} value={k}>{k} {src.kind === 'mask' ? 'paintings' : 'cuts'}</option>)}
+              </select>
+              <button type="button" className="btn" style={{ flex: 1, height: 40, whiteSpace: 'nowrap' }} disabled={!!busy} onClick={download}>Generate ↓</button>
+            </div>
+            <p className="src">{src.kind === 'mask' ? 'About 1 s per painting.' : 'About 2 s per cut; each cut gives up to 2 tiles of 256 px.'}</p>
+          </> : <>
+            <a className="btn" href={G + 'sample_pairs.zip'} download style={{ display: 'inline-flex', alignItems: 'center', height: 40, textDecoration: 'none' }}>Download a sample (8 pairs, 3.8 MB)</a>
+            <p className="src">Start the server to make as many as you need, from your own mesh or mask.</p>
+          </>}
+        </div>
+        {err && <p className="drop drop--error" role="alert" style={{ textAlign: 'left' }}>{err}</p>}
       </Glass>
 
-      <Glass className="panel panel--right" aria-live="polite" aria-busy={busy}>
-        {err && <p className="drop drop--error" style={{ marginTop: 0, marginBottom: 12 }}>{err}</p>}
+      <Glass className="panel panel--right" aria-live="polite">
         {step === 0 && <>
-          <h2 className="num">{cut?.empty ? 'No tissue here' : `${cells} cells in this cut`}</h2>
-          <p className="lede">{cut?.empty ? cut.message
-            : cut ? `Sliced live in ${cut.slice_ms} ms${busy ? ' · updating…' : ''}. The same cell keeps its colour in 3D and 2D.`
-              : `Sliced in ${(near.slice_seconds * 1000).toFixed(0)} ms (recorded). The same cell keeps its colour in 3D and 2D.`}</p>
-          <img src={img.mask} alt="Cell outlines from this cut, one colour per cell" style={{ width: '100%', borderRadius: 10, marginTop: 12, background: '#000', imageRendering: 'pixelated', opacity: busy ? 0.7 : 1 }} />
-          <div className="scalebar" style={{ position: 'static', marginTop: 8 }}><i style={{ width: `${(50 / widthUm) * 100}%` }} />50 µm</div>
+          <h2 className="num">{cut?.empty ? 'No tissue here' : img.cells ? `${img.cells.toLocaleString()} cells in this cut` : sourceName}</h2>
+          <p className="lede">{cut?.empty ? cut.message : src.kind === 'mask' ? 'Your mask is used as it is: every cell keeps its outline.' : 'Cutting the 3D tissue gives a 2D map of cell outlines that is correct by construction: no one has to draw them.'}</p>
+          {src.kind === 'root' && img.mask && <img src={img.mask} alt="Cell outlines from this cut, one colour per cell" style={{ width: '100%', borderRadius: 10, marginTop: 12, background: '#000', imageRendering: 'pixelated' }} />}
+          <p className="src">Real training cuts are also rescaled and stretched to callus cell sizes.</p>
         </>}
         {step === 1 && <>
           <h2>Outlines in, microscope image out</h2>
-          {cut?.render_ms != null && <p className="lede">Painted live in {cut.render_ms} ms{busy ? ' · updating…' : ''}.</p>}
-          <div className="cutstrip" style={{ marginTop: 12, opacity: busy ? 0.7 : 1 }}>
-            <figure><img src={img.mask} alt="Outlines" style={{ imageRendering: 'pixelated' }} /><figcaption>Outlines</figcaption></figure>
-            <figure><Tinted src={img.polyt} color="var(--polyt)" /><figcaption>Fake PolyT</figcaption></figure>
-            <figure><Tinted src={img.dapi} color="var(--dapi)" /><figcaption>Fake DAPI</figcaption></figure>
+          {(cut?.render_ms ?? painted?.render_ms) != null && <p className="lede">Painted live in {cut?.render_ms ?? painted?.render_ms} ms.</p>}
+          <div className="cutstrip" style={{ marginTop: 12 }}>
+            <figure>{img.mask && <img src={img.mask} alt="Outlines" style={{ imageRendering: 'pixelated' }} />}<figcaption>Outlines</figcaption></figure>
+            <figure>{img.polyt && <Tinted src={img.polyt} color="polyt" />}<figcaption>PolyT (RNA)</figcaption></figure>
+            <figure>{img.dapi && <Tinted src={img.dapi} color="dapi" />}<figcaption>DAPI (nuclei)</figcaption></figure>
           </div>
-          <h3>Next to real callus</h3>
-          <div className="cutstrip" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <figure><Tinted src={img.polyt} color="var(--polyt)" /><figcaption>Painted from the root</figcaption></figure>
-            <figure><Tinted src="/data/segment/polyt.png" color="var(--polyt)" /><figcaption>Real callus 1</figcaption></figure>
-          </div>
-          <p className="src">Root cells are small and boxy; callus cells are big and stretched. Training cuts are rescaled and stretched to callus shapes, which this view doesn't show yet.</p>
+          <p className="src">No single switch moved the training score beyond noise (E11): the mix matters, not one effect.</p>
         </>}
         {step === 2 && <>
-          <h2>Does realism matter?</h2>
-          <p className="lede">Same cell shapes, two painters, trained on fake images only and scored on real callus:</p>
-          {R.realism.map((r) => (
-            <div key={r.label} style={{ marginTop: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{r.label}</span><span className="num">{ap(r.ap)}</span></div>
-              <div className="bar"><i style={{ width: `${(r.ap / 0.45) * 100}%`, background: r.who === 'stock' ? 'var(--stock)' : r.who === 'real' ? 'var(--muted)' : 'var(--ours)' }} /></div>
+          <h2>Brightness, real vs generated</h2>
+          {hist && <HistLines h={hist} />}
+          {hist && <p className="muted" style={{ fontSize: 13, margin: '4px 0 0' }}>Median brightness: real {Math.round(hist.real_median).toLocaleString()}, generated {Math.round(hist.fake_median).toLocaleString()} (camera counts).</p>}
+          <h3>The real test: train on fake, score on real</h3>
+          <p className="muted" style={{ fontSize: 14, margin: 0 }}>Looking right isn't enough. The team's generator, trained on generated images only, scored on real callus:</p>
+          {R.team_synth.realism.map((r, i) => (
+            <div key={r.label} style={{ marginTop: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span>{r.label}</span><span className="num">{ap(r.ap)}</span></div>
+              <div className="bar"><i style={{ width: `${(r.ap / 0.3) * 100}%`, background: r.who === 'stock' ? 'var(--stock)' : 'var(--ours)', opacity: r.who === 'stock' ? 1 : 0.45 + i * 0.18 }} /></div>
             </div>
           ))}
-          <p className="src">E06 · the learned painter studied real training images, so it's "real style, new shapes".</p>
+          <p className="src">The images here come from the hand-built painter that runs on this laptop; the GAN-refined set lives on the cluster · {R.team_synth.src}</p>
+        </>}
+        {step === 3 && <>
+          <h2>What's in the zip</h2>
+          <ul className="muted" style={{ fontSize: 14, paddingLeft: 18, lineHeight: 1.5 }}>
+            <li><b style={{ color: 'var(--text)' }}>name_img.tif</b>: 2 channels, PolyT and DAPI</li>
+            <li><b style={{ color: 'var(--text)' }}>name_img_masks.tif</b>: one number per cell, 0 = background</li>
+            <li><b style={{ color: 'var(--text)' }}>name.json</b>: how each image was cut and painted</li>
+            <li>README.txt, layers.json</li>
+          </ul>
+          <h3>Train Cellpose on it</h3>
+          <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap', background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 8, margin: 0 }}>cellpose --train --dir pairs/ --img_filter _img --mask_filter _masks</pre>
+          <p className="src">About 0.32 µm per pixel, one third of MERSCOPE's 0.108. Our best recipe: train on these first, then on a few real outlined crops.</p>
         </>}
       </Glass>
     </div>
   )
 }
 
-function Tinted({ src, color }: { src: string; color: string }) {
+function HistLines({ h }: { h: Hist }) {
+  const W = 300, H = 90, n = h.real.length
+  const top = Math.max(...h.real, ...h.fake) || 1
+  const pts = (v: number[]) => v.map((y, i) => `${(i + 0.5) * (W / n)},${H - (y / top) * H}`).join(' ')
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 14}`} width="100%" role="img" aria-label="Brightness histograms of the real and generated images">
+      <polyline fill="none" stroke="var(--muted)" strokeWidth={2} points={pts(h.real)} />
+      <polyline fill="none" stroke="var(--ours)" strokeWidth={2} points={pts(h.fake)} />
+      <text x={0} y={H + 12} fontSize={10} fill="var(--muted)">darker</text>
+      <text x={W} y={H + 12} fontSize={10} fill="var(--muted)" textAnchor="end">brighter</text>
+      <text x={W} y={10} fontSize={10} fill="var(--muted)" textAnchor="end">— real</text>
+      <text x={W} y={22} fontSize={10} fill="var(--ours)" textAnchor="end">— generated</text>
+    </svg>
+  )
+}
+
+function MineForm({ onGo, active, reset }: { onGo: (real?: File, mask?: File) => void; active: boolean; reset: () => void }) {
+  const [real, setReal] = useState<File>()
+  const [mask, setMask] = useState<File>()
+  return <>
+    <h3>Compare with your own image</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+      <Upload label={real?.name ?? 'Real PolyT'} hint=".tif" accept=".tif,.tiff" active={!!real} onFile={setReal} small />
+      <Upload label={mask?.name ?? 'Its mask'} hint=".tif, same region" accept=".tif,.tiff" active={!!mask} onFile={setMask} small />
+    </div>
+    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+      <button type="button" className="btn" disabled={!real || !mask} onClick={() => onGo(real, mask)}>Compare</button>
+      {active && <button type="button" className="btn btn--ghost" onClick={reset}>Back to callus 1</button>}
+    </div>
+  </>
+}
+
+function Upload({ label, hint, accept, active, onFile, small = false }: { label: string; hint: string; accept: string; active: boolean; onFile: (f?: File) => void; small?: boolean }) {
+  return (
+    <div className="drop" style={{ marginTop: 6, padding: small ? 10 : undefined, boxShadow: active ? 'inset 0 0 0 1.5px rgba(255,255,255,0.55)' : undefined }}>
+      <strong>{label}</strong>{hint}
+      <input type="file" accept={accept} aria-label={label} onChange={(e) => onFile(e.target.files?.[0])} />
+    </div>
+  )
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return <div style={{ position: 'absolute', inset: 0, background: '#000' }}>{children}</div>
+}
+
+function Hint({ children }: { children: ReactNode }) {
+  return <p className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', margin: 0 }}>{children}</p>
+}
+
+function Tinted({ src, color }: { src: string; color: StainColor }) {
   return (
     <div style={{ position: 'relative', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', background: '#000' }}>
-      <div className="chan" style={{ '--c': color } as React.CSSProperties}><img src={src} alt="" style={{ objectFit: 'cover' }} /></div>
+      <Stain src={src} color={color} fit="cover" />
     </div>
   )
 }

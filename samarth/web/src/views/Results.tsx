@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ExpandCard } from '../glass/Glass'
 import { ap, pct, useJSON } from '../lib/data'
@@ -7,14 +7,22 @@ import R from '../data/results.json'
 
 const C = { stock: 'var(--stock)', ours: 'var(--ours)', team: 'var(--ours)', real: 'var(--muted)' } as Record<string, string>
 const NF = R.noise_floor.value
+const T = R.team_synth
 const axis = { stroke: 'var(--muted)', fontSize: 12, tickLine: false, axisLine: false }
 const tip = { contentStyle: { background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--text)' }, cursor: { fill: 'rgba(255,255,255,0.05)' } }
+
+const PIPELINE = [
+  { title: '3D tissue → masks', sub: `${(T.sections.callus + T.sections.root + T.sections.leaf).toLocaleString()} virtual sections of 3 organs`, href: '#/make/0' },
+  { title: 'Masks → images', sub: `calibrated painter + GAN refiner, ${T.pairs.toLocaleString()} pairs`, href: '#/make/2' },
+  { title: 'Images → model', sub: `synthetic first, then ${T.real_crops} real crops`, href: '#/segment/1' },
+  { title: 'Model → evaluation', sub: `held-out callus: ${ap(R.ladder[0].ap)} → ${ap(R.ladder[R.ladder.length - 1].ap)}`, href: '#/compare' },
+]
 
 function Ladder({ big = false }: { big?: boolean }) {
   const data = R.ladder.map((d) => ({ ...d, err: NF }))
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} layout="vertical" margin={{ left: 0, right: 48, top: 4, bottom: 4 }} barCategoryGap={big ? 10 : 6}>
+      <BarChart data={data} layout="vertical" margin={{ left: 0, right: 60, top: 4, bottom: 4 }} barCategoryGap={big ? 10 : 6}>
         <CartesianGrid horizontal={false} stroke="var(--line)" />
         <XAxis type="number" domain={[0, 0.5]} ticks={[0, 0.1, 0.2, 0.3, 0.4, 0.5]} {...axis} tickFormatter={(v) => v.toFixed(1)} />
         <YAxis type="category" dataKey="label" width={big ? 260 : 200} {...axis} tick={{ fill: 'var(--text)', fontSize: big ? 14 : 12 }} />
@@ -65,12 +73,12 @@ function Cliff() {
 function Realism() {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={R.realism} layout="vertical" margin={{ left: 0, right: 44, top: 0, bottom: 0 }}>
-        <XAxis type="number" domain={[0, 0.4]} hide />
-        <YAxis type="category" dataKey="label" width={150} {...axis} tick={{ fill: 'var(--text)', fontSize: 12 }} />
+      <BarChart data={T.realism} layout="vertical" margin={{ left: 0, right: 44, top: 0, bottom: 0 }}>
+        <XAxis type="number" domain={[0, 0.3]} hide />
+        <YAxis type="category" dataKey="label" width={170} {...axis} tick={{ fill: 'var(--text)', fontSize: 12 }} />
         <Tooltip {...tip} formatter={(v: any) => [ap(v), 'score']} />
         <Bar dataKey="ap" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-          {R.realism.map((d) => <Cell key={d.label} fill={C[d.who]} />)}
+          {T.realism.map((d, i) => <Cell key={d.label} fill={C[d.who]} fillOpacity={d.who === 'ours' ? 0.45 + i * 0.18 : 1} />)}
           <LabelList dataKey="ap" position="right" formatter={(v: any) => ap(v)} style={{ fill: 'var(--text)', fontSize: 12 }} />
         </Bar>
       </BarChart>
@@ -99,7 +107,7 @@ const PAIR = [['stock', 'Stock', 'var(--stock)'], ['adit_v3', 'Ours', 'var(--our
 /** What happened to each expert-drawn cell, stock vs ours, by size (Hazel job 12, whole callus 1 + 2). */
 function Outcomes({ data, big = false }: { data: CompareData; big?: boolean }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', alignItems: 'center', columnGap: 10, rowGap: big ? 8 : 3, fontSize: big ? 14 : 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', alignItems: 'center', columnGap: 10, rowGap: big ? 8 : 2, fontSize: big ? 14 : 11 }}>
       {BINS.map(([bin, label]) => PAIR.map(([c, who, color], j) => {
         const w = data.whole[c]
         const t = bin === 'all' ? w.true : w.by_bin[bin]
@@ -109,7 +117,7 @@ function Outcomes({ data, big = false }: { data: CompareData; big?: boolean }) {
           <span key={`${bin}${c}l`} style={{ color: 'var(--text)', visibility: j ? 'hidden' : 'visible' }}>{label}</span>,
           <span key={`${bin}${c}w`} className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 8, height: 8, borderRadius: 2, background: color, display: 'inline-block' }} />{who}</span>,
           <div key={`${bin}${c}b`} role="img" aria-label={`${label}, ${who}: ` + OUTCOMES.map((o, i) => `${o.label} ${pct(parts[i] / sum)}`).join(', ')}
-            style={{ display: 'flex', gap: 2, height: big ? 16 : 10, borderRadius: 4, overflow: 'hidden', marginBottom: j ? (big ? 8 : 4) : 0 }}>
+            style={{ display: 'flex', gap: 2, height: big ? 16 : 8, borderRadius: 4, overflow: 'hidden', marginBottom: j ? (big ? 8 : 3) : 0 }}>
             {OUTCOMES.map((o, i) => parts[i] > 0 && <i key={o.key} title={`${who} · ${label}: ${o.label} ${parts[i]} of ${sum} (${pct(parts[i] / sum)})`} style={{ flex: parts[i] / sum, background: o.color }} />)}
           </div>,
         ]
@@ -155,7 +163,14 @@ export function Results() {
   const cmp = useJSON<CompareData>('/data/compare/compare.json')
   return (
     <div className="canvas" style={{ background: 'var(--base)' }}>
-      <div className="bento">
+      <div style={{ position: 'absolute', inset: '84px 20px 84px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <nav className="pipeline" aria-label="The pipeline, end to end">
+        {PIPELINE.map((p, i) => <Fragment key={p.title}>
+          {i > 0 && <i aria-hidden="true">→</i>}
+          <a href={p.href}><b>{i + 1}. {p.title}</b><span>{p.sub}</span></a>
+        </Fragment>)}
+      </nav>
+      <div className="bento" style={{ position: 'relative', inset: 'auto', flex: 1, minHeight: 0 }}>
         <ExpandCard className="tile--hero" title="From stock to best"
           tile={<>
             <h3>3× more cells drawn correctly</h3>
@@ -183,14 +198,16 @@ export function Results() {
           <p className="src">{R.cliff.map((c) => c.src).join(', ')}</p>
         </Detail>} />
 
-        <ExpandCard title="Realism" tile={<>
+        <ExpandCard title="Synthetic data" tile={<>
           <h3>Realism decides whether fake data helps</h3>
-          <p className="sub">Trained on fake images only, scored on real callus</p>
+          <p className="sub">Trained on generated images only, scored on real callus. {T.pairs.toLocaleString()} pairs from {(T.sections.callus + T.sections.root + T.sections.leaf).toLocaleString()} virtual sections of 3 organs.</p>
           <div className="chart"><Realism /></div>
-        </>} detail={<Detail title="Realism decides whether fake data helps" chart={<Realism />}>
-          <p>Same cell shapes, two ways of painting them. The hand-built painter barely beats stock; the learned painter gets most of the way to real training images.</p>
-          <p>The learned painter studied real training images, so we call it "real style, new shapes", not zero-annotation.</p>
-          <p className="src">E06 (older recipe)</p>
+        </>} detail={<Detail title="Synthetic data: scale and realism" chart={<Realism />}>
+          <p><b>Scale.</b> {T.pairs.toLocaleString()} image/mask pairs, cut from 3D meshes of callus ({T.sections.callus}), root ({T.sections.root}) and leaf ({T.sections.leaf} sections), painted by a generator calibrated to real callus statistics, then made realistic by a pix2pix GAN refiner. Trained on the cluster's H100s.</p>
+          <p><b>Realism matters.</b> Outlines plus noise barely beat stock ({ap(T.realism[1].ap)}). Calibrating the painter to real images: {ap(T.realism[2].ap)}. Adding the GAN refiner: {ap(T.realism[3].ap)}, with no real labels at all.</p>
+          <p><b>Order matters.</b> {T.order.map((o) => `${o.label}: ${ap(o.ap)}`).join(' · ')}. Synthetic data works as a warm-up; training on it last costs about 0.07.</p>
+          <p><b>Honest size of the gain.</b> In the full pipeline synthetic pretraining adds +0.006, about seed-to-seed noise. It helps most when real outlines are scarce (see Annotate less).</p>
+          <p className="src">{T.src}</p>
         </Detail>} />
 
         {cmp && !(cmp instanceof Error) && cmp.whole.adit_v3 ? <ExpandCard title="Every expert cell" tile={<>
@@ -240,6 +257,7 @@ export function Results() {
           <h3 style={{ fontSize: 16, marginTop: 12 }}>Limits</h3>
           <ul>{R.limits.map((l) => <li key={l}>{l}</li>)}</ul>
         </Detail>} />
+      </div>
       </div>
     </div>
   )

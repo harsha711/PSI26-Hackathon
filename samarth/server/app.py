@@ -7,9 +7,13 @@
 Routes (all JSON; images come back as data: URLs):
   GET  /api/health    device, models, meshes
   POST /api/slice     cut a mesh with a plane → outline mask (+ painted PolyT / DAPI with chosen layers)
-  POST /api/segment   run a card on a recorded sample or an uploaded PolyT (+ DAPI, + expert mask) TIFF
-  POST /api/section   any uploaded image → labels, outlines, generated stains and per-cell contours for the 3D view
-  POST /api/section/record   keep one of the last live section runs as a recorded run (replayed with the server off)
+  POST /api/segment   run a card on a recorded sample or an uploaded PolyT (+ DAPI, + expert mask, + transcripts)
+                      → outlines + the trust check (cell sizes, large cells, RNA in cells, score)
+  POST /api/cancel    stop a running model script (Cancel button)
+  GET  /api/export/{run_id}/{mask.tif|cells.geojson|cell_by_gene.csv}   a run's cells as files
+  POST /api/mesh      upload a labelled .ply → mesh id for /api/slice and /api/generate
+  POST /api/paint     a label mask (+ the real PolyT of the same cells) → painted PolyT/DAPI + intensity histograms
+  POST /api/generate  N training pairs as a zip, from a mesh or a mask
 The web app falls back to recorded files in web/public/data whenever this server isn't running.
 """
 import io as _io
@@ -20,7 +24,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-import imageio.v3 as iio
 import numpy as np
 import tifffile
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -28,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from psi import geometry as G, render as R, io as pio
-from server import imaging as im, section as sec
+from server import cells, generate as gen, imaging as im
 from server.models import GPU, ROOT, Registry
 
 MAX_SIDE = 2048                               # native px per side for uploads (a ~220 µm crop)
@@ -60,8 +63,7 @@ def mesh(mid):
     p = MESHES.get(mid)
     if p is None or not p.exists():
         raise HTTPException(404, f"Mesh '{mid}' isn't on this machine. Copy its .npz into data/3d/ and restart.")
-    z = np.load(p)
-    V, F, L = z["vertices"], z["faces"], z["labels"]
+    V, F, L = G.load_mesh(p)                  # .npz, or a labelled .ply (cached as .npz next to it)
     return V, F, L, V.astype(np.float64).mean(0), im.cell_lut(int(L.max()) + 1)
 
 
@@ -101,6 +103,80 @@ def slice_(req: SliceReq):
     return out
 
 
+# ---------------------------------------------------------------- generate: your tissue → training pairs
+
+UPLOADS = ROOT / "data" / "3d" / "uploads"
+
+
+@app.post("/api/mesh")
+def upload_mesh(file: UploadFile = File(...)):
+    """A MorphoGraphX-style .ply with a per-face 'label' (one number per cell) → a mesh id for /api/slice and /api/generate."""
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(file.filename or "mesh").stem)[:40] or "mesh"
+    if not (file.filename or "").lower().endswith(".ply"):
+        raise HTTPException(422, "Send a .ply mesh exported from MorphoGraphX (faces carry a 'label' per cell).")
+    UPLOADS.mkdir(parents=True, exist_ok=True)
+    path = UPLOADS / f"{stem}.ply"
+    path.write_bytes(file.file.read())
+    (UPLOADS / f"{stem}.npz").unlink(missing_ok=True)
+    try:
+        V, F, L = G.load_mesh(path)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise HTTPException(422, "That .ply has no per-face 'label'. Export the mesh from MorphoGraphX with cell labels.")
+    mid = f"up_{stem}"
+    MESHES[mid] = path
+    mesh.cache_clear()
+    return dict(id=mid, name=file.filename, faces=int(len(F)), cells=int(len(np.unique(L[L > 0]))),
+                size_um=[round(float(x), 1) for x in (V.max(0) - V.min(0))])
+
+
+def read_mask_upload(f: UploadFile, scale: str):
+    a = read_tiff(f, "Mask").astype(np.int32)
+    return gen.to_work(a) if scale == "native" else a
+
+
+@app.post("/api/paint")
+def paint(mask: UploadFile = File(...), real: Optional[UploadFile] = File(None), scale: str = Form("native"),
+          layers: str = Form("{}"), seed: int = Form(7)):
+    """Your label mask (+ optionally the real PolyT of the same cells) → painted PolyT/DAPI, side by side with the real
+    image and both intensity histograms. scale: 'native' (0.108 µm/px, shrunk 3×) or 'work' (already ≈ 0.32 µm/px)."""
+    M = read_mask_upload(mask, scale)
+    Rl = None
+    if real is not None:
+        Rn = read_tiff(real, "Real PolyT").astype(np.float32)
+        Rl = pio.down_image(Rn, pio.F) if scale == "native" else Rn
+        Rl = Rl[:M.shape[0], :M.shape[1]]
+        if Rl.shape != M.shape:
+            raise HTTPException(422, "The real PolyT and the mask must cover the same region at the same size.")
+    t = time.time()
+    p = gen.paint(M, json.loads(layers or "{}"), seed, Rl)
+    out = dict(cells=int(len(np.unique(M)) - 1), w=int(M.shape[1]), h=int(M.shape[0]), render_ms=round((time.time() - t) * 1000),
+               um_per_px=im.UM_PER_PX_NATIVE * pio.F, mask=im.data_url(im.outline_rgba(M, im.EXPERT)),
+               polyt=im.data_url(im.gray(p["polyt"])), dapi=im.data_url(im.gray(p["dapi"])))
+    if Rl is not None:
+        out.update(real=im.data_url(im.gray(Rl)), hist=p["hist"])
+    return out
+
+
+@app.post("/api/generate")
+def generate(n: int = Form(20), mesh_id: Optional[str] = Form(None), mask: Optional[UploadFile] = File(None),
+             scale: str = Form("native"), layers: str = Form("{}"), seed: int = Form(0)):
+    """N training pairs as a zip: random cuts through a mesh (mesh_id), or one mask painted N times."""
+    from fastapi.responses import Response
+    n = max(1, min(int(n), 100))
+    lay = json.loads(layers or "{}")
+    if mesh_id:
+        if mesh_id not in MESHES or not MESHES[mesh_id].exists():
+            raise HTTPException(404, f"Mesh '{mesh_id}' isn't on this machine. Upload it again.")
+        data, k = gen.generate_zip(n, mesh_path=MESHES[mesh_id], layers=lay, seed=seed)
+    elif mask is not None:
+        data, k = gen.generate_zip(n, mask_w=read_mask_upload(mask, scale), layers=lay, seed=seed)
+    else:
+        raise HTTPException(422, "Pick a mesh (mesh_id) or send a label mask (mask).")
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="wallflower_pairs_{k}.zip"', "X-Pairs": str(k)})
+
+
 # ---------------------------------------------------------------- segmentation
 
 def read_tiff(f: UploadFile, what: str):
@@ -137,10 +213,20 @@ def load_sample(name):
     else:
         raise HTTPException(404, f"Callus {s['n']} isn't on this machine. Copy data/callus/ (the full images) or "
                                  f"data/demo/callus{s['n']}_*_2048.tif here, or upload a PolyT TIFF instead.")
-    tx = base / f"data/callus_{s['n']}_transcripts_merscope_filtered.txt"
-    xy = np.loadtxt(tx, skiprows=1, usecols=(2, 3)) if tx.exists() else np.zeros((0, 2))
-    k = (xy[:, 0] >= x0) & (xy[:, 0] < x0 + N) & (xy[:, 1] >= y0) & (xy[:, 1] < y0 + N)
-    return polyt, dapi, mask, (xy[k, 0] - x0, xy[k, 1] - y0)
+    x, y, gene = sample_transcripts(s["n"])
+    k = (x >= x0) & (x < x0 + N) & (y >= y0) & (y < y0 + N)
+    return polyt, dapi, mask, (x[k] - x0, y[k] - y0, gene[k])
+
+
+@lru_cache(maxsize=2)
+def sample_transcripts(n):
+    """(x, y, gene) of a sample's filtered MERSCOPE transcripts, native px; empty if the file isn't here."""
+    p = ROOT / f"data/callus/data/callus_{n}_transcripts_merscope_filtered.txt"
+    if not p.exists():
+        return np.zeros(0), np.zeros(0), np.zeros(0, str)
+    g = np.loadtxt(p, skiprows=1, usecols=(0,), dtype=str)
+    xy = np.loadtxt(p, skiprows=1, usecols=(2, 3))
+    return xy[:, 0], xy[:, 1], g
 
 
 @app.post("/api/cancel")
@@ -168,13 +254,17 @@ def script_predict(card, P, D):
             raise HTTPException(500, str(e).splitlines()[0] + " See the server log for the script's output.") from e
 
 
+RUNS = {}                                     # run_id → (labels, µm/px, transcripts): the last few runs, for /export
+BIG_COLOR = (251, 146, 60)                    # orange = "possibly two cells merged", as in Compare models
+
+
 @app.post("/api/segment")
-def segment(model: str = Form("stock"), sample: Optional[str] = Form(None), advise: bool = Form(True),
+def segment(model: str = Form("stock"), sample: Optional[str] = Form(None),
             polyt: Optional[UploadFile] = File(None), dapi: Optional[UploadFile] = File(None),
-            mask: Optional[UploadFile] = File(None)):
-    rna = None
+            mask: Optional[UploadFile] = File(None), transcripts: Optional[UploadFile] = File(None)):
+    tx = None
     if sample:
-        P, D, M, rna = load_sample(sample)
+        P, D, M, tx = load_sample(sample)
     elif polyt is not None:
         P = read_tiff(polyt, "PolyT")
         D = read_tiff(dapi, "DAPI") if dapi is not None else None
@@ -183,6 +273,11 @@ def segment(model: str = Form("stock"), sample: Optional[str] = Form(None), advi
             if other is not None and other.shape != P.shape:
                 raise HTTPException(422, f"{what} is {other.shape[1]}×{other.shape[0]} px but PolyT is "
                                          f"{P.shape[1]}×{P.shape[0]}. They must be the same region.")
+        if transcripts is not None:
+            try:
+                tx = cells.read_transcripts(transcripts.file.read())
+            except (ValueError, IndexError) as e:
+                raise HTTPException(422, f"Transcripts: {e}.")
     else:
         raise HTTPException(422, "Send a PolyT TIFF (field 'polyt') or pick a recorded sample (field 'sample').")
 
@@ -194,137 +289,71 @@ def segment(model: str = Form("stock"), sample: Optional[str] = Form(None), advi
         raise HTTPException(422, f"Model '{model}' looks at PolyT and DAPI. Add the DAPI TIFF too.")
     with GPU:                                               # the laptop GPU serves one request at a time
         t = time.time()
-        cellprob = None
-        if runner is None:                                  # a script card: its own predictor on full-resolution TIFFs
-            pred, cp_secs = script_predict(card, P, D)
-        else:
-            pred, cp_secs = runner.run(P, D)
-        if advise and runner is not None:                   # the advisor needs the network's confidence map
-            s = pio.F
-            x = pio.down_image(P, s) if card["channels"] == "polyt" else np.stack(
-                [pio.down_image(P, s), pio.down_image(D, s)], -1)
-            res = runner.net.eval(x.astype(np.float32), channel_axis=-1 if x.ndim == 3 else None, diameter=None,
-                                  batch_size=16, cellprob_threshold=card["cellprob_threshold"],
-                                  flow_threshold=card["flow_threshold"])
-            cellprob = np.asarray(res[1][2], np.float32)
+        pred, cp_secs = script_predict(card, P, D) if runner is None else runner.run(P, D)
         secs = time.time() - t
 
+    pred = pred.astype(np.int32)
+    um = im.UM_PER_PX_NATIVE
+    chk = cells.check(pred, um, M, tx)
+    run_id = f"r{int(time.time() * 1000)}"
+    RUNS[run_id] = (pred, um, tx)
+    while len(RUNS) > 6:
+        RUNS.pop(next(iter(RUNS)))
+
     f = max(1, int(np.ceil(max(P.shape) / DISPLAY_SIDE)))
+    down = (lambda a: pio.down_mask(a, f)) if f > 1 else (lambda a: a)
     Pd = pio.down_image(P, f) if f > 1 else P.astype(np.float32)
-    pred_d = pio.down_mask(pred, f) if f > 1 else pred
-    out = dict(model=model, describe=registry.public()[[r["id"] for r in registry.public()].index(model)]["describe"],
-               device=device(), seconds=round(secs, 1), cellpose_seconds=round(cp_secs, 1),
-               cells=int(len(np.unique(pred)) - 1), size=[int(P.shape[0]), int(P.shape[1])], display_scale=f,
-               um_per_px_display=im.UM_PER_PX_NATIVE * f,
-               polyt=im.data_url(im.gray(Pd)), outlines=im.data_url(im.outline_rgba(pred_d, im.OURS if model != "stock"
-                                                                                    else im.STOCK)))
+    pred_d = down(pred)
+    big_d = np.where(np.isin(pred_d, chk["big_cells"]), pred_d, 0)
+    name = next(r for r in registry.public() if r["id"] == model)
+    out = dict(run_id=run_id, model=model, describe=name["describe"], device=device(), seconds=round(secs, 1),
+               cells=chk["cells"], size=[int(P.shape[0]), int(P.shape[1])], display_scale=f, um_per_px_display=um * f,
+               polyt=im.data_url(im.gray(Pd)),
+               outlines=im.data_url(im.outline_rgba(pred_d, im.STOCK if model == "stock" else im.OURS)),
+               big=im.data_url(im.outline_rgba(big_d, BIG_COLOR)), check=chk,
+               exports=["mask.tif", "cells.geojson"] + (["cell_by_gene.csv"] if tx is not None and len(tx[0]) else []))
     if D is not None:
         out["dapi"] = im.data_url(im.gray(pio.down_image(D, f) if f > 1 else D.astype(np.float32)))
     if M is not None:
-        from psi import evaluate as ev
-        sc, _ = ev.score_arrays(M, pred, [1e9, 2e9])
-        s5 = sc["iou0.5"]
-        out["score"] = dict(ap_strict=round(s5["AP_strict"], 3), tp=s5["TP"], fp=s5["FP_all"], fn=s5["FN"],
-                            recall_by_size=s5["recall_team_bins"], expert_cells=sc["n_true"],
-                            note="this crop only, strict AP@0.5; the official number is over whole samples")
-        out["expert"] = im.data_url(im.outline_rgba(pio.down_mask(M, f) if f > 1 else M, im.EXPERT))
-    if cellprob is not None:
-        s = pio.F
-        truth_w = pio.down_mask(M, s) if M is not None else None
-        pred_w = pio.down_mask(pred, s)
-        out["advisor"] = im.unsure_tiles(pio.down_image(P, s), cellprob[:pred_w.shape[0], :pred_w.shape[1]],
-                                         pred_w, truth_w)
-    if rna is not None and M is not None and len(rna[0]):
-        out["rna"] = dict(molecules=int(len(rna[0])), same_cell_as_expert=round(im.same_cell_share(pred, M, *rna), 4))
+        out["expert"] = im.data_url(im.outline_rgba(down(M), im.EXPERT))
+        out["expert_check"] = cells.check(M, um, None, tx)
+    if tx is not None and len(tx[0]):
+        out["tx_dots"] = im.data_url(tx_dots(tx, P.shape, f))
     return out
 
 
-# ---------------------------------------------------------------- one section, 2D + 3D
-
-RECENT = {}                                   # run_id → (response, thumbnail): the last few live runs, for /record
-SECTION_DIRS = [ROOT / "web" / "public" / "data" / "section", ROOT / "web" / "dist" / "data" / "section"]
-
-
-@app.post("/api/section")
-def section(image: UploadFile = File(...), dapi: Optional[UploadFile] = File(None),
-            mask: Optional[UploadFile] = File(None), model: str = Form("stock"), scale: int = Form(0)):
-    """scale: 0 = auto (TIFF = full-resolution MERSCOPE, PNG / JPEG = already reduced 3×), 3 = full resolution,
-    1 = already reduced. Every model runs with its card's full recipe on the full-resolution image."""
-    if scale not in (0, 1, pio.F):
-        raise HTTPException(422, f"scale must be 0 (auto), 1 (already reduced) or {pio.F} (full resolution).")
-    try:
-        P, D, f = sec.read_image(image.file.read(), image.filename or "image", "Image")
-        if dapi is not None:
-            D = sec.read_image(dapi.file.read(), dapi.filename or "dapi", "DAPI")[0]
-        M = sec.read_image(mask.file.read(), mask.filename or "mask", "Expert mask")[0] if mask is not None else None
-        f = scale or f
-        sec.check_size(P, f)
-    except sec.InputError as e:
-        raise HTTPException(422, str(e))
-    for other, what in ((D, "DAPI"), (M, "Expert mask")):
-        if other is not None and other.shape != P.shape:
-            raise HTTPException(422, f"{what} is {other.shape[1]}×{other.shape[0]} px but the image is "
-                                     f"{P.shape[1]}×{P.shape[0]}. They must be the same region.")
-    try:
-        card, runner = registry.runner(model)
-    except KeyError as e:
-        raise HTTPException(404, e.args[0])
-    if card["channels"] == "both" and D is None:
-        raise HTTPException(422, f"Model '{model}' looks at PolyT and DAPI. Add the DAPI image too.")
-    with GPU:
-        try:
-            L, secs = sec.run_model(card, runner, P, D, f)
-        except sec.InputError as e:
-            raise HTTPException(500, str(e))
-    Pw, Dw = sec.to_work(P, f), (sec.to_work(D, f) if D is not None else None)
-    Pw, Dw = Pw[:L.shape[0], :L.shape[1]], (Dw[:L.shape[0], :L.shape[1]] if Dw is not None else None)
-    Mw = (pio.down_mask(M.astype(np.int32), f) if f > 1 else M.astype(np.int32))[:L.shape[0], :L.shape[1]] \
-        if M is not None else None
-    out = sec.build(Pw, Dw, L, im.UM_PER_PX_NATIVE * pio.F, im.STOCK if model == "stock" else im.OURS, Mw)
-    how = registry.public()[[r["id"] for r in registry.public()].index(model)]["describe"]
-    run_id = f"{int(time.time() * 1000):x}"
-    out.update(source="live", run_id=run_id, title=image.filename, model=model, device=device(),
-               seconds=round(secs, 1), scale=f, labels_from=(NAMES.get(model, model) + " · " + how) +
-               (" · your image was treated as already reduced 3×" if f == 1 else ""))
-    RECENT[run_id] = (out, im.gray(pio.down_image(Pw, max(1, max(Pw.shape) // 240))))
-    while len(RECENT) > 4:
-        RECENT.pop(next(iter(RECENT)))
-    return out
+def tx_dots(tx, shape, f):
+    """RGBA image of the three most common genes' molecules at display size (like the recorded transcripts.png)."""
+    x, y, gene = tx
+    h, w = (shape[0] + f - 1) // f, (shape[1] + f - 1) // f
+    img = np.zeros((h, w, 4), np.uint8)
+    names, counts = np.unique(gene, return_counts=True)
+    for g, col in zip(names[np.argsort(-counts)][:3], [(255, 200, 40), (80, 200, 255), (140, 255, 140)]):
+        k = gene == g
+        img[np.clip((y[k] / f).astype(int), 0, h - 1), np.clip((x[k] / f).astype(int), 0, w - 1)] = (*col, 255)
+    return img
 
 
-NAMES = {"stock": "Stock Cellpose-SAM"}
-
-
-class RecordReq(BaseModel):
-    run_id: str
-    title: str = Field("", max_length=60)
-
-
-@app.post("/api/section/record")
-def record(req: RecordReq):
-    """Keep a live run as a recorded run: the site replays it with the server off (web/public/data/section/)."""
-    if req.run_id not in RECENT:
-        raise HTTPException(404, "That run is no longer on the server (it keeps the last 4). Run the image again, "
-                                 "then record it.")
-    res, thumb = RECENT[req.run_id]
-    title = req.title.strip() or res["title"]
-    sid = "run-" + (re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40] or req.run_id)
-    rec = dict(res, source="recorded", title=title, recorded=time.strftime("%a %b %d, %H:%M"))
-    rec.pop("run_id", None)
-    entry = dict(id=sid, title=title, sub=f"{NAMES.get(res['model'], res['model'])} · {res['seconds']} s on "
-                                         f"{res['device']}", thumb=f"/data/section/{sid}_thumb.jpg", cells=res["cells_n"])
-    index = []
-    for d in SECTION_DIRS:
-        if not d.parent.is_dir():
-            continue
-        d.mkdir(parents=True, exist_ok=True)
-        (d / f"{sid}.json").write_text(json.dumps(rec, separators=(",", ":")))
-        iio.imwrite(d / f"{sid}_thumb.jpg", thumb, quality=85)
-        f = d / "index.json"
-        index = [e for e in (json.loads(f.read_text()) if f.exists() else []) if e["id"] != sid]
-        index.insert(0, entry)
-        f.write_text(json.dumps(index, indent=1))
-    return dict(id=sid, index=index)
+@app.get("/api/export/{run_id}/{name}")
+def export(run_id: str, name: str):
+    """Download a run's cells: mask.tif (label image, 0 = background), cells.geojson (polygons in µm) or
+    cell_by_gene.csv (one row per cell, one column per gene)."""
+    from fastapi.responses import Response
+    if run_id not in RUNS:
+        raise HTTPException(404, "That run is no longer on the server (it keeps the last 6). Run the image again.")
+    L, um, tx = RUNS[run_id]
+    head = {"Content-Disposition": f'attachment; filename="wallflower_{run_id}_{name}"'}
+    if name == "mask.tif":
+        buf = _io.BytesIO()
+        tifffile.imwrite(buf, L.astype(np.uint32), compression="zlib")
+        return Response(buf.getvalue(), media_type="image/tiff", headers=head)
+    if name == "cells.geojson":
+        return Response(cells.geojson(L, um), media_type="application/geo+json", headers=head)
+    if name == "cell_by_gene.csv":
+        if tx is None or not len(tx[0]):
+            raise HTTPException(404, "This run has no transcripts. Add a transcript table (gene, x, y) to get a cell × gene table.")
+        return Response(cells.cell_by_gene(L, um, tx), media_type="text/csv", headers=head)
+    raise HTTPException(404, f"Unknown export '{name}'. Use mask.tif, cells.geojson or cell_by_gene.csv.")
 
 
 # ---------------------------------------------------------------- the built site (optional)

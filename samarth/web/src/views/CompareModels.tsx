@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ReactCompareSlider } from 'react-compare-slider'
 import { Glass } from '../glass/Glass'
 import { useJSON, pct } from '../lib/data'
+import { Stain } from '../lib/Stain'
 
 /** Segment → Compare models: any two team models on the same real window, from Hazel job 12 (web/scripts/import_overlays.py).
  *  Here outline colour means what happened to each cell, not which model drew it; the model names sit on the slider. */
@@ -50,7 +51,7 @@ export function CompareModels() {
   const w = data.windows.find((x) => x.id === win) ?? data.windows[0]
   const order = [...data.featured, ...Object.keys(data.names).filter((c) => !data.featured.includes(c))].filter((c) => c in w.cards)
   const name = (c: string) => data.names[c]?.label ?? c
-  const bg = <div className="chan" style={{ '--c': stain === 'polyt' ? '#ffffff' : 'var(--dapi)' } as CSSProperties}><img src={`${D}${w.id}/${stain}.jpg`} alt="" /></div>
+  const bg = <Stain src={`${D}${w.id}/${stain}.jpg`} color={stain === 'polyt' ? 'gray' : 'dapi'} />
   const barUm = 50
 
   return (

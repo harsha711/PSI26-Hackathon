@@ -4,10 +4,10 @@ import type { ViewId } from '../App'
 
 /** First-run tour: one hint per question we test with biologists. */
 const HINTS: { view: ViewId; step: number; text: string; at: React.CSSProperties }[] = [
-  { view: 'segment', step: 1, text: 'Drag the line to compare two models on the same real image. Green outlines are cells drawn right; yellow are cells a model missed. Do the cells you care about show up?', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
-  { view: 'segment', step: 3, text: 'Numbered crops are where to outline first. Would this save you time compared with outlining everything?', at: { right: 380, top: 120 } },
-  { view: 'section', step: 2, text: 'Click a cell in the 3D cut or in the image: the same cell lights up in both. Upload your own image on the left.', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
-  { view: 'make', step: 0, text: 'Drag to turn the tissue and move the cut. This is how we make training images without hand-drawing.', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
+  { view: 'segment', step: 1, text: 'Drag the line: our model on the left, the expert (or stock Cellpose) on the right. Do the cells you care about show up?', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
+  { view: 'segment', step: 2, text: 'These are the checks you would do before trusting a segmentation: cell sizes, merged cells, RNA landing in cells. Is anything missing?', at: { right: 380, top: 120 } },
+  { view: 'make', step: 0, text: 'Training images without hand-drawing: cut a 3D tissue, paint it like a microscope, then check it against a real image.', at: { left: '50%', bottom: 90, transform: 'translateX(-50%)' } },
+  { view: 'compare', step: 0, text: 'Any two team models on the same real image. Green = drawn right, yellow = missed, pink = a cell that isn\'t there.', at: { left: '50%', bottom: 40, transform: 'translateX(-50%)' } },
   { view: 'results', step: 0, text: 'Each tile opens with the full explanation. Are the comparisons clear without a tech background?', at: { left: '50%', top: 90, transform: 'translateX(-50%)' } },
 ]
 

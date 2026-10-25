@@ -202,5 +202,52 @@
    "time": "≈ 18 min",
    "src": "Hazel job budget"
   }
- ]
+ ],
+ "team_synth": {
+  "pairs": 1200,
+  "sections": {
+   "callus": 229,
+   "root": 250,
+   "leaf": 971
+  },
+  "real_crops": 139,
+  "configs_tried": 40,
+  "realism": [
+   {
+    "label": "Stock Cellpose",
+    "who": "stock",
+    "ap": 0.15
+   },
+   {
+    "label": "Naive renderer (outlines + noise)",
+    "who": "ours",
+    "ap": 0.154
+   },
+   {
+    "label": "Calibrated generator",
+    "who": "ours",
+    "ap": 0.216
+   },
+   {
+    "label": "Generator + GAN refiner",
+    "who": "ours",
+    "ap": 0.235
+   }
+  ],
+  "order": [
+   {
+    "label": "Synthetic first, then real (Adit v3)",
+    "ap": 0.487
+   },
+   {
+    "label": "Real only",
+    "ap": 0.481
+   },
+   {
+    "label": "Real first, synthetic last",
+    "ap": 0.414
+   }
+  ],
+  "src": "synthetic-pipeline/RESULTS.md (Adit) · adit_v3 card"
+ }
 }

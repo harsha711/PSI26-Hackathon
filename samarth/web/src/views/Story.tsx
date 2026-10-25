@@ -2,14 +2,23 @@ import type { ReactNode } from 'react'
 import type { ViewId } from '../App'
 import { ap } from '../lib/data'
 import R from '../data/results.json'
+import { Stain, type StainColor } from '../lib/Stain'
 
 type Beat = { short: string; title: string; say: string; visual: (jump: (v: ViewId, s?: number) => void) => ReactNode }
 
-const img = (src: string, color: string, alt: string) => (
+const img = (src: string, color: StainColor, alt: string) => (
   <div style={{ position: 'relative', width: 'min(100%, 62vh)', aspectRatio: '1', borderRadius: 16, overflow: 'hidden', background: '#000' }}>
-    <div className="chan" style={{ '--c': color } as React.CSSProperties}><img src={src} alt={alt} /></div>
+    <Stain src={src} color={color} alt={alt} />
   </div>
 )
+
+// drafted from each member's commits; edit to match how the team describes its own roles
+const TEAM: [string, string][] = [
+  ['Adit', 'Synthetic pipeline: calibrated generator + GAN refiner; Cellpose-DINO; best model (Adit v3)'],
+  ['Samarth', '3D → 2D slicer and painter; shared scorer and test protocol; annotate-less study; this app'],
+  ['Harsha', 'Model combinations; serial-section alignment (bonus); 3D explainer'],
+  ['Pratham', 'Calibrated renderer v5; low-dose and annotation-efficiency experiments'],
+]
 
 export const BEATS: Beat[] = [
   {
@@ -18,7 +27,7 @@ export const BEATS: Beat[] = [
     say: 'Every dot is one RNA molecule. To use them, each dot needs a cell, so every cell needs an outline.',
     visual: () => (
       <div style={{ position: 'relative', width: 'min(100%, 62vh)', aspectRatio: '1', borderRadius: 16, overflow: 'hidden', background: '#000' }}>
-        <div className="chan" style={{ '--c': 'var(--polyt)', opacity: 0.45 } as React.CSSProperties}><img src="/data/segment/polyt.png" alt="" /></div>
+        <Stain src="/data/segment/polyt.png" color="polyt" style={{ opacity: 0.45 }} />
         <img className="layer" src="/data/segment/transcripts.png" alt="RNA molecules over a callus section" />
       </div>
     ),
@@ -47,7 +56,7 @@ export const BEATS: Beat[] = [
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: 'min(100%, 70vh)' }}>
           <img src="/data/sweep/mask_15.png" alt="Outlines from a cut through a root" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />
           <div style={{ position: 'relative', aspectRatio: '1', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
-            <div className="chan" style={{ '--c': 'var(--polyt)' } as React.CSSProperties}><img src="/data/sweep/polyt_15.jpg" alt="Painted PolyT image" /></div>
+            <Stain src="/data/sweep/polyt_15.jpg" color="polyt" alt="Painted PolyT image" />
           </div>
         </div>
         <button type="button" className="btn" onClick={() => jump('make', 0)}>Open the 3D cut</button>
@@ -79,16 +88,16 @@ export const BEATS: Beat[] = [
   {
     short: 'Try it',
     title: 'Here it is on a sample no model has seen.',
-    say: 'Drag between stock Cellpose and the expert. Then see which crops to outline first, and where the RNA ends up.',
+    say: 'Our model against the expert’s outlines, the checks a biologist would make before trusting it, and the cells as files to take away.',
     visual: (jump) => (
       <div style={{ display: 'grid', gap: 14, justifyItems: 'center' }}>
         <div style={{ position: 'relative', width: 'min(100%, 56vh)', aspectRatio: '1', borderRadius: 16, overflow: 'hidden', background: '#000' }}>
-          <div className="chan" style={{ '--c': 'var(--polyt)' } as React.CSSProperties}><img src="/data/segment/polyt.png" alt="" /></div>
-          <img className="layer" src="/data/segment/stock.png" alt="Stock Cellpose outlines" />
+          <Stain src="/data/segment/polyt.png" color="polyt" />
+          <img className="layer" src="/data/segment/outlines_adit_v3_mac.png" alt="Our model's outlines" />
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <button type="button" className="btn" onClick={() => jump('segment', 1)}>Open Segment</button>
-          <button type="button" className="btn btn--ghost" onClick={() => jump('section', 2)}>See it in 3D</button>
+          <button type="button" className="btn btn--ghost" onClick={() => jump('compare')}>Compare all models</button>
         </div>
       </div>
     ),
@@ -109,8 +118,11 @@ export const BEATS: Beat[] = [
     say: 'Four people, one shared evaluation, one sealed test run.',
     visual: () => (
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, width: 'min(100%, 620px)' }}>
-        {['[Name] · generator + evaluation', '[Name] · T4 pipeline, two-stage training', '[Name] · calibrated renderer, Cellpose-DINO', '[Name] · multi-scale merge'].map((t) => (
-          <div key={t} style={{ padding: 20, borderRadius: 16, background: 'var(--raised)', boxShadow: '0 0 0 1px var(--line)', fontSize: 17 }}>{t}</div>
+        {TEAM.map(([who, what]) => (
+          <div key={who} style={{ padding: 20, borderRadius: 16, background: 'var(--raised)', boxShadow: '0 0 0 1px var(--line)' }}>
+            <div style={{ fontSize: 19, fontWeight: 650 }}>{who}</div>
+            <div className="muted" style={{ fontSize: 15, marginTop: 4 }}>{what}</div>
+          </div>
         ))}
       </div>
     ),

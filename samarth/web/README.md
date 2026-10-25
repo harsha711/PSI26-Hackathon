@@ -1,81 +1,92 @@
 # Wallflower (web): finding plant cells whose walls don't show
 
-React front end (`web/`) + FastAPI back end (`server/`). Fonts (Fraunces, Instrument Sans, JetBrains Mono) are bundled
-from npm, so the site needs no internet on the projector machine. The site works on its own from recorded data; when the
-server runs, the badge turns green ("Live · laptop GPU") and three things become live: slicing the mesh at any
-position, switching paint layers, and outlining your own PolyT TIFF (+ DAPI, + expert mask to score it).
+React front end (`web/`) + FastAPI back end (`server/`). Fonts are bundled from npm, so the site needs no internet on
+the projector machine. Every screen works from saved runs with the server off; with the server on (badge: "Live ·
+laptop GPU") you can run your own images, meshes and masks.
 
-```bash
-# 1. server (from the repo root; one Cellpose job at a time on the Mac GPU)
-PYTHONPATH=$PWD .venv/bin/uvicorn server.app:app --port 8000
-# 2. site (dev, proxies /api to :8000)
-cd web && npm install && npm run dev        # http://localhost:5173
-# one port instead: cd web && npm run build, then open http://localhost:8000 (the server serves web/dist)
-# regenerate the recorded data (callus 1 crop + stock Cellpose, root mesh, 30 cuts), ~1 min:
-PYTHONPATH=$PWD .venv/bin/python web/scripts/export_assets.py
-# record the Section view's runs (demo = stock Cellpose on a 2,048 px callus 1 crop in data/demo/, + Harsha's 8
-# synthetic pairs); --skip-cellpose keeps the recorded demo and only redoes Harsha's:
-PYTHONPATH=$PWD .venv/bin/python web/scripts/record_section.py
-```
-
-**Adding a teammate's model (e.g. the final one):** copy their card folder (`card.json` + the model file, relative
-path in `model`; for a script card also its `predict.py`) into `final_candidates/<name>/`, or point `PSI_CARDS` at the
-folder that holds it, and restart the server. It shows up in the model lists. The Section view runs every card with
-its full recipe (single, merge, two-pass, ds2ds3, or the owner's own script on the full-resolution image); Segment
-doesn't run script cards yet.
-
-**Recording the stage run:** run the image live in Section, then *Keep this run → Save*. It's written to
-`web/public/data/section/` (and `web/dist/` if built), goes first in the list and replays with the server off. Or from
-the command line, for the callus 1 demo crop: `record_section.py --model <card name>`.
-
-**API** (`server/app.py`): `GET /api/health` · `POST /api/slice` `{offset_um, normal, layers}` · `POST /api/segment`
-(form: `model`, `sample=callus_1` or `polyt` [+ `dapi`, `mask`] TIFFs ≤ 2,048 px a side) · `POST /api/section` (form:
-`image` = PolyT TIFF, 2-channel PolyT + DAPI TIFF, or PNG / JPEG / WebP, [+ `dapi`, `mask`], `model`, `scale` 0 = auto)
-→ labels, outlines, PolyT / DAPI repainted from the labels, per-cell contours for the 3D view (`server/section.py`). Errors come back as one
-sentence saying what's wrong and how to fix it. Shared image code lives in `server/imaging.py`, so recorded and
-live images look the same.
-
-Keys: `1–5` views · `← →` steps · `↑ ↓` move the cut · `Space` flips the compare slider · `[` `]` hide side panels ·
-`H` hide all UI · `D` design controls.
-**Section view** (`src/views/Section.tsx`): one section in 3D and 2D, linked by cell ID (after Harsha's explainer).
-Upload an image or pick a recorded run; the dock steps through Your image → Outlines → Labels → Generated stains, and
-both panes show the same picture. `?run=harsha-tissue-00027&cell=2#/section/2` opens one run with one cell selected.
-
-A link can carry a look: `?palette=abyss&layout=rail` (also `forest`, `graphite`, `float`). `?notour` skips the tour.
-
-## Demo day
 ```bash
 ./demo.sh            # from samarth/: builds the site, serves site + live API on http://localhost:8000
+# development: server, then site (proxies /api to :8000, or to API_PORT)
+PYTHONPATH=$PWD ../.venv/bin/uvicorn server.app:app --port 8000
+cd web && npm install && npm run dev        # http://localhost:5173
 ```
-- **Instant, no model needed:**
-  - Segment → *Compare models*: any two team models on 7 real held-out windows (Hazel job 12, imported with `web/scripts/import_overlays.py <overlays folder>`).
-  - Section → recorded runs *Callus 1 crop · Adit v3* (266 cells) and *· Stock Cellpose-SAM* (50 cells), saved with `web/scripts/record_section.py --model adit_v3_mac,stock`.
-  - Results → *Every expert cell*.
-- **Live: Adit v3 on the Mac GPU, about 2½–3 min for a 2,048 px crop.** It needs the card folder `final_candidates/adit_v3_mac/`:
-  - Adit's frozen `predict.py`, changed only to choose the Apple GPU. Its output is pixel-identical to the original run on the CPU (callus 1 crop: 266 cells, strict 0.479 against the expert), which takes 334 s.
-  - `model.pt`, a link to the downloaded weights.
-  - `card.json`, with `pythonpath` set to the downloaded `_deps`.
 
-  Stock Cellpose takes 10–40 s.
-- **What runs Adit's script:** Segment and Section both run cards that bring their own script. Segment's "Where to annotate" ranking needs the network's confidence map, so it's skipped for them.
+## Three jobs, three audiences
+The layout follows what these tools are actually used for (research notes in the redesign plan):
+- Biologists mostly need cells they can trust, plus export.
+- Synthetic image generation is a tool for people who build models.
+- Judges need the evidence.
 
-## What's real and what's pending
-- **Real:**
-  - the callus 1 window (PolyT, DAPI, expert outlines, 110,331 transcripts);
-  - stock Cellpose outlines and confidence, computed locally;
-  - the root mesh and the 30 cuts, from `psi/geometry.py` and `psi/render.py`;
-  - every number in `src/data/results.json`, each tagged with its RESULTS.md entry.
-- **Pending:**
-  - "our model" outlines. No fine-tuned model is on this laptop yet, so the recorded view shows the expert outlines in its place and says so. Once a card is in `final_candidates/`, pick it in Segment and run it live.
-  - the "% RNA in the same cell as the expert" number for our model.
-  - TEST numbers.
-  - team names.
+| View | Who | Steps |
+|---|---|---|
+| **Segment** | biologist | **Image** (callus 1 or your PolyT TIFF, + DAPI, expert mask, transcript table) → **Outlines** (slider: model vs expert or stock) → **Check** (cell count and size histogram vs expert, unusually large cells, RNA in a cell / in the same cell as the expert, score) → **Export** (label TIFF, GeoJSON in µm, cell × gene CSV) |
+| **Generate** | model builder | **Source** (root mesh in 3D, or your `.ply`, or your 2D mask) → **Paint** (4 switch groups) → **Real vs fake** (the expert's callus 1 outlines painted by our generator, next to the real image of the same cells, with brightness histograms; or your own real image + mask) → **Download** (N image/mask pairs, Cellpose training layout) |
+| **Compare** | judges | Any two of 9 team models on 7 real held-out windows, outlines coloured by result (Hazel job 12) |
+| **Results**, **Story** | judges | Bento of findings; presenter mode |
+
+Why things were cut:
+- **The Section view's 3D:** it was 2D outlines pushed up to a made-up depth, not real anatomy.
+- **"Generated stains":** it repainted the model's own guesses.
+- **"Where to annotate":** its ranking barely tracked real errors (ρ = −0.19).
+
+The 3D mesh stays only in Generate, where it really is the source of the cells.
+
+## Saved runs (what plays with the server off)
+```bash
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_segment.py      # Adit v3 + stock on callus 1, ~5 min (adds downloads)
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/record_generate.py     # real vs fake (4 unpicked draws) + sample zip, ~20 s
+../.venv/bin/python web/scripts/import_overlays.py "<job 12 overlays folder>"   # Compare
+PYTHONPATH=$PWD ../.venv/bin/python web/scripts/export_assets.py       # callus 1 images, root mesh, 30 cuts
+```
+Recorded and live runs go through the same functions:
+- `server/cells.py`: the check and the exports;
+- `server/generate.py`: painting and the training pairs.
+
+**Models:** copy a teammate's card folder (`card.json` + weights, + `predict.py` for script cards) into
+`final_candidates/<name>/`, or point `PSI_CARDS` at the folder that holds it, then restart the server.
+- **Adit v3 on the Mac GPU:** `final_candidates/adit_v3_mac/` holds Adit's frozen `predict.py`, changed only to pick the Apple GPU. Its output is pixel-identical to the CPU run (callus 1 crop: 266 cells, strict 0.479). It takes about 2½ min for a 2,048 px crop and about 5 min for the 2,400 px callus 1 window.
+- **Stock Cellpose:** 10–20 s.
+
+## API (`server/app.py`)
+- **Info and control:**
+  - `GET /api/health`
+  - `POST /api/cancel` stops a running model script.
+- **Segment:**
+  - `POST /api/segment`
+    - Form fields: `model`, plus either `sample=callus_1` or `polyt` with optional `dapi`, `mask` and `transcripts`. Transcripts are a CSV with gene, x, y in image pixels.
+    - Returns: outlines and `check`.
+  - `GET /api/export/{run_id}/{mask.tif|cells.geojson|cell_by_gene.csv}`
+- **Generate:**
+  - `POST /api/slice` `{mesh, offset_um, normal, layers, seed}`
+  - `POST /api/mesh`: upload a labelled `.ply`.
+  - `POST /api/paint`: `mask` (+ `real`), `layers`, `seed`.
+  - `POST /api/generate`: `n` (≤ 100) with either `mesh_id` or `mask` → zip.
+
+Errors come back as one sentence saying what's wrong and how to fix it.
+
+Keys: `1–5` views · `← →` steps · `↑ ↓` move the cut · `Space` flips the slider · `[` `]` hide side panels · `H` hide all
+UI · `D` design controls. `?notour` skips the tour; `?palette=abyss&layout=rail` shares a look.
+
+## What's real
+- **Real images:** the callus 1 window (PolyT, DAPI, expert outlines, 110,331 transcripts).
+- **Real model runs:** Adit v3 and stock Cellpose on it, run on this laptop.
+- **Real 3D tissue:** the root mesh (1,847 cells).
+- **Real comparison:** the 9-model comparison on callus 1 and 2.
+- **Generated:**
+  - every image in Generate's Paint and Download steps;
+  - the right side of Real vs fake.
+- **Hand-curated:** the numbers in `src/data/results.json`, each tagged with its RESULTS.md entry.
+- **Still open:**
+  - TEST numbers;
+  - team names (Story);
+  - the learned painter (pix2pix; 0.277 vs 0.168 for the hand-built one). Its weights are on Hazel, so Generate uses the hand-built painter.
 
 ## Critique checklist (one per question we test)
-1. **Do biologists see what they want?** Segment → Compare: is stock vs expert obvious within 5 s? Is "cells drawn correctly out of 100" understood without the tooltip?
-2. **Does it fit their workflow?** Segment → Where to annotate: would a biologist outline the numbered crops? The ranking currently uses *stock* Cellpose's confidence and only weakly tracks real errors (ρ = −0.19 on this window). Recompute it with our model before showing it as advice.
-3. **Can non-tech people navigate it?** Run the tour cold with one person. Count where they hesitate.
-4. **Are comparisons clear?** Amber = stock, green = ours, yellow = expert on every screen. Results tiles open with the full explanation.
-
-Design questions for the team: palette (`D` panel, try all three on the projector), floating vs docked panels, glass
-blur and tint, the liquid refraction toggle (Chrome only), and the plain vs glass cutting plane.
+1. **Do biologists see what they want?** Segment → Outlines: is "our model vs expert" obvious within 5 s?
+2. **Does it fit their workflow?** Segment → Check and Export:
+   - Are these the checks they'd make before trusting a segmentation?
+   - Do the files open in their tools (Fiji, QuPath, Scanpy)?
+3. **Can non-tech people navigate it?** Run the tour cold with one person and count where they hesitate.
+4. **Are comparisons clear?**
+   - Amber = stock, green = ours, yellow = expert. In Compare, colour = result (green right, yellow missed, pink extra).
+   - Results tiles open with the full explanation.

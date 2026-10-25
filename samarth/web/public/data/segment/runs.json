@@ -1,0 +1,19 @@
+{
+ "sample": "Callus 1 \u00b7 259 \u00b5m window",
+ "runs": [
+  {
+   "model": "adit_v3_mac",
+   "label": "Adit v3",
+   "cells": 324,
+   "seconds": 291.5,
+   "file": "run_adit_v3_mac.json"
+  },
+  {
+   "model": "stock",
+   "label": "Stock Cellpose",
+   "cells": 59,
+   "seconds": 11.5,
+   "file": "run_stock.json"
+  }
+ ]
+}
