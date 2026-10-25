@@ -1,0 +1,33 @@
+callus median cell area 10795 native px^2 (trained at 3x)
+leaf_1: median cell 57184 px^2 -> 6.90 native px per training px, 60 crops
+leaf_2: median cell 15664 px^2 -> 3.61 native px per training px, 60 crops
+== leaf: 120 crops
+im_1: median cell 1604 px^2 -> 1.16 native px per training px, 5 crops
+im_2: median cell 1684 px^2 -> 1.18 native px per training px, 5 crops
+im_3: median cell 1827 px^2 -> 1.23 native px per training px, 5 crops
+im_4: median cell 1936 px^2 -> 1.27 native px per training px, 5 crops
+im_5: median cell 1819 px^2 -> 1.23 native px per training px, 5 crops
+im_6: median cell 2386 px^2 -> 1.41 native px per training px, 5 crops
+im_7: median cell 3804 px^2 -> 1.78 native px per training px, 5 crops
+im_8: median cell 3876 px^2 -> 1.80 native px per training px, 5 crops
+im_9: median cell 5284 px^2 -> 2.10 native px per training px, 5 crops
+im_10: median cell 4909 px^2 -> 2.02 native px per training px, 5 crops
+im_11: median cell 4914 px^2 -> 2.02 native px per training px, 5 crops
+im_12: median cell 4361 px^2 -> 1.91 native px per training px, 5 crops
+im_13: median cell 4448 px^2 -> 1.93 native px per training px, 5 crops
+im_14: median cell 4673 px^2 -> 1.97 native px per training px, 5 crops
+== im: 70 crops
+sam_1: median cell 5979 px^2 -> 2.23 native px per training px, 20 crops
+sam_2: median cell 6527 px^2 -> 2.33 native px per training px, 20 crops
+== sam: 40 crops
+nodule_1: median cell 661 px^2 -> 0.74 native px per training px, 12 crops
+nodule_2: median cell 1824 px^2 -> 1.23 native px per training px, 13 crops
+nodule_3: median cell 1836 px^2 -> 1.24 native px per training px, 13 crops
+== nodule: 38 crops
+root_1: median cell 989 px^2 -> 0.91 native px per training px, 8 crops
+root_3: median cell 5702 px^2 -> 2.18 native px per training px, 8 crops
+root_4: median cell 8488 px^2 -> 2.66 native px per training px, 8 crops
+root_5: median cell 2873 px^2 -> 1.55 native px per training px, 8 crops
+root_6: median cell 2362 px^2 -> 1.40 native px per training px, 8 crops
+== root: 40 crops
+wrote 308 pairs to data/organs

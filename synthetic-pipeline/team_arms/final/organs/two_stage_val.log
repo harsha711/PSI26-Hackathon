@@ -1,0 +1,4 @@
+training pairs: {'data/syn3x': 600, 'data/organs': 308} (loaded in 264s, peak RAM 7.9 GB); real fraction per epoch: 0.0
+[vm_s1_multi] VAL [1, 2] f=3: AP50=0.295 AP75=0.159 recall50 S/M/L=0.03/0.34/0.75
+training pairs: {'real_dev:9,3,4,6,10@f3': 139} (loaded in 70s, peak RAM 2.4 GB); real fraction per epoch: 1.0
+[vm_multi_real] VAL [1, 2] f=3: AP50=0.436 AP75=0.224 recall50 S/M/L=0.15/0.51/0.81
