@@ -3,7 +3,8 @@ import { ReactCompareSlider } from 'react-compare-slider'
 import { Glass } from '../glass/Glass'
 import { useJSON, ap } from '../lib/data'
 import { post, useLive, type SliceRes } from '../lib/api'
-import { Stain, type StainColor } from '../lib/Stain'
+import { Stain } from '../lib/Stain'
+import { ALL_MODES, CAPTIONS, ChannelLayers, ChannelSwitch, modeName, useEdges, type ChannelMode } from '../lib/Channels'
 import { Center } from './Segment'
 import R from '../data/results.json'
 import { TissueView } from './TissueView'
@@ -65,6 +66,7 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
   const [mine, setMine] = useState<PaintRes | null>(null)             // real-vs-fake on the user's own image
   const [draw, setDraw] = useState(0)
   const [showOutlines, setShowOutlines] = useState(false)
+  const [view, setView] = useState<ChannelMode>('both')
   const [n, setN] = useState(20)
   const [seed, setSeed] = useState(7)
   const [err, setErr] = useState('')
@@ -173,8 +175,9 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
           ) : step === 0 ? (
             <Frame>{img.mask ? <img className="layer" src={img.mask} alt="Cell map, one colour per cell" style={{ objectFit: 'contain', imageRendering: 'pixelated' }} /> : <Hint>{src.kind === 'mesh' ? 'Move the cut to slice your mesh.' : 'Painting…'}</Hint>}</Frame>
           ) : (
-            <Frame>{img.polyt ? <Stain src={img.polyt} color="polyt" fit="contain" /> : <Hint>No image yet.</Hint>}</Frame>
+            <Frame><PaintStage img={img} mode={view} /></Frame>
           )}
+          {(step === 1 || step === 3) && img.polyt && <div className="chanbar"><ChannelSwitch modes={img.dapi ? ALL_MODES : ALL_MODES.filter((m) => m !== 'dapi' && m !== 'both')} value={view} onChange={setView} /></div>}
           {step === 2 && <>
             <span className="tag" style={{ left: 12 }}>Real{mine ? ' (yours)' : ' callus 1'}</span>
             <span className="tag" style={{ right: 12 }}>Generated from {mine ? 'your' : "the expert's"} outlines</span>
@@ -283,11 +286,8 @@ export function MakeData({ step, planeGlass }: { step: number; go: (s: number) =
         {step === 1 && <>
           <h2>Outlines in, microscope image out</h2>
           {(cut?.render_ms ?? painted?.render_ms) != null && <p className="lede">Painted live in {cut?.render_ms ?? painted?.render_ms} ms.</p>}
-          <div className="cutstrip" style={{ marginTop: 12 }}>
-            <figure>{img.mask && <img src={img.mask} alt="Outlines" style={{ imageRendering: 'pixelated' }} />}<figcaption>Outlines</figcaption></figure>
-            <figure>{img.polyt && <Tinted src={img.polyt} color="polyt" />}<figcaption>PolyT (RNA)</figcaption></figure>
-            <figure>{img.dapi && <Tinted src={img.dapi} color="dapi" />}<figcaption>DAPI (nuclei)</figcaption></figure>
-          </div>
+          <p className="muted" style={{ fontSize: 14 }}><b style={{ color: 'var(--text)' }}>{modeName(view)}:</b> {view === 'labels' && builtin === 'callus' && src.kind === 'builtin' ? 'one region per cell, coloured by cell size as in the 3D view. Colour is not fluorescence.' : view === 'outlined' ? 'both stains with the cut\'s cell outlines. The label is exact by construction: no one drew it.' : CAPTIONS[view]}</p>
+          <p className="muted" style={{ fontSize: 13 }}>Switch views on the image (bottom right). Real callus PolyT and DAPI look alike too: most cells show no nucleus in a section.</p>
           <p className="src">No single switch moved the training score beyond noise (E11): the mix matters, not one effect.</p>
         </>}
         {step === 2 && <>
@@ -370,11 +370,10 @@ function Hint({ children }: { children: ReactNode }) {
   return <p className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', margin: 0 }}>{children}</p>
 }
 
-function Tinted({ src, color }: { src: string; color: StainColor }) {
-  return (
-    <div style={{ position: 'relative', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', background: '#000' }}>
-      <Stain src={src} color={color} fit="cover" />
-    </div>
-  )
+/** The painted image in the chosen view; outlines are traced from the cell map in the browser. */
+function PaintStage({ img, mode }: { img: { mask?: string; polyt?: string; dapi?: string }; mode: ChannelMode }) {
+  const edges = useEdges(img.mask)
+  if (!img.polyt && !(mode === 'labels' && img.mask)) return <Hint>No image yet.</Hint>
+  return <ChannelLayers mode={mode} polyt={img.polyt} dapi={img.dapi} labels={img.mask} outlines={edges} fit="contain" />
 }
 

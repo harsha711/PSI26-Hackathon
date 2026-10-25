@@ -3,7 +3,7 @@ import { ReactCompareSlider } from 'react-compare-slider'
 import { Glass } from '../glass/Glass'
 import { useJSON, pct } from '../lib/data'
 import { cancelRun, post, useLive } from '../lib/api'
-import { Stain } from '../lib/Stain'
+import { ALL_MODES, CAPTIONS, ChannelLayers, ChannelSwitch, STAIN_MODES, modeName, useFilledLabels, type ChannelMode } from '../lib/Channels'
 
 /** Segment: the biologist's job. Your image → cells outlined → can I trust them? → take them away.
  *  The two callus 1 runs (Wallflower = Adit's v3 model, stock) are recorded with web/scripts/record_segment.py through the same code as a live
@@ -28,6 +28,10 @@ const D = '/data/segment/'
 const NAMES: Record<string, string> = { stock: 'Stock Cellpose', adit_v3_mac: 'Wallflower', adit_v3: 'Wallflower' }
 const color = (m: string) => (m === 'stock' ? 'var(--stock)' : 'var(--ours)')
 const BIG = '#FB923C'
+const EXPERT_NOTES: Partial<Record<ChannelMode, string>> = {
+  labels: 'the expert\'s hand-drawn cells, one colour each. This is the answer every model is scored against.',
+  outlined: 'the expert\'s outlines on both stains: where the real cell borders are.',
+}
 const GENE_COLORS = ['#FFC828', '#50C8FF', '#8CFF8C']
 const EXPORTS: Record<string, [string, string]> = {
   'mask.tif': ['Label image (TIFF)', 'One number per cell, 0 = background. Opens in Fiji, napari and QuPath; Cellpose and Xenium Ranger can import it.'],
@@ -47,7 +51,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const [model, setModel] = useState('stock')
   const bestId = live.live ? [...live.models].filter((m) => m.ready && m.val_ap != null).sort((x, y) => (y.val_ap ?? 0) - (x.val_ap ?? 0))[0]?.id : undefined
   useEffect(() => { if (bestId) setModel(bestId) }, [bestId])   // start on the best model this laptop has
-  const [chan, setChan] = useState({ polyt: true, dapi: true })
+  const [view, setView] = useState<ChannelMode>('both')
   const [layers, setLayers] = useState({ big: true, rna: false })
   const [flip, setFlip] = useState(0)
   const [running, setRunning] = useState<number | null>(null)
@@ -97,6 +101,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const adit = aditRec && !(aditRec instanceof Error) ? aditRec : null
   const stockR = stockRec && !(stockRec instanceof Error) ? stockRec : null
   const base = res ?? adit                                        // the image on screen
+  const expertLabels = useFilledLabels(base?.expert)              // the expert's outlines as one colour per cell
   if (!base) return <Center>{aditRec instanceof Error ? `Couldn't load the recorded run (${aditRec.message}). Run web/scripts/record_segment.py, then reload.` : 'Loading callus 1…'}</Center>
 
   // everything that can sit on either side of the slider: the saved callus 1 runs only when the image is callus 1
@@ -115,10 +120,10 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
   const models = sides.filter((x) => x.run)
   const widthUm = base.size[1] * 0.108
   const barUm = widthUm > 150 ? 50 : 20
-  const stains = <>
-    {chan.polyt && <Stain src={base.polyt} color="polyt" />}
-    {chan.dapi && base.dapi && <Stain src={base.dapi} color="dapi" />}
-  </>
+  // the expert's labels can be shown on their own only on the Image step; later steps draw model outlines on the stains
+  const modes = (step === 0 && base.expert ? ALL_MODES : STAIN_MODES).filter((m) => base.dapi || m === 'polyt' || m === 'labels')
+  const mode = modes.includes(view) ? view : modes.includes('both') ? 'both' : 'polyt'
+  const stains = <ChannelLayers mode={mode} polyt={base.polyt} dapi={base.dapi} labels={expertLabels} outlines={base.expert} />
   const liveModels = live.live ? live.models.filter((m) => m.ready) : []
   const exportHref = (f: string) => (r.export_base ? r.export_base + f : `/api/export/${r.run_id}/${f}`)
   const source = res ? srcName : index && !(index instanceof Error) ? index.sample : 'Callus 1'
@@ -145,10 +150,7 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
         {running !== null && <div className="busy" role="status"><b>Outlining cells on the {live.live && live.device === 'mps' ? 'laptop GPU' : 'server'}…</b><span>{running} s · {model === 'stock' ? 'usually 10–20 s' : 'about 2–3 min'} for a 2,000 px crop</span>
           <button type="button" className="chip" style={{ justifySelf: 'center', marginTop: 10 }} onClick={() => cancelRun(ctl.current)}>Cancel</button></div>}
         {step === 0 && <span className="tag" style={{ left: 12 }}>{res ? srcName : 'Real MERSCOPE image · callus 1'} · no cell walls are stained</span>}
-        <div className="stainbar" role="group" aria-label="Stains">
-          <Toggle on={chan.polyt} set={(v) => setChan({ ...chan, polyt: v })} color="var(--polyt)">PolyT · RNA</Toggle>
-          {r.dapi && <Toggle on={chan.dapi} set={(v) => setChan({ ...chan, dapi: v })} color="var(--dapi)">DAPI · nuclei</Toggle>}
-        </div>
+        {modes.length > 1 && <div className="chanbar"><ChannelSwitch modes={modes} value={mode} onChange={setView} labelsName="Expert labels" /></div>}
         <div className="scalebar"><i style={{ width: `${(barUm / widthUm) * 100}%`, minWidth: 30 }} />{barUm} µm</div>
       </div>
 
@@ -199,7 +201,8 @@ export function Segment({ step, go }: { step: number; go: (s: number) => void })
         <p className="src" style={{ marginTop: 0, marginBottom: 6 }}>{source} · {step === 1 ? `${L.label} vs ${Rt.label}` : name} · {r.seconds} s on {r.device === 'mps' ? 'laptop GPU' : r.device}{r.recorded ? ` · saved ${r.recorded}` : ''}</p>
         {step === 0 && <>
           <h2>What you're looking at</h2>
-          <p className="lede"><b style={{ color: 'var(--polyt)' }}>Magenta</b> is RNA (PolyT stain), <b style={{ color: 'var(--dapi)' }}>blue</b> is DNA in nuclei (DAPI). The walls between callus cells aren't stained, so a model has to work out where one cell ends and the next begins.</p>
+          <p className="lede"><b style={{ color: 'var(--polyt)' }}>Magenta</b> is RNA (PolyT stain), <b style={{ color: 'var(--dapi)' }}>blue</b> is DNA (DAPI). The walls between callus cells aren't stained, so a model has to work out where one cell ends and the next begins.</p>
+          <p className="muted" style={{ fontSize: 14 }}><b style={{ color: 'var(--text)' }}>{modeName(mode, 'Expert labels')}:</b> {EXPERT_NOTES[mode] ?? CAPTIONS[mode]}</p>
           <p className="muted" style={{ fontSize: 14 }}>Once every cell has an outline, each RNA molecule can be given to a cell, and you can say which genes each cell uses.</p>
           <p className="src">Next: the outlines (→)</p>
         </>}
