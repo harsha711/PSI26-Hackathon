@@ -1,0 +1,59 @@
+{
+  "_note": "Hand-curated from research/RESULTS.md. Every number carries its entry ID. Metric: strict AP@0.5 = TP / (TP + every unmatched prediction + FN), pooled over held-out callus 1 + 2 (VAL), PolyT, unless noted.",
+  "noise_floor": { "value": 0.02, "src": "E11, E14" },
+  "ladder": [
+    { "label": "Stock Cellpose", "who": "stock", "ap": 0.150, "src": "E21" },
+    { "label": "Fine-tuned on real images", "who": "ours", "ap": 0.401, "src": "E11" },
+    { "label": "+ three image sizes merged", "who": "ours", "ap": 0.415, "src": "E15" },
+    { "label": "+ lone-cell clean-up, tuned thresholds", "who": "ours", "ap": 0.435, "src": "E21" },
+    { "label": "Team: synthetic first, then real", "who": "team", "ap": 0.455, "src": "E21 verify #2" },
+    { "label": "Team: Cellpose-DINO", "who": "team", "ap": 0.459, "src": "E21 verify #1" }
+  ],
+  "cliff": [
+    { "label": "3 %", "long": "3 % of cells outlined (mean of 4 picks)", "real": 0.284, "synth": 0.314, "src": "E22" },
+    { "label": "11 %", "long": "11 % of cells outlined", "real": 0.404, "synth": 0.409, "src": "E18" },
+    { "label": "All", "long": "Every cell outlined", "real": 0.401, "synth": 0.401, "src": "E18" }
+  ],
+  "picks": { "min": 0.242, "max": 0.336, "gain_mean": 0.030, "positive": "4 of 4", "src": "E22" },
+  "realism": [
+    { "label": "Stock Cellpose", "who": "stock", "ap": 0.150, "src": "E06" },
+    { "label": "Hand-built painter", "who": "ours", "ap": 0.168, "src": "E06" },
+    { "label": "Learned painter", "who": "ours", "ap": 0.277, "src": "E06" },
+    { "label": "Real images (same recipe)", "who": "real", "ap": 0.341, "src": "E06" }
+  ],
+  "sizes": [
+    { "label": "Small", "stock": 0.02, "ours": 0.23 },
+    { "label": "Medium", "stock": 0.18, "ours": 0.52 },
+    { "label": "Large", "stock": 0.44, "ours": 0.91 }
+  ],
+  "sizes_src": "E21 (recall by cell size, stock vs samarth_v2)",
+  "cleanup": { "stock_outside": 212, "ours_outside": 62, "src": "E21" },
+  "selftrain": [
+    { "label": "Stock", "ap": 0.150 },
+    { "label": "Round 1", "ap": 0.205 },
+    { "label": "Round 2", "ap": 0.221 }
+  ],
+  "selftrain_src": "E16",
+  "callus1": { "stock": 0.162, "ours": 0.464, "src": "E21" },
+  "didnt_help": [
+    { "text": "Mixing fake and real images 1 : 1 scored below real alone (0.302 / 0.321 vs 0.341).", "src": "E06" },
+    { "text": "Switching off any single hand-built paint layer changed nothing beyond noise.", "src": "E11" },
+    { "text": "Taking small cells from one model and big cells from another gave no gain.", "src": "E11" },
+    { "text": "Adding DAPI to our recipe: 0.435 → 0.422, not better.", "src": "E22" },
+    { "text": "Merging image sizes alone is not proven (+0.014, CI −0.005 to +0.034); it pays off only with the clean-up.", "src": "E21" }
+  ],
+  "limits": [
+    "Only 2 held-out check samples, both from the same processing group. The sealed test set has no raw-camera sample.",
+    "Some expert masks started as Cellpose output, so scoring Cellpose against them may flatter it.",
+    "The synthetic gain is real but small (+0.02 to +0.06) and appears only when outlines are scarce.",
+    "The learned painter saw real training images: real style, new shapes, not zero-annotation.",
+    "Pixel size (0.108 µm) and section thickness (10 µm) are assumptions."
+  ],
+  "timeline": [
+    { "step": "Learn the stain style from a few real images", "time": "≈ 30 min", "src": "E18" },
+    { "step": "Slice every 3D mesh into thousands of outlines", "time": "≈ 47 min", "src": "E18" },
+    { "step": "Paint fake PolyT and DAPI for each outline", "time": "minutes", "src": "" },
+    { "step": "Pre-train Cellpose on the fake images", "time": "≈ 18 min", "src": "Hazel job budget" },
+    { "step": "Fine-tune on your few real outlines", "time": "≈ 18 min", "src": "Hazel job budget" }
+  ]
+}
