@@ -33,6 +33,14 @@ Same pipeline, real-only weights (adit_v2): 0.481. Synthetic pretraining adds +0
 - single file for upload: `/tmp/psi26_models/adit_v3.zip` (1.2 GB)
 - card, predict.py, README in git: `final_candidate_v3/`
 
+## Shareable all-organs model: adit_v4 (Sun Oct 25, 8:40 am EDT)
+Cellpose-DINO warmed up on 600 synthetic pairs + 308 real crops of leaf, im, sam, nodule and root (30 epochs), then
+real callus (40 epochs); adit_v2 inference pipeline. About as good as adit_v3 (single pass 3x 0.436 vs 0.441; quick
+pipeline 0.474 vs 0.478); its warm-up alone reaches 0.295 on callus with no callus labels. Full-pipeline check: see
+`final_candidate_v4/card.txt`. Weights sha256 `49bf67409819...`. adit_v3 stays the final candidate.
+- folder on the team VM: `/tmp/psi26_models/final_candidates/adit_v4/`; single file: `/tmp/psi26_models/adit_v4.zip`
+- card, predict.py, README in git: `final_candidate_v4/`; details: `ORGANS.md`
+
 ## Previous candidate: adit_v2 (Sat Oct 24, 7:00 pm EDT)
 Same weights as adit_v1; better inference: plain + CLAHE input averaged, an extra 4x pass on free pixels, and 2x cells
 limited to >= 4,000 px^2. VAL 1+2 strict evalkit: AP@0.5 0.481, AP@0.75 0.240 (callus_1 0.497, callus_2 0.464),

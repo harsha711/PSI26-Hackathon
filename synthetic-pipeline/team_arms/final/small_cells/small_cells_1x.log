@@ -1,0 +1,17 @@
+=== 2026-10-25_06:07:39 START 1x flows
+[flows] adit_v3 callus_1 f=1 aug=0 tiled 4x4: 1150s
+[flows] adit_v3 callus_2 f=1 aug=0 tiled 4x4: 1152s
+=== 2026-10-25_06:46:17 1x FLOWS DONE
+=== 2026-10-25_06:49:12 1x RULES DONE
+raw 1x pass alone: small GT cells matched IoU>=0.5: 66/234 (28%)  (2x: 20%, 3x: 18%, 4x: 11%)
+[quick_1x] base                               changed=   0  AP50=0.478 AP75=0.230  recall S/M/L=0.19/0.58/0.94  per-sample [0.514, 0.44]
+[quick_1x] add 1x small 500-2500              changed= 110  AP50=0.460 AP75=0.223  recall S/M/L=0.20/0.58/0.94  per-sample [0.511, 0.411]
+[quick_1x] add 1x small 500-5000              changed= 160  AP50=0.456 AP75=0.221  recall S/M/L=0.22/0.58/0.94  per-sample [0.508, 0.406]
+[quick_1x] add 1x small 1000-2500             changed=  71  AP50=0.467 AP75=0.225  recall S/M/L=0.20/0.58/0.94  per-sample [0.511, 0.422]
+[quick_1x] add 1x small 1000-5000             changed= 121  AP50=0.463 AP75=0.223  recall S/M/L=0.22/0.58/0.94  per-sample [0.509, 0.416]
+[quick_1x] carve 1x small 500-2500            changed=   4  AP50=0.477 AP75=0.230  recall S/M/L=0.19/0.58/0.94  per-sample [0.514, 0.439]
+[quick_1x] carve 1x small 500-5000            changed=  31  AP50=0.471 AP75=0.226  recall S/M/L=0.20/0.58/0.94  per-sample [0.513, 0.428]
+[quick_1x] carve 1x small 1000-2500           changed=   3  AP50=0.477 AP75=0.230  recall S/M/L=0.19/0.58/0.94  per-sample [0.514, 0.439]
+[quick_1x] carve 1x small 1000-5000           changed=  30  AP50=0.471 AP75=0.226  recall S/M/L=0.20/0.58/0.94  per-sample [0.513, 0.428]
+[quick_1x] add + carve 1x small 1000-5000     changed= 151  AP50=0.456 AP75=0.219  recall S/M/L=0.23/0.58/0.94  per-sample [0.508, 0.405]
+=== 2026-10-25_06:56:07 1x RULES DONE (exit 0)

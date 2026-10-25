@@ -49,4 +49,8 @@ Single pass at 3x, the mixed fine-tune scores 0.438 (adit_v3: 0.441).
 callus: every result is within about +-0.005 of it and no variant improves both validation samples.
 adit_v3 stays the final model.
 
+## Shareable model: adit_v4
+The organ-trained model (synthetic + organs warm-up, then callus) is packaged as **adit_v4**: `final_candidate_v4/`
+(card, predict.py, README) and `/tmp/psi26_models/adit_v4.zip` on the team VM. Same pipeline as adit_v3.
+
 Logs: `team_arms/final/organs/`.
