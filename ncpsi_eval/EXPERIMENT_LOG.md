@@ -4,19 +4,25 @@ Living log of what we tried, why, what happened, and the numbers. Newest status 
 story in order. All scores are on **VAL** unless a row says otherwise; **TEST has never been touched**
 (`logs/test_access.log` does not exist).
 
-Last updated: 2026-10-24 12:35 EDT.
+Last updated: 2026-10-24 22:50 EDT. Next session: read `HANDOFF.md` first.
 
 ## 1. Status at a glance
 
 | Item | State |
 |---|---|
-| Best single-scale model (VAL AP@0.5) | Real + mesh naive 0.480, real-only 0.472-0.474 (all within noise); stock 0.237 |
-| Synthetic data | Adding 50% synthetic to real training is within run-to-run noise for both the train-mask pilot and the mesh slices (AP@0.5 0.468-0.480 vs real-only 0.472-0.474). Synthetic ALONE beats stock (0.291 vs 0.174) |
-| Best so far (VAL AP@0.5) | Real + mesh plant-aware synthetic, ds2 + ds3 merged: **0.485** (real-only merged 0.481-0.483, within CI); stock 0.237 |
-| Run-to-run noise | Two identical real-only runs: 0.474 vs 0.472 pooled, per-sample diff +0.003 [-0.008, +0.018] |
-| Running now | Nothing. No GPU held |
-| Next decision | Where synthetic should matter: fewer real images (scaling curve) or synthetic pretraining then real fine-tune |
-| GPU | H100 hold (job 1526979, gpu17) ran 01:11-07:11 EDT 2026-10-24 and ended at its 6 h limit; resubmit `jobs/gpu_hold.sbatch` or use 2 h L40S jobs for the next runs |
+| Metric | **Team evalkit** (strict, whole samples, native resolution) via `team_eval.py`, two-pass (3x + 6x), all 4 VAL samples (callus 1, 2, 6, 10); our lenient `evaluate.py` as a diagnostic second kit. Older rows below use the lenient kit |
+| **Final model** | 18 x 1024 px crops (callus 9/3/4), init cpsam, real-only 100 ep, team two-pass: **0.475 ± 0.003** (3 seeds; AP@0.75 0.230; VAL 1 + 2 0.440; lenient 0.470). Unchanged after the sprint: no synthetic recipe beats it when replicated |
+| Model selection rule | All 4 VAL samples, seed-averaged (user, 15:40); VAL 1 + 2 always reported too |
+| **Sprint verdict** (section 7 "Sprint", 22:40) | 10% calibrated synthetic: +0.010 / -0.006 / -0.009 over 3 paired seeds (mean -0.002 ± 0.010), not repeatable. 25%: -0.004 (0/3 up). Hard-case 25% -0.009, failure-targeted 25% -0.015 (1 of 3 seeds) |
+| **Annotation efficiency** | 1 labelled specimen 0.437 -> 0.439 with synthetic; 2 specimens 0.466 -> 0.467; 3 specimens 0.475 -> 0.471. Synthetic does not replace a labelled specimen. Only replicated gain: callus 3 alone (4 crops) 0.402 -> 0.418, +0.016 ± 0.007, 3/3 seeds; callus 4 alone -0.009 (0/3) |
+| Realism | New calibrated renderer v5 (`render_cal.py`): stock cpsam_v2 0.422 on its fakes (old v4 0.681, real 0.171); distance to real per image 0.70 (v4 3.89). Closer, still ~2.5x easier than real |
+| Earlier synthetic results | Two-stage (mesh 100 -> real 100) ties real-only (0.475); 50% mix at 200 ep 0.473; synthetic alone beats stock (0.25 vs 0.17) |
+| Epochs (real-only, 18 crops) | 100 -> 200 -> 300 ep: 0.475 -> 0.469 -> 0.464 (overfits); 500 ep runs cancelled (user, 19:45) |
+| Run-to-run noise | Seed sd 0.002-0.008 for these recipes; single-seed differences of 0.01 are common (10% arm) |
+| Running now (22:50) | Last 2 failure-targeted seeds (`sp_tgt25_c934_s0/1`) in H100 hold 1536616 (ends 00:20). Second H100 hold 1539999 queued, Slurm estimate Tue 27 Oct (not useful before judging) |
+| GPU access | Account `nwiai_gpu`: QOS `gpu` (4 days, `gpu` partition; pool of 12 GPUs shared by all users, full) and `short_gpu` (2 h on idle `gpu_partners` GPUs). No partner QOS. Longer runs on partner GPUs need the `scavenger_gpu` pilot (on request via hpc.ncsu.edu Contact Us) |
+| Ensemble | Best real-only and best two-stage make mostly the same errors; keep one model |
+| Blocked | cpdino: the `dinov3` package is not installed (section 9) |
 
 ### What we've learned so far
 1. Fine-tuning Cellpose-SAM on 18 real crops (3 samples) doubles stock Cellpose: 0.237 → 0.47 AP@0.5.
@@ -27,6 +33,14 @@ Last updated: 2026-10-24 12:35 EDT.
    reuse train masks or come from new mesh-slice shapes.
 5. The plant-aware renderer gives better outlines than the naive one (AP@0.75 +0.015, 4/4 samples).
 6. A third, ~13x inference pass adds nothing; full resolution (ds1) doesn't help a 3x-trained model.
+7. (Sprint) Measured-statistics rendering makes synthetic images far more realistic (stock Cellpose 0.68 -> 0.42,
+   real 0.17), but on top of 1-3 labelled specimens it adds nothing on average at 10% or 25%; replicated over
+   3 seeds, the apparent 10% gain vanished.
+8. (Sprint) Labels matter more than synthetic volume: a second labelled specimen adds +0.03 AP@0.5; synthetic
+   adds +0.002. The one exception is the smallest specimen (callus 3, 4 crops): +0.016, 3/3 seeds.
+9. (Sprint) Over-sampling hard or failure-like cells (low wall contrast, LOSO misses) hurts (-0.009, -0.015).
+10. (Sprint) On held-out TRAIN specimens, 78% of small cells and 42% of medium cells are not found; missed
+    medium cells are smaller, more elongated and flatter-walled (same picture as on VAL).
 
 ## 2. Goal and approach
 
@@ -78,6 +92,9 @@ cells top-to-bottom; hand-drawn masks number them in drawing order (`mask_proven
 | nodule | 1.00 | automatic tool |
 
 All val/test masks are callus, so all are used as ground truth.
+**Confirmed 2026-10-24 (organizer representative, via Pratham):** callus masks are hand-drawn (with
+tool support), the most trusted ground truth; masks that went through Cellpose are baseline material.
+Leaf mask provenance is still unknown: don't report a leaf score as accuracy until the organizers confirm it.
 
 ### Split v1 (frozen 2026-10-24 00:10, kept, never scored)
 train callus 9, 4, 2, 5, 3 · val 10, 7, 1, 6 · test 11, 8 + leaf. Lives in `code/ncpsi_eval`.
@@ -101,6 +118,20 @@ train: it is the tutorial image the starter notebook already trained on.
   held-out crops, synthetic data must list every real sample it read (`synth_manifest.json`), and
   TEST only with `--final` (logged).
 
+### Our metric vs the team evalkit (important when comparing numbers)
+| | Team evalkit (`harsha` branch; Adit and Samarth use it too) | Ours (`evaluate.py`) |
+|---|---|---|
+| What is scored | whole 12k samples | 18 windows (3072 px native, ≥ 30% labelled) |
+| Resolution of the IoU | native (prediction upsampled) | 3x |
+| Predictions outside the annotation | count as false positives (strict) | ignored (GT dilated 25 px) |
+| Cells on the window edge | n/a (whole sample) | not scored |
+
+Samarth's review measured that ≥ 99.5% of the tissue is annotated, so predictions outside the
+annotation are real errors (cells on empty slide or debris). Our ignore rule therefore flatters our
+numbers: **our 0.47-0.485 is not comparable with the team's ~0.40.** From 2026-10-24 13:00 every
+model is also scored with the team evalkit (`team_eval.py`, which wraps an unchanged copy of
+`evalkit.py`), on the team val (callus 1 + 2) and on our 4-sample val (1, 2, 6, 10).
+
 ## 6. Experiment log
 
 | When (EDT) | Experiment | Why | What happened |
@@ -116,6 +147,15 @@ train: it is the tutorial image the starter notebook already trained on.
 | 10-24 03:37 | Multi-scale merge: real-only model on ds2 and ds1 crops (small cells) merged onto its ds3 prediction (large), k/cover swept | Small-cell recall (0.29) is the real gap, not giant cells (0.82) | ds2 + ds3: AP@0.5 0.474 → 0.483, small recall 0.29 → 0.36; ds1 doesn't help |
 | 10-24 03:37 | Synthetic-only fine-tune (150 plant-aware images, 10,000 steps) | Do the fakes carry signal on their own? | Yes: 0.291 vs stock 0.174 (4/4 samples), but below real-only 0.451 |
 | 10-24 03:47 | Mesh slices (20 im tips, 2 sam, root; callus held back, leaf never) at the ds3 scale, sized to real small cells; 300 plant-aware + 300 naive; 3-way comparison at 10,000 steps | Pilot fakes reused the 18 train masks: no new cell shapes | 318 slices (21.5-37 px target cell size vs real median 37 px). No significant change: plant-aware 0.478, naive 0.480, real-only 0.472 |
+| 10-24 12:50 | Read the team branches (`harsha`, `synthetic-pipeline`, `samarth`) | Pick the better direction | Team is ahead on method (strict metric, seeds, two-stage); converge on their split + evalkit (section 7) |
+| 10-24 13:07 | Step 1: rescore our models + stock with the team evalkit (`team_eval.py`) | Make our numbers comparable | Wrapper reproduces team stock 0.150; our real-only 0.444 (3x) / 0.456 (ds2 + ds3) on team val, above team real-only 0.402-0.406 |
+| 10-24 13:07 | `best.sh`: team crops (87 train) + 600-image mesh pretraining set; real-only 60 ep × 3 seeds vs pretrain → real 30 ep × 3 seeds (cpsam_v2), real-only 30 ep | User: two-stage vs real-only, 3 seeds, same budget | Running |
+| 10-24 13:17 | `dino.sh`: cpdino stock sweep; cpsam (v1) real-only × 3 and two-stage × 3; niter 500/1000 | User: check cpdino, fine-tune from cpsam too, niter for large cells | cpdino failed (dinov3 not installed); cpsam v1 models trained (12-16 min each on L40S), scoring queued; cpsam_v2 at ds1 scored |
+| 10-24 14:16 | `best2.sh` takes over from `best.sh` (driver stopped after step 2a); real-only 30 ep seeds 1-2 and 100 ep seeds 0-2 added | User: start two-stage at once; report 30 vs 60 vs 100 epochs | Done 15:06, section 7 |
+| 10-24 14:19 | Two-stage cpsam_v2 seeds 0-2 inside the L40S hold (`ts_hold.sh`), checkpoint every 5 epochs (`train.py --save-every`) | A100 refused our account; other GPUs hours out | 21 min for all three side by side |
+| 10-24 14:48 | Realism check (`realism.sh`): stock cpsam_v2 on real train crops vs our synthetic sets | Organizer hint: run the same model on synthetic data | Fakes far easier than real (section 7) |
+| 10-24 15:06 | niter 500 / 1000 on `mesh_real_only` (dino.sh D) | Large cells | +0.007 with ds2 + ds3, within noise (section 7) |
+| 10-24 15:27 | `ensemble_check.py`: best real-only vs best two-stage, cell-level errors + union / consensus voting | User: check the ensemble idea on saved VAL predictions before adding models | Mostly shared errors; union +0.002 (noise); keep single model (section 7) |
 
 ## 7. Results (VAL, split v2, 18 crops from 4 samples)
 
@@ -300,6 +340,375 @@ merged inference is the best VAL number so far (0.485 pooled, 0.469 per-sample m
 over real-only is still inside the CI. The plant-aware vs naive outline advantage (AP@0.75) is now
 seen in both the ds3 and the merged runs, on all 4 samples.
 
+### Team branches compared (read 2026-10-24 ~12:50 from GitHub: `harsha`, `synthetic-pipeline` (Adit), `samarth`)
+All three now use the team split (dev 9,3,4 · val 1,2 · test 5,7,8,11 · spare 6,10) and the team
+evalkit. Numbers below: VAL callus 1 + 2 pooled, single pass at 3x unless noted.
+
+| | Stock | Real only | Synthetic only | Synthetic + real mixed | Synthetic pretrain → real | Multi-scale |
+|---|---|---|---|---|---|---|
+| Harsha | 0.150 | PolyT 0.385; both 0.402-0.406 | 0.236-0.280 | 0.335-0.380 | 0.438 calibrated (seed 0), 0.412 uncalibrated; real-only at the same step count 0.400 | two-pass 3x+6x on the pretrained model 0.450 |
+| Adit | 0.150 | 0.371-0.388 (3 seeds) | 0.216; naive renderer 0.154 | 0.355-0.366 | 0.369-0.404 (3 seeds; +0.009, p = 0.25) | 3x+6x 0.403 |
+| Samarth | 0.150 | 0.341 → 0.401 after switching to the team's 512 px crops (they include background) | hand-built 0.168; learned painter (pix2pix) 0.277 | 0.302-0.321 (old recipe) | pending | 2x+3x+6x +0.006; small recall 0.15 → 0.22 |
+| Ours (our lenient metric, callus 1 + 2 windows) | 0.154-0.159 | 0.387-0.412 | 0.231 | 0.422 | not run | ds2+ds3 0.429; mesh + ds2+ds3 0.439 |
+
+TEST (callus 5, 7, 8, 11) was already scored once by Adit with the team evalkit, settings frozen
+on val: stock 0.172, real-only 0.389, pretrain → real 0.401, synthetic + real (both) 0.400.
+
+Where everyone agrees: real fine-tuning more than doubles stock; synthetic alone beats stock and
+realism decides by how much; mixing synthetic into real training does not beat real-only;
+multi-scale is a small real gain. Where the team is ahead: two-stage training (synthetic pretrain,
+then real) is the most promising result (seed 0 only; Adit's seeds are smaller), Samarth's learned
+painter is the strongest realism lever, and training crops must include background.
+
+Also learned from them: Cellpose's `train_seg` reseeds numpy with the epoch number each epoch, so
+runs without a seed offset draw the same patches. Our two "identical" real-only runs (0.474 vs
+0.472) probably drew the same patches, so ±0.01 underestimates run-to-run noise; the team's
+seeded runs vary by ±0.01-0.02. `train.py --seed` now applies the team's offset.
+
+### Best of both (started 2026-10-24 13:07, `best.sh`)
+Team recipe + team evalkit, with our guard, mesh synthetic and ds2+ds3 merge:
+- Team crops: 512 px at 3x, ≥ 20% annotated (`make_crops.py --size 1536 --downsample 3 --min-coverage 0.2`).
+- Start from `cpsam_v2`, fp32, batch 1, 100 patches per epoch, lr 1e-5, weight decay 0.1.
+- Real-only, 60 epochs × 3 seeds vs mesh pretrain (30 epochs, 600 images) → real fine-tune
+  (30 epochs) × 3 seeds: the same 6,000 steps. Plus real-only 30 epochs seed 0 (the team's budget).
+- Every model scored with the team evalkit at 3x, the team two-pass (3x + 6x, cells ≥ 50k px²) and
+  our ds2 + ds3 merge, on val 1 + 2 and on 1, 2, 6, 10. The team's own two-stage checkpoint is on
+  their machines; `team_eval.py --channels polyt+dapi` can score it once copied to Hazel.
+
+### Step 1 result: our models rescored with the team evalkit (2026-10-24, finished 13:49)
+Strict team metric, whole samples, native resolution. Check: stock cpsam_v2 PolyT at 3x = **0.150**
+on val 1 + 2, exactly the team's number, so the wrapper reproduces their scoring.
+
+AP@0.5, team val (callus 1 + 2) | our 4-sample val (1, 2, 6, 10):
+| Model (how it was trained) | 3x single | team two-pass 3x+6x | ds2 + ds3 | Recall S / M / L (3x, val 1+2) |
+|---|---|---|---|---|
+| Stock cpsam_v2, PolyT | 0.150 \| 0.182 | 0.168 \| 0.197 | 0.163 \| 0.193 | 0.02 / 0.18 / 0.45 |
+| Stock cpsam_v2, both | 0.166 \| 0.209 | 0.186 \| 0.224 | 0.189 \| 0.213 | 0.04 / 0.21 / 0.24 |
+| Real only, PolyT (`real_only_polyt_ds3`) | 0.420 \| 0.456 | 0.432 \| 0.472 | 0.429 \| 0.455 | 0.17 / 0.51 / 0.76 |
+| Real only, both (`pilot_real_only`) | **0.444** \| 0.468 | 0.448 \| 0.475 | **0.456** \| 0.466 | 0.17 / 0.53 / 0.85 |
+| Real only, both, repeat (`mesh_real_only`) | 0.442 \| 0.469 | 0.445 \| **0.476** | 0.452 \| 0.466 | 0.16 / 0.53 / 0.84 |
+| Real + mesh plant-aware 50% (`mesh_plant50`) | 0.440 \| 0.466 | 0.448 \| 0.474 | 0.452 \| 0.468 | 0.16 / 0.52 / 0.79 |
+| Real + mesh naive 50% (`mesh_naive50`) | 0.425 \| 0.460 | 0.432 \| 0.468 | 0.441 \| 0.459 | 0.15 / 0.50 / 0.83 |
+| Synthetic only (`pilot_synth_only`) | 0.247 \| 0.290 | 0.258 \| 0.301 | 0.239 \| 0.282 | 0.08 / 0.31 / 0.70 |
+
+Reading:
+- Under the strict metric our real-only models score **0.44** on the team val, above the team's
+  real-only (0.402-0.406) and level with their best two-stage run (0.438, seed 0; 0.450 two-pass).
+  Our ds2 + ds3 merge gives 0.456. Our own metric had said 0.474: lenient, but not by much.
+- Likely reasons ours trains better: 10,000 steps instead of 3,000, 1024 px crops (more context),
+  and starting from cpsam rather than cpsam_v2. The new runs separate these (crops, init, steps).
+- Synthetic data still doesn't move the score (mesh plant-aware 0.440 vs real-only 0.442-0.444).
+- ds2 + ds3 helps on the team val (+0.008 to +0.012) but not on 1, 2, 6, 10; the team two-pass is
+  the best mode on the 4-sample val (0.475-0.476). Large-cell recall is highest with two-pass (0.92-0.95).
+
+### Two-stage vs real-only, and 30 / 60 / 100 epochs (finished 2026-10-24 15:06)
+Team recipe (87 train crops, 512 px at 3x, 100 patches/epoch, batch 1, fp32), strict team evalkit,
+3 seeds each, mean ± sd of AP@0.5. Two-stage = mesh pretrain 30 ep (600 images, seed 0) → real 30 ep:
+the same 6,000 steps as real-only 60 ep. Seeds s0-s2 of two-stage ran together in one L40S hold;
+real-only 100 ep ran on L40S (s2) and after the queue cleared (s0, s1).
+
+| Init | Run | Team val 3x | Team val two-pass | Team val ds2+ds3 | Val 1,2,6,10 3x | two-pass | ds2+ds3 |
+|---|---|---|---|---|---|---|---|
+| cpsam_v2 | real-only 30 ep | 0.398 ± 0.008 | 0.409 | 0.410 | 0.417 | 0.427 | 0.431 |
+| cpsam_v2 | real-only 60 ep | 0.421 ± 0.007 | 0.428 | 0.439 | 0.441 | 0.450 | 0.455 |
+| cpsam_v2 | real-only 100 ep | 0.430 ± 0.009 | 0.436 | **0.448** | 0.447 | 0.455 | **0.464** |
+| cpsam_v2 | pretrain 30 → real 30 | 0.400 ± 0.019 | 0.412 | 0.420 | 0.421 | 0.430 | 0.440 |
+| cpsam | real-only 60 ep | 0.425 ± 0.014 | 0.430 | 0.435 | 0.452 | 0.460 | 0.452 |
+| cpsam | pretrain 30 → real 30 | 0.409 ± 0.017 | 0.417 | 0.417 | 0.441 | 0.450 | 0.443 |
+| (old recipe) | `pilot_real_only`, 100 ep, 1024 px crops | 0.444 | 0.448 | 0.456 | 0.468 | 0.475 | 0.466 |
+
+Reading:
+- Two-stage is 0.01-0.02 below real-only at the same steps, for both inits and every inference mode;
+  with 3 seeds that is about 1-2 sd, so "no gain, maybe a small loss". Two-stage ≈ real-only 30 ep:
+  the 3,000 synthetic pretraining steps add nothing; spent on real data they add ~0.02.
+- More real training helps: 30 → 60 ep +0.023 (clear), 60 → 100 ep +0.006 to +0.009 (within noise).
+- cpsam (v1) ≥ cpsam_v2 at 60 ep (+0.004 team val, +0.011 on 4 samples; within noise on team val).
+- Best seeded models: real-only 100 ep with ds2 + ds3, 0.448 team val / 0.464 on 4 samples. The old
+  1024 px-crop model is still a bit higher (0.456 / 0.466), so crop size may matter more than epochs.
+
+### Realism check: stock Cellpose on real vs synthetic (finished 2026-10-24 14:53)
+Organizer hint: run the same model on synthetic data. Stock cpsam_v2, DAPI + PolyT, ds3, each set
+scored against its own masks (`evaluate.py`, lenient; `realism.csv`). TRAIN images only. The pilot sets
+were rendered on the same 18 train masks as the real crops, so real vs pilot is a paired comparison.
+
+| Images | n | AP@0.5 | AP@0.75 | Recall small / medium / large |
+|---|---|---|---|---|
+| Real train crops | 18 | **0.171** | 0.065 | 0.09 / 0.21 / 0.35 |
+| Pilot plant-aware (same masks) | 150 | 0.519 | 0.339 | 0.28 / 0.62 / 0.68 |
+| Pilot naive (same masks) | 150 | 0.047 | 0.017 | 0.05 / 0.05 / 0.07 |
+| Mesh plant-aware | 300 | 0.681 | 0.524 | 0.40 / 0.92 / 0.86 |
+| Mesh naive | 300 | 0.343 | 0.255 | 0.19 / 0.48 / 0.21 |
+
+Reading: stock Cellpose finds the plant-aware fakes 3-4× easier than real images, so they are too clean
+to teach the fine-tuned model much it doesn't get from real crops (consistent with every mixing and
+two-stage result). The naive renderer is the opposite (harder than real on the same masks). A concrete
+realism target for the renderer: stock-Cellpose AP on fakes ≈ real (~0.17-0.2), e.g. more noise,
+debris, uneven or outline-like staining and blur, before the next synthetic run.
+
+### niter 500 / 1000 at inference (dino.sh step D, finished 2026-10-24 15:17)
+Model `mesh_real_only` (picked by dino.sh as the best fine-tuned model). Strict team evalkit, AP@0.5 / AP@0.75.
+
+| niter | Team val 3x | ds2 (f2) | ds2 + ds3 | two-pass | Large recall 3x / two-pass |
+|---|---|---|---|---|---|
+| default (200) | 0.442 / 0.222 | 0.430 | 0.452 / 0.207 | 0.445 / 0.231 | 0.84 / 0.92 |
+| 500 | 0.441 / 0.229 | 0.439 | 0.457 / 0.215 | 0.445 / 0.234 | 0.84 / 0.92 |
+| 1000 | 0.440 / 0.230 | 0.440 | **0.459** / 0.216 | 0.444 / 0.234 | 0.84 / 0.92 |
+
+Reading: more dynamics iterations do not raise large-cell recall at 3x or two-pass; they help the ds2 pass
+(large recall at f2 0.67 → 0.74, AP 0.430 → 0.440), so ds2 + ds3 gains +0.007 and AP@0.75 +0.007-0.009.
+Within noise, but free at inference.
+
+### Ensemble check: do the best real-only and two-stage models make different errors? (2026-10-24 15:27)
+User rule from 15:20: choose on VAL 1 + 2 only; callus 6 and 10 are diagnostics. `ensemble_check.py`
+picked A = best real-only and B = best two-stage on VAL 1 + 2 (best mode each) from saved team_eval
+predictions, then counted cells per sample and size bin (`runs_team/ens_*`). Decision rule fixed in the
+script beforehand: score the voting rules only if the oracle bound beats A by >= 0.02 AP@0.5 on VAL 1 + 2.
+Re-scoring A and B reproduced their team_eval numbers exactly.
+
+A = `mesh_real_only_niter1000` ds2 + ds3 (0.4588), B = `ts1_two_stage_s2` two-pass (0.4349).
+VAL 1 + 2, IoU 0.5 (2,321 GT cells):
+
+| Size | GT | Both find | Only A | Only B | Neither | FP A (unique) | FP B (unique) |
+|---|---|---|---|---|---|---|---|
+| all | 2321 | 1089 | 232 | 81 | 919 | 558 (310) | 369 (121) |
+| small | 234 | 33 | 19 | 2 | 180 | 147 (102) | 60 (15) |
+| medium | 1915 | 913 | 207 | 63 | 732 | 377 (186) | 294 (103) |
+| large | 172 | 143 | 6 | 16 | 7 | 34 (22) | 15 (3) |
+
+| VAL 1 + 2 | AP@0.5 | AP@0.75 | Recall S / M / L | Diagnostic 6 + 10: AP@0.5 / AP@0.75 |
+|---|---|---|---|---|
+| A (single model) | 0.4588 | 0.2163 | 0.22 / 0.58 / 0.87 | 0.4807 / 0.2100 |
+| B (single model) | 0.4349 | 0.2273 | 0.15 / 0.51 / 0.92 | 0.4867 / 0.2216 |
+| Union (A + B cells < 50% inside A) | 0.4609 | 0.2150 | 0.22 / 0.60 / 0.92 | 0.4823 / 0.2091 |
+| Consensus (A cells B confirms) | 0.4322 | 0.2277 | 0.14 / 0.49 / 0.84 | 0.4758 / 0.2270 |
+| Oracle bound (A + every only-B cell, no new FP) | 0.4870 | 0.2438 | | 0.5100 / 0.2400 |
+
+Reading: the two models mostly make the same errors. 919 cells are missed by both; B recovers only 81 of
+A's 1,000 misses (8%), mainly medium cells and 16 large cells (the two-pass mode's strength). The oracle
+bound (+0.028) passed the bar, but the union rule realises +0.002 AP@0.5 and -0.001 AP@0.75, within noise,
+for twice the inference; consensus trades AP@0.5 (-0.027) for AP@0.75 (+0.011). Decision: keep the
+strongest single model; no ensemble. Caveats: B differs from A in both training and inference mode, and A
+is the best of ~20 model × mode choices on two samples, so its 0.459 is slightly optimistic. On the
+diagnostic samples B is ahead of A (0.487 vs 0.481), another sign the ranking is within noise.
+
+### Final-model ranking on all 4 VAL samples, seed-averaged (2026-10-24 15:40, `rank_val.py`)
+User (15:40): rank on 1, 2, 6, 10, seed-averaged; don't decide from 1 + 2 alone (this replaces the 15:20
+"select on 1 + 2" rule for the final choice). Strict team evalkit, AP@0.5 mean ± sd over seeds (AP@0.75).
+
+| Family | n | 3x | two-pass | ds2 + ds3 |
+|---|---|---|---|---|
+| old recipe real-only 100 ep, 18 × 1024 px crops, init cpsam (`pilot`/`mesh_real_only`, repeat runs that drew the same patches) | 2 | 0.468 (0.219) | **0.475 ± 0.001** (0.229) | 0.466 (0.205) |
+| same, niter 500 / 1000 (single run) | 1 | 0.470 | **0.477 / 0.476** | 0.469 / 0.472 |
+| cpsam_v2 real-only 100 ep (team crops) | 3 | 0.447 ± 0.006 | 0.455 ± 0.006 | **0.464 ± 0.001** |
+| cpsam real-only 60 ep | 3 | 0.452 ± 0.005 | **0.460 ± 0.006** | 0.452 ± 0.009 |
+| cpsam_v2 real-only 60 ep | 3 | 0.441 ± 0.006 | 0.450 ± 0.005 | **0.455 ± 0.007** |
+| cpsam two-stage (B family) | 3 | 0.441 ± 0.012 | **0.450 ± 0.013** | 0.443 ± 0.003 |
+| cpsam_v2 two-stage | 3 | 0.421 ± 0.013 | 0.430 ± 0.014 | **0.440 ± 0.006** |
+| cpsam_v2 real-only 30 ep | 3 | 0.417 ± 0.011 | 0.427 ± 0.011 | **0.432 ± 0.005** |
+
+Choice: the old 18-crop recipe (`mesh_real_only`) with the team two-pass, default niter (niter 500/1000
+differ by ±0.001). Its best mode differs by group: two-pass on all 4 samples, ds2 + ds3 on 1 + 2 alone.
+Caveat: no independent seeds yet for this recipe; `final.sh` adds them.
+
+### cellprob_threshold × min_size sweep on the chosen model (2026-10-24 15:41, `sweep_masks.py`)
+`mesh_real_only`, team two-pass, VAL 1, 2, 6, 10. Network run once per sample and scale; masks rebuilt from
+the flows per cellprob; min_size applied at native resolution. The default row reproduces team_eval per
+sample to ±0.0004.
+
+| | AP@0.5 range over the grid | Best in range (0-300 px) | Default |
+|---|---|---|---|
+| All 4 VAL | 0.473-0.477 | cellprob -0.5, min_size 300: 0.4769 / AP75 0.2301 | 0.4762 / 0.2304 |
+| VAL 1 + 2 | 0.441-0.448 | cellprob -0.5, min_size 300: 0.4467 | 0.4454 |
+| 6 + 10 | 0.495-0.499 | cellprob -1, min_size 150: 0.4989 | 0.4983 |
+
+Reading: flat. Small-cell TP/FP (all 4) 233/208 at default, 233/204 at the best setting; even min_size
+2,000 px (beyond the range) doesn't help, because the small false positives are the same size as small
+true cells. Cellpose-SAM's cell-probability map is steep, so cellprob barely changes what is kept.
+Keep the defaults; small-cell false positives need a model-side fix.
+
+### What the cells both models miss share (2026-10-24 15:47, `missed_cells.py`, VAL 1 + 2)
+A = `mesh_real_only` niter 1000 ds2 + ds3, B = `ts1_two_stage_s2` two-pass; 919 GT cells missed by both
+at IoU 0.5 (180 small, 732 medium, 7 large). Features per cell at native resolution, intensities scaled to
+each sample's 1st-99th percentile. Contact sheets: `figs/missed_cells/missed_<size>_<k>.png` (target
+yellow, A cyan, B red) and `ref_found_<size>_1.png` (100 random cells both find).
+
+Medium cells (the bulk), median, missed by both vs found by both:
+
+| | Missed by both | Found by both |
+|---|---|---|
+| PolyT wall contrast (band − interior) | **0.020** | 0.054 |
+| DAPI wall contrast | **0.011** | 0.035 |
+| PolyT / DAPI mean inside | 0.37 / 0.23 (brighter) | 0.28 / 0.15 |
+| PolyT texture (cv inside) | 0.13 (flatter) | 0.18 |
+| Eccentricity / solidity | 0.92 / 0.87 (elongated, less convex) | 0.81 / 0.91 |
+| Area (native px²) | 14,100 | 17,300 |
+| Touching neighbours | 6 | 6 |
+
+How A fails on them: no prediction 40% (370), merged into a bigger cell 27% (245), split 16%, partial
+outline 18%. Small missed cells are mostly merged (94 of 180); medium mostly no prediction (330 of 732).
+Visually: missed cells sit in hazy, out-of-focus or bright diffuse regions where the wall is faint or
+absent, often elongated cells in files, sometimes next to saturating hotspots; found cells have crisp,
+continuous bright walls around dark polygonal interiors. A few missed outlines don't follow any visible
+wall (annotator judgement in blurry areas).
+For the renderer: our fakes draw clear walls (stock Cellpose finds them 3-4x easier than real). The hard
+real cases are weak-wall, bright-filled, elongated, packed cells under haze/blur. **Leakage note:** these
+statistics are from VAL cells. Use them only qualitatively (which kinds of cells to render); set the
+renderer's numeric targets from the same features measured on TRAIN crops (callus 9/3/4), as the guard
+requires for calibration.
+
+### FINAL RESULT (`final done` 2026-10-24 18:24; all 15 arm models + pretrain scored)
+Same recipe and scoring as below; 3 seeds per arm; team evalkit; AP@0.5 mean ± sd (AP@0.75).
+
+| Arm (18-crop recipe, init cpsam) | Epochs | All 4 VAL, two-pass | All 4 VAL, 3x | VAL 1 + 2, ds2 + ds3 | VAL 1 + 2, two-pass |
+|---|---|---|---|---|---|
+| real-only | 100 | **0.475 ± 0.003** (0.230) | 0.466 ± 0.004 | 0.446 ± 0.004 | 0.440 ± 0.001 |
+| two-stage: mesh synthetic 100 → real 100 | 200 | **0.475 ± 0.002** (0.229) | 0.468 ± 0.003 | 0.446 ± 0.000 | 0.441 ± 0.002 |
+| real + mesh synthetic 50% | 200 | 0.473 ± 0.001 (0.228) | 0.467 ± 0.001 | 0.457 ± 0.002 | 0.446 ± 0.001 |
+| real-only | 200 | 0.469 ± 0.006 (0.220) | 0.465 ± 0.005 | 0.458 ± 0.005 | 0.445 ± 0.013 |
+| real-only | 300 | 0.464 ± 0.004 (0.212) | 0.456 ± 0.003 | 0.442 ± 0.006 | 0.443 ± 0.007 |
+| mesh pretrain only (no real) | 100 | 0.242 | 0.201 | 0.162 (1 + 2: n/a) | |
+
+Conclusions:
+- **Final model (user's rule: all 4 VAL samples, seed-averaged):** real-only 100 ep and two-stage tie at
+  0.475 (AP@0.75 0.230 vs 0.229). Choose **real-only 100 ep, team two-pass, default cellprob/min_size**
+  (`fr_real_e100_s*`; simplest, half the steps, no synthetic needed). Report the two-stage as equal.
+- **Synthetic data, matched compute (200 ep):** two-stage +0.006 and mixing +0.004 over real-only 200 ep on
+  all 4 samples (≈ 1 sd of real-only 200 ep, 3 seeds each): synthetic data offsets the overfitting of
+  longer real-only training but does not beat the best real-only budget. On VAL 1 + 2 the order differs
+  (real-only 200 ep and mixing best with ds2 + ds3, 0.457-0.458): no arm wins on both groups, so no
+  significant synthetic gain.
+- **Longer real-only training overfits** the 18 crops: 0.475 → 0.469 → 0.464 for 100 → 200 → 300 ep.
+- Pending: real-only 500 ep × 2 seeds when the H100 hold starts (`final_h100.sh`).
+
+### Final runs (started 2026-10-24 15:44, `final.sh`, `final_h100.sh`): partial results at 17:47
+On the chosen 18-crop recipe (`crops_callus_ds3/train`, init cpsam, DAPI + PolyT, 100 patches/epoch, batch 1),
+seeds 0-2 per arm, each its own L40S job (scoring partly moved to A10/A30 at 17:14 to get past the L40S
+limit). Team evalkit (strict), AP@0.5 mean ± sd over seeds (AP@0.75). Training time per 100 ep: 19-26 min
+on an L40S (slower per step than the 512 px team crops: bigger images to augment).
+
+All 4 VAL samples (1, 2, 6, 10), the final-choice group:
+
+| Arm | Seeds scored | 3x | two-pass | ds2 + ds3 |
+|---|---|---|---|---|
+| real-only 100 ep | 3 | 0.466 ± 0.004 | **0.475 ± 0.003** (0.230) | 0.466 ± 0.003 |
+| real + mesh synthetic 50%, 200 ep | 2 of 3 | 0.468 ± 0.001 | **0.473 ± 0.002** (0.228) | 0.468 ± 0.001 |
+| real-only 200 ep | 2 of 3 | 0.462 ± 0.000 | **0.466 ± 0.002** (0.220) | 0.464 ± 0.003 |
+| real-only 300 ep | 3 | 0.456 ± 0.003 | **0.464 ± 0.004** (0.212) | 0.453 ± 0.005 |
+| two-stage: mesh 100 ep → real 100 ep | 0 (training, ~18:10) | | | |
+| mesh pretrain only (100 ep, no real) | 1 | 0.201 | 0.242 | 0.162 |
+
+VAL 1 + 2 only (team val), for comparison with the team's numbers:
+
+| Arm | 3x | two-pass | ds2 + ds3 |
+|---|---|---|---|
+| real-only 100 ep | 0.431 ± 0.002 | 0.440 ± 0.001 | **0.446 ± 0.004** |
+| real + mesh synthetic 50%, 200 ep (2 seeds) | 0.442 ± 0.002 | 0.446 ± 0.002 | **0.458 ± 0.001** |
+| real-only 200 ep (2 seeds) | 0.439 ± 0.006 | 0.439 ± 0.009 | **0.456 ± 0.005** |
+| real-only 300 ep | 0.440 ± 0.004 | **0.443 ± 0.007** | 0.442 ± 0.006 |
+
+Reading so far (to be redone when all seeds are in):
+- Seeds now exist for the chosen recipe: real-only 100 ep two-pass 0.475 ± 0.003 on all 4 VAL samples,
+  matching the old unseeded run (0.475). This is the best arm on the final-choice group.
+- Longer real-only training hurts on all 4 samples: 100 → 200 → 300 ep = 0.475 → 0.466 → 0.464 (two-pass):
+  the model overfits the 18 real crops. So the 500-epoch H100 runs are unlikely to help (the user chose to
+  keep the H100 hold anyway).
+- At the same 200 ep, adding synthetic is +0.007 over real-only (0.473 vs 0.466, all 4 samples; 2 vs 2 seeds),
+  plausibly as a regulariser against overfitting, but it does not beat real-only at 100 ep.
+- The ranking flips between groups: on VAL 1 + 2 with ds2 + ds3, synthetic 200 ep (0.458) and real-only
+  200 ep (0.456) are above real-only 100 ep (0.446). Differences between the top arms are ~0.01, near the
+  noise; the final choice follows the user's rule (all 4 samples, seed-averaged).
+
+**Update 18:12** (all 4 VAL samples, two-pass AP@0.5): real-only 200 ep s1 0.476 → real-only 200 ep
+0.464 / 0.476 / 0.467 = **0.469** (3 seeds); two-stage (mesh 100 → real 100) s0 0.475, s1 0.478 =
+**0.477** (2 of 3). At the matched 200-epoch budget: two-stage 0.477 ≥ real + synthetic 0.473 ≥ real-only
+0.469; real-only 100 ep 0.475 is level with the two-stage. So on this recipe synthetic data helps relative to
+spending the same steps on real data only, but not relative to stopping real-only training at 100 ep; all
+gaps are ≤ ~1-2 sd.
+Still to come: synthetic 200 ep s0 and two-stage s2 (scoring queued, moved to A10 at 18:13),
+then `final done` with `runs_team/final_rank_*.md`; real-only 500 ep × 2 seeds when the H100 hold starts
+(no start estimate at 17:47; it is first in line for gpu17's H100s).
+
+### Sprint: make synthetic data useful (started 2026-10-24 18:45; user brief "Final Research Sprint")
+Goal: show (if the evidence supports it) that synthetic images reduce the need for labelled real specimens.
+Results table + plot are rebuilt by `sprint_report.py` (`runs_team/sprint_report.md`,
+`figs/sprint/annotation_efficiency.png`); local review copy in `review/`.
+
+**Phase 1 audit (no change to the baseline):**
+| Question | Answer |
+|---|---|
+| Real data / meshes | 18 crops of 1024 px at 3x: callus 9 (7 crops), 4 (7), 3 (4). Old synthetic: mesh slices of 20 im tips, sam 1-2, root (callus.ply held back, leaf never) |
+| Normalisation | Cellpose normalises each whole image once, per channel, 1st-99th percentile (`normalize_default`), before patching; absolute intensities do not matter, relative structure does |
+| Patch selection | per epoch `np.random.seed(epoch [+ 1000 x seed])`, then `nimg_per_epoch` (100) images drawn with `train_probs`; each a random 256 px crop after a random 0.75-1.25 scale + rotation/flip (`rescale=False`, `scale_range 0.5`). A synthetic canvas counts as much as a real 1024 px crop |
+| Synthetic % -> updates | `--synth-share s` = share of the per-image draw probability; batch 1, so share of optimizer steps. Realised share is recomputable exactly (real crops come first in the list): 25% planned = 23.9% realised for seed 0 |
+| Masks dropped | none: `train.py` uses `min_train_masks=1` and skips (and reports) images with fewer masks before computing shares |
+| Scale / geometry | real median whole-cell diameter 36.6 px at 3x; old mesh slices sized to the 10th-50th percentile (21-37 px), so smaller and denser (737 vs 263 cells/Mpx) and rounder (ecc 0.73 vs 0.88) |
+| Boundary convention | real hand-drawn masks touch their neighbours (97% of outline pixels have another cell within 1 px); old mesh slices 73%, v5 warped/mesh mix 81% |
+| Wall profile (new) | real brightness is flat for ~4 px inside the outline, then falls slowly; old v4 draws a thin sharp wall line (falls within 5 px) |
+
+**Phase 2 renderer v5 (`render_cal.py`, measured by `realism_stats.py`):** per image a real calibration crop is
+the reference (blur, noise, illumination, background, raw range); per cell the joint appearance vector (interior,
+wall ridge, texture cv, broken-wall fraction, both stains) is copied from a size-matched real cell of that crop,
+then spatially ordered by a smooth field (regional brightness, not cell-by-cell); broad measured wall profile;
+wall gain solved so the image's median ridge equals the reference's; noise topped up to the reference's.
+Geometry: half warped real masks (rotation, anisotropic scale, shear, elastic), half mesh slices; labels
+warped with nearest neighbour (exact). Iterations v5.0-v5.4 fixed patchwork, speckle, black outlines (previews
+`figs/sprint/paired_real_v4_v5.png`). TRAIN-only statistics, distance to real (W1 / IQR, mean over features;
+24 images): per cell v5 0.42 vs old v4 1.40; per image v5 0.70 vs v4 3.74. Hazy reference crops give
+low-structure fakes (as the real hazy crops are).
+
+**Design (fixed before results):** every arm init cpsam, DAPI + PolyT, 100 ep x 100 patches = 10,000 steps,
+synthetic patches replace real ones; team evalkit on VAL 1,2,6,10 (3x + two-pass) + lenient evaluate.py.
+- Phase 3 (3 specimens): A real-only (= fr_real_e100_s0-2), B 10% v5, C 25% v5 (3 seeds), D 25% old v4, H 25%
+  hard-case v5; best of B/C/D/H at seed 0 gets 3 seeds.
+- Phase 4: 6 subsets of 1-2 specimens (`crops_sub/<c9|c3|c4|c93|c94|c34>`) x {real-only, +25% v5 calibrated
+  and mesh-sliced on THE SAME specimens only (`synth/cal_<subset>`)} x 3 seeds.
+- Phase 5: LOSO failures on TRAIN (2-specimen model predicts the third) -> failure-weighted appearance draw,
+  same masks/seed/count as `cal_c934` (`synth/tgt_c934`), 25%, 3 seeds; compared with C.
+
+**Realism, full sets (TRAIN only):** stock cpsam_v2 (fixed reference) on each set's own masks, lenient kit:
+real train crops 0.171 AP@0.5, old v4 mesh 0.681, old v4 on real masks 0.519, **new v5 0.422**, v5 hard 0.440
+(matched IoU real 0.73, v5 0.87): v5 is harder than v4 but still ~2.5x easier than real; the gap is medium-cell
+recall (0.53 vs 0.21) and outline accuracy. Distribution distance to real (150 images, `runs_realism/c934_summary.md`):
+per image old v4 3.89, v5 0.70; per cell 1.47 vs 0.92. Visually v5 is closer but still recognisably synthetic
+(flat cell patches). The hard-case weighting did not make the set harder for stock Cellpose.
+
+**SPRINT RESULT (22:40; 3 paired seeds everywhere except D/H/T; full tables `review/RESULTS_ALL.md`):**
+- 10% v5 on all 3 specimens: seeds +0.010 / -0.006 / -0.009 -> 0.473 ± 0.008 vs 0.475 ± 0.003, paired
+  -0.002 ± 0.010 (1/3 up). The seed-0 0.482 was one favourable run. 25% v5: -0.004 ± 0.003 (0/3 up).
+  Hard-case 25% -0.009 (s0), failure-targeted 25% -0.015 (s2; s0-1 running), old v4 25% +0.000 (s0).
+- Annotation efficiency (25% v5 from the same specimens): 1 specimen 0.437 -> 0.439, 2 specimens 0.466 -> 0.467,
+  3 specimens 0.475 -> 0.471. One specimen + synthetic stays below two real specimens. Only callus 3 (4 crops)
+  gains reliably: 0.402 -> 0.418, +0.016 ± 0.007, 3/3 seeds (small recall 0.14 -> 0.18; lenient 0.398 -> 0.426);
+  callus 4 loses (-0.009 ± 0.005, 0/3), callus 9 flat.
+- Per seed, 10% arm (real-only / +10% / Δ): s0 0.472 / 0.482 / +0.010 (mostly VAL callus 1, +0.032);
+  s1 0.474 / 0.469 / -0.006; s2 0.478 / 0.469 / -0.009; AP@0.75 0.230 vs 0.230. 25% arm: -0.003 / -0.001 / -0.008.
+- One-specimen pairs (real -> +25% v5, 3 seeds each): callus 3 0.402 -> 0.418 (+0.016 ± 0.007, 3/3 up; small
+  recall 0.14 -> 0.18; VAL callus 10 0.375 -> 0.410), callus 9 0.447 -> 0.447, callus 4 0.462 -> 0.453 (-0.009, 0/3).
+  Two-specimen pairs: 9+3 0.466 -> 0.468, 9+4 0.461 -> 0.460, 3+4 0.472 -> 0.471.
+- Hold incident: 7 arms in the H100 hold ran CPU-starved (1 CPU each) for 75 min and were resubmitted elsewhere;
+  hold steps now get 4 CPUs (HANDOFF 21:15). Second H100 hold 1539999 cannot start before Tue 27 Oct (`gpu` QOS
+  pool full); 6 h jobs are not allowed on `gpu_partners` for our account (short_gpu = 2 h).
+- Decision: keep the real-only 0.475 model. Claim for judges: calibrated synthetic images are measurably more
+  realistic and help when labelled data is very scarce (one small specimen), but do not replace labelled specimens.
+- LOSO failures on TRAIN (2-specimen model on the third): small cells 78% not found (half merged), medium 42%;
+  missed medium cells are smaller, more elongated, flatter-walled (`runs_realism/loso_summary.md`).
+
+**Results at 20:20 (two-pass AP@0.5 all 4 VAL, official; `runs_team/sprint_report.md`):**
+| Arm | Result | Paired vs real-only |
+|---|---|---|
+| B 10% v5, 3 specimens, s0 | 0.482 (AP@0.75 0.231; VAL 1+2 0.458) | +0.010 (1 seed; seeds 1-2 queued by the fixed rule) |
+| C 25% v5, 3 specimens, s0 / s2 | 0.469 / 0.471 | -0.003 / -0.007 |
+| D 25% old v4, s0 | 0.472 | +0.000 |
+| callus 3 only: real 0.399 (2 seeds) vs +25% v5 0.416 (1 seed) | small recall 0.14 -> 0.19 | +0.017 (pending seeds) |
+| callus 9 only: real 0.447 (3) vs +v5 0.448 (2) | | +0.003 ± 0.010 |
+| callus 4 only: real 0.463 (2) vs +v5 0.446 (1) | worse on VAL callus 1 | -0.017 (pending seeds) |
+Both kits, old candidates (official two-pass / lenient): two-stage 0.475 / 0.480, mix 50% 200 ep 0.473 / 0.475,
+real-only 200 ep 0.469 / 0.464.
+
+**Early results (19:33, single seeds, two-pass AP@0.5 all 4 VAL):** real-only 1 specimen: callus 9 0.452,
+callus 4 0.460, callus 3 0.395 (4 crops); 2 specimens 0.461-0.474; 3 specimens 0.475. D (old v4 25%) s0 0.472
+= its control A s0 0.472.
+
 ## 8. Synthetic renderer (`render.py`)
 
 Mask → (DAPI, PolyT) uint16, make_crops format, `synth_manifest.json` listing every real sample read.
@@ -354,11 +763,23 @@ Previews: `figs/mesh_plant_preview.png`, `figs/mesh_naive_preview.png`.
 | Slices placed on a fixed 1024² canvas | Images mostly background | Canvas fitted to the section |
 | tmux sessions live on one login node; `ssh hazel` may land on another | One launch failed silently | Check `hostname` before attaching; sessions listed in section 11 |
 | Training logs are buffered | No epoch progress visible while training | Check GPU use with `srun --overlap nvidia-smi`; logs fill at the end |
+| Our `evaluate.py` ignores predictions outside the annotation | Numbers more lenient than the team's | All new scoring with the team evalkit (`team_eval.py`) |
+| Cellpose reseeds numpy every epoch | Unseeded "repeat" runs drew the same patches; noise underestimated | `train.py --seed` with the team's offset |
+| cpdino: `cellpose/vit.py` hides a failed `import dinov3` | Import test passed, model build fails (`NameError: dinov3_vitl16`); cpdino sweep produced nothing | Not fixed yet: install dinov3 into an overlay (HANDOFF.md section 3) |
+| RTX 6000 Pro nodes had no free CPUs | GPU jobs asking for 8 CPUs never started | Moved to L40S with 4 CPUs |
 
 ## 10. Open questions and next steps
 - [x] Pilot result: no overall change; plant-aware helps small cells slightly (section 7).
+- [x] Rescore everything with the team evalkit (step 1, section 7).
+- [x] Two-stage (mesh pretrain → real) vs real-only, 3 seeds each, from cpsam_v2 and cpsam: no gain (section 7).
+- [x] Real-only 30 / 60 / 100 epochs, 3 seeds: 30 → 60 helps, 60 → 100 within noise.
+- [x] Realism check: stock Cellpose finds plant-aware fakes far easier than real.
+- [ ] Make the renderer harder until stock-Cellpose AP on fakes ≈ real, then redo the mixing / two-stage run.
+- [ ] cpdino sweep + conditional fine-tune: blocked on dinov3.
+- [x] niter 500 / 1000 on the best fine-tuned model: +0.007 via the ds2 pass, within noise.
+- [x] Ensemble of best real-only + best two-stage: mostly shared errors, no gain; keep one model.
+- [ ] ds2 + ds3 on the team's own two-stage checkpoint (needs a copy on Hazel).
 - [ ] Scaling curve: 1, 2, 3 real samples with and without synthetic (playbook arm 7).
-- [ ] Synthetic pretrain, then real fine-tune (playbook arm 4).
 - [ ] Mixing ratios 1:1, 3:1, 10:1 on VAL.
 - [x] Mesh-slice masks from im, sam, root (callus.ply held back: specimen unknown; leaf never).
 - [x] Multi-scale merge for small cells: ds2 + ds3 helps; k/cover barely matter (k 2, cover 0.8 chosen on VAL).
@@ -381,7 +802,9 @@ Previews: `figs/mesh_plant_preview.png`, `figs/mesh_naive_preview.png`.
 | Split v1 (frozen record) | `code/ncpsi_eval/` |
 | Logs | `runs/ncpsi_v2/` (`pipeline.log`, `pilot.log`, `multiscale.log`, `mesh.log`, `ms_mesh.log`, `train_*.log`) |
 | GPU hold | `runs/hold/CURRENT` (job id); run inside it: `srun --jobid=<id> --overlap bash jobs/in_hold.sh python ...` |
-| tmux | `psi-v2` on login02; `psi-ms`, `psi-mesh` on login01 (`ssh login0N`, then `tmux attach -t <name>`) |
+| tmux | `psi-best`, `psi-dino`, `psi-hold` on login01 (current); older `psi-v2` on login02, `psi-ms`, `psi-mesh` on login01 |
+| Team-evalkit scores, one folder per model | `code/ncpsi_v2/runs_team/<tag>/` (`summary.json`, `rows.jsonl`, `preds/`) |
+| Team crops, mesh pretraining set | `code/ncpsi_v2/crops_team_ds3/`, `synth/mesh_pre_ds3/` |
 
 ### Scripts (all in `code/ncpsi_v2/`)
 | Script | What it does |
@@ -391,4 +814,10 @@ Previews: `figs/mesh_plant_preview.png`, `figs/mesh_naive_preview.png`.
 | `multiscale.sh` | real-only model on ds2/ds1 crops, merge sweep onto ds3; synthetic-only run |
 | `mesh.sh` | slice meshes, render plant/naive, 3-way comparison |
 | `ms_mesh.sh` | ds2 + ds3 merged inference for the mesh-run models |
+| `best.sh` | team-evalkit rescoring; team crops; real-only vs two-stage (cpsam_v2), 3 seeds each |
+| `dino.sh` | cpdino sweep (blocked); cpsam v1 real-only vs two-stage, 3 seeds; niter 500/1000 |
+| `best2.sh`, `ts_hold.sh` | took over from `best.sh` after step 2a; two-stage seeds in the L40S hold; 30/100-epoch seeds |
+| `realism.sh` | stock cpsam_v2 on real train crops vs synthetic sets (`realism.csv`) |
+| `ensemble_check.py` | cell-level complementarity of two models + union / consensus voting (`runs_team/ens_*`) |
+| `team_eval.py`, `evalkit.py` | strict team scoring (evalkit copied unchanged from the `harsha` branch) |
 | `render.py`, `mesh_slice.py`, `multiscale.py`, `plot_synth.py`, `mask_provenance.py` | new tools (README) |

@@ -10,7 +10,9 @@ Only `run_cellpose.py` and `train.py` need Cellpose/GPU; the rest is numpy/scipy
 | `data_io.py` | Sample finder + region reader; strip-compressed TIFFs too big to load (leaf masks: 30 MB on disk, 16-19 GB decoded) are read one row band at a time |
 | `run_cellpose.py` | Predictions for any model/setting (diameter, channels, extra coarse passes, tile-norm, max-size-fraction); `config.json` records model file, Cellpose/torch versions, GPU |
 | `multiscale.py` | Merge a finer-scale prediction (ds2: small cells) onto a coarser one (ds3) of the same crops |
-| `evaluate.py` | AP/F1 @0.5/0.75/0.9, **size-binned AP + recall**, split/merge counts; appends to `results.csv` |
+| `team_eval.py` | **Headline scoring.** Any model on whole val samples with the team evalkit (strict, native resolution); 3x, team two-pass (3x + 6x) and ds2 + ds3 in one run; `--bsize`, `--niter`; refuses TEST without `--final` |
+| `evalkit.py` | The team's evalkit, copied unchanged from the `harsha` branch (paths via `PSI_CALLUS_ROOT`, `PSI_EVAL_CACHE`) |
+| `evaluate.py` | Crop-level diagnostics: AP/F1 @0.5/0.75/0.9, size-binned AP + recall, split/merge counts; appends to `results.csv`. Lenient: ignores predictions outside the annotation |
 | `compare.py` | Paired A vs B by sample, bootstrap 95% CI, wins/losses, per size bin |
 | `train.py` | Fine-tune cpsam on real and/or synthetic folders; `train_probs` = equal weight per real sample, `--synth-share` for the synthetic part; fixed step budget (`--nimg-per-epoch`, default 100); `min_train_masks=1` |
 | `merge.py` | Our two-pass merge rule (native pass + downscaled pass); tune `k`/`cover` on VAL |
@@ -21,8 +23,25 @@ Only `run_cellpose.py` and `train.py` need Cellpose/GPU; the rest is numpy/scipy
 | `guard.py` | **Leakage guardrails** used by every script (see below) |
 | `hazel_job.sh` | Generic Slurm wrapper: `sbatch --gres=gpu:<type>:1 hazel_job.sh python <script> ...` (packed env, ~3 s imports) |
 | `smoke.sh` | 2-epoch `train.py` + `run_cellpose.py` check on 3 VAL crops |
+| `ensemble_check.py` | Two models on saved `team_eval.py` predictions: which GT cells each uniquely finds, shared vs unique false positives (per sample, size bin, IoU 0.5/0.75), oracle bound, then fixed union / consensus voting if the bound clears +0.02 on VAL 1 + 2. `--select` picks best real-only vs best two-stage on VAL 1 + 2 |
 
-Results and the reasoning behind every run: `EXPERIMENT_LOG.md`.
+Pipelines (run in tmux on Hazel): `pipeline_v2.sh`, `pilot.sh`, `multiscale.sh`, `mesh.sh`, `ms_mesh.sh`,
+`best.sh` (team recipe + team evalkit, two-stage vs real-only), `dino.sh` (cpdino, cpsam v1, niter),
+`best2.sh` (took over from `best.sh` after its step 2a: scores each model as its job ends, adds 30/100-epoch
+seeds), `ts_hold.sh` (two-stage seeds inside a held GPU), `realism.sh` (stock Cellpose on real vs synthetic).
+`train.py --save-every N` keeps a checkpoint every N epochs.
+Final round: `final.sh` (5 arms × 3 seeds on the 18-crop recipe), `final_h100.sh` (500 ep in the H100 hold),
+`rank_val.py` (seed-averaged ranking on VAL), `sweep_masks.py` (cellprob × native min_size from saved flows),
+`missed_cells.py` (features + contact sheets of GT cells two models both miss; VAL only).
+Results and the reasoning behind every run: `EXPERIMENT_LOG.md`. Live state: `HANDOFF.md`.
+
+### Team scoring
+```bash
+export PSI_CALLUS_ROOT=<data>/callus PSI_EVAL_CACHE=<kit>/cache_evalkit
+python team_eval.py --model models/models/<name> --channels dapi+polyt --samples 1,2,6,10 --factors 2,3,6 --tag <name>
+python team_eval.py --model cpsam_v2 --channels polyt --samples 1,2 --factors 3 --tag stock_polyt   # team stock: 0.150
+```
+`--channels` is the stain order the model was trained on (our crops: `dapi+polyt`; team models: `polyt+dapi`).
 
 ## Order of operations
 ```bash

@@ -55,15 +55,21 @@ def load(folders, ch, min_masks=0):
     return X, Y, groups
 
 
-def train_probs(groups, synth_share):
-    """Equal weight per real sample and per synthetic folder; synth_share of the mass to synthetic."""
+def train_probs(groups, synth_share, aux_share=0.0):
+    """Equal weight per real sample and per synthetic folder; synth_share of the mass to synthetic.
+    aux_share (only with --aux): share of the mass to auxiliary REAL folders (other tissues), equal per folder;
+    the primary real samples keep 1 - synth_share - aux_share. Without --aux this is the original behaviour."""
     groups = np.array(groups)
-    is_synth = np.char.startswith(groups, "synth:")
-    has_synth, has_real = bool(is_synth.any()), bool((~is_synth).any())
-    share = {True: synth_share if has_real else 1.0, False: 1 - synth_share if has_synth else 1.0}
+    kind = np.where(np.char.startswith(groups, "synth:"), "synth", np.where(np.char.startswith(groups, "aux:"), "aux", "real"))
+    present = {k: bool((kind == k).any()) for k in ("synth", "aux", "real")}
+    share = {"synth": synth_share if present["synth"] else 0.0, "aux": aux_share if present["aux"] else 0.0}
+    share["real"] = 1.0 - share["synth"] - share["aux"]
+    if not present["real"]:   # no primary real data: split everything over what is there
+        tot = share["synth"] + share["aux"]
+        share = {k: (v / tot if tot else 0.0) for k, v in share.items()}
     count = Counter(groups)
-    n_groups = {kind: len({g for g in count if g.startswith("synth:") == kind}) for kind in (True, False)}
-    p = np.array([share[s] / n_groups[s] / count[g] for g, s in zip(groups, is_synth)], np.float64)
+    n_groups = {k: len({g for g, kk in zip(groups, kind) if kk == k}) for k in ("synth", "aux", "real")}
+    p = np.array([share[k] / n_groups[k] / count[g] for g, k in zip(groups, kind)], np.float64)
     return p / p.sum(), {g: round(float(p[groups == g].sum() / p.sum()), 4) for g in sorted(count)}
 
 
@@ -80,9 +86,15 @@ def main():
     ap.add_argument("--wd", type=float, default=0.1)
     ap.add_argument("--batch-size", type=int, default=1)
     ap.add_argument("--min-train-masks", type=int, default=1)
+    ap.add_argument("--bsize", type=int, default=None, help="training tile size; cpdino only (cpsam is fixed at 256)")
     ap.add_argument("--nimg-per-epoch", type=int, default=100,
                     help="random 256-px patches per epoch, drawn with train_probs; keep fixed across "
                          "compared runs so they get the same number of optimizer steps")
+    ap.add_argument("--seed", type=int, default=0,
+                    help="replicate seed. Cellpose reseeds numpy with the epoch number every epoch, so without "
+                         "an offset every run draws the same patches (team fix, harsha train_arms.py)")
+    ap.add_argument("--save-every", type=int, default=None,
+                    help="also keep a checkpoint every N epochs (<name>_epoch_XXXX) in case the job is preempted")
     ap.add_argument("--save-dir", default="models")
     ap.add_argument("--name", required=True)
     ap.add_argument("--split", default=None, help="path to split.json (default: search upwards)")
@@ -99,7 +111,13 @@ def main():
         print("[guard]", note)
     print("[guard] training sources clean: no val/test samples, no near-copies of held-out crops")
 
+    import torch
     from cellpose import models, train
+
+    torch.manual_seed(a.seed)
+    if a.seed:   # seed 0 stays bit-comparable with earlier runs
+        _np_seed = np.random.seed
+        np.random.seed = lambda s=None: _np_seed(None if s is None else s + 1000 * a.seed)
 
     ch = [int(c) for c in a.channels.split(",")]
     Xtr, Ytr, groups = load(a.train, ch, a.min_train_masks)
@@ -112,13 +130,17 @@ def main():
         raise SystemExit(f"--nimg-per-epoch equals the number of training crops ({len(Xtr)}), so Cellpose "
                          f"would ignore train_probs. Pick another value (and use it for every compared run).")
 
-    model = models.CellposeModel(gpu=True, pretrained_model=a.init)
+    model = models.CellposeModel(gpu=True, pretrained_model=a.init, use_bfloat16=False)   # fp32, as the team
     kw = dict(train_data=Xtr, train_labels=Ytr, test_data=Xva, test_labels=Yva, train_probs=probs,
               learning_rate=a.lr, weight_decay=a.wd, n_epochs=a.epochs, batch_size=a.batch_size,
               min_train_masks=a.min_train_masks, model_name=a.name, save_path=a.save_dir,
               nimg_per_epoch=a.nimg_per_epoch)
     if len(ch) > 1:
         kw["channel_axis"] = 0
+    if a.bsize:
+        kw["bsize"] = a.bsize
+    if a.save_every:
+        kw.update(save_every=a.save_every, save_each=True)
     accepted = inspect.signature(train.train_seg).parameters
     dropped = [k for k in kw if k not in accepted]
     if dropped:

@@ -2,7 +2,8 @@
 
 Goal: show that synthetic DAPI/PolyT training images (rendered from 3D-mesh slices) improve
 Cellpose-SAM segmentation of REAL plant images. Judged on real-data segmentation metrics.
-Read `EXPERIMENT_LOG.md` first: what was tried, why, and every number so far.
+Read `HANDOFF.md` first (live state, running jobs, open requests, how to operate), then
+`EXPERIMENT_LOG.md` (what was tried, why, and every number so far).
 
 ## Environment
 - Runs on NC State Hazel (Slurm), project folder `/gpfs_common/share01/nwiai/psi_hackathon`; work in
@@ -33,6 +34,15 @@ Read `EXPERIMENT_LOG.md` first: what was tried, why, and every number so far.
 - Compare training runs only at the same step budget (epochs × nimg_per_epoch / batch size).
 
 ## Workflow
+**Headline metric = the team evalkit** (`team_eval.py`, strict: whole samples, native resolution,
+every prediction counts). Report team val (callus 1 + 2) and our val (1, 2, 6, 10), at 3x, the team
+two-pass (3x + 6x) and ds2 + ds3.
+**Final model choice: rank on all 4 VAL samples (1, 2, 6, 10), seed-averaged; never from 1 + 2 alone**
+(user, 2026-10-24 15:40; replaces the 15:20 "1 + 2 only" rule). Always report 1 + 2 and 6 + 10 too.
+`evaluate.py` is lenient (ignores predictions outside the annotation); use it only for crop-level diagnostics.
+Team recipe for new training: `make_crops.py --size 1536 --downsample 3 --min-coverage 0.2` (512 px
+crops), `train.py --init cpsam_v2 --nimg-per-epoch 100 --seed N`, 30 epochs per stage; compare runs
+at equal steps over ≥ 3 seeds.
 inventory.py -> split.json (by SAMPLE) -> make_crops.py -> run_cellpose.py (baseline sweep on val)
 -> evaluate.py -> train.py -> run_cellpose.py -> evaluate.py -> compare.py
 - Synthetic: mesh_slice.py (sized to real TRAIN cells) -> render.py (+ `--naive` ablation) ->
@@ -44,7 +54,11 @@ inventory.py -> split.json (by SAMPLE) -> make_crops.py -> run_cellpose.py (base
 - Watch the Cellpose defaults that hurt giant cells: `min_train_masks` (train) and `max_size_fraction` (eval).
 - Record each experiment in `EXPERIMENT_LOG.md` (why, what, result) and copy it to Hazel.
 
+- cpdino needs the `dinov3` package, which is not installed (`cellpose/vit.py` hides the import
+  error); ask before installing it (HANDOFF.md section 3). bsize can only change for cpdino.
+
 ## Next things to try
-Synthetic data where real data is scarce: train on 1 real sample with and without synthetic (scaling
-curve), and synthetic pretraining followed by a real fine-tune. A model trained at ds2 for the
-small-cell pass. See `EXPERIMENT_LOG.md`, section 10.
+See `HANDOFF.md` section 4 and `EXPERIMENT_LOG.md` section 10. Done 2026-10-24: two-stage vs real-only
+(no gain), 30/60/100 epochs, niter, realism check, ensemble check (keep one model). Open: cpdino (needs
+the user's go-ahead), renderer realism beyond stock-Cellpose AP, a 1-sample scaling curve, a model
+trained at ds2, larger crops for the seeded recipe.
