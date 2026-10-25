@@ -50,7 +50,18 @@ These numbers are only comparable if all four of the following match:
 - **Held-out images.** Whether the fine-tuned score is on images (or other crops of the same images) seen in training.
 
 The fair comparison is relative gain, or both teams' predictions scored with the same `evalkit`. Our stock → final is
-0.150 → 0.487 (**x3.2**); theirs, as quoted, is 0.58 → 0.84 (x1.45).
+0.150 → 0.487 (**x3.2**, 40% of the remaining error removed); theirs, as quoted (AP@50), is 0.58 → 0.84 (x1.45, 62%).
+Stock Cellpose is the same model for both teams. It scores 0.58 on their task and 0.150 on ours, so their task is about
+4x easier for Cellpose before any training.
+
+Protocol sensitivity: the same adit_v3 predictions, always TP / (TP + FP + FN) at IoU 0.5 (`team_arms/scripts/protocol_check.py`):
+| protocol | AP@0.5 |
+|---|---|
+| whole samples, native resolution, all cells (ours) | **0.487** |
+| masks downsampled 3x | 0.484 |
+| small cells (< 5,000 px^2) ignored | 0.526 |
+| mean over 512 px tiles (3x) with >= 10 cells | 0.511 |
+| easiest 25% of those tiles only | 0.727 |
 
 ## Training (adit_v3)
 - **Loss:** the standard Cellpose loss.
