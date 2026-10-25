@@ -4,7 +4,7 @@ Living log of what we tried, why, what happened, and the numbers. Newest status 
 story in order. All scores are on **VAL** unless a row says otherwise; **TEST has never been touched**
 (`logs/test_access.log` does not exist).
 
-Last updated: 2026-10-24 22:50 EDT. Next session: read `HANDOFF.md` first.
+Last updated: 2026-10-25 02:40 EDT. Next session: read `HANDOFF.md` first.
 
 ## 1. Status at a glance
 
@@ -672,6 +672,25 @@ recall (0.53 vs 0.21) and outline accuracy. Distribution distance to real (150 i
 per image old v4 3.89, v5 0.70; per cell 1.47 vs 0.92. Visually v5 is closer but still recognisably synthetic
 (flat cell patches). The hard-case weighting did not make the set harder for stock Cellpose.
 
+**INFERENCE ENGINEERING + LAST ARMS (2026-10-25 02:40; `review/RESULTS_ALL.md`, `runs_team/sprint_ms_report.md`):**
+Adit's multiscale/TTA/CLAHE pipeline ported to our 2-channel cpsam checkpoints (`infer_ms.py`, no retraining, team
+two-pass reproduced to ±0.001). VAL 1 + 2: `fr_real_e100_s2` 0.441 -> 0.469 (multiscale) / 0.467 (+TTA+CLAHE);
+`fr_real_e200_s1` 0.458 -> 0.472 (multiscale) / 0.483 (+TTA) / 0.482 (+TTA+CLAHE). All 4 VAL: 0.477 -> 0.493 and
+0.476 -> 0.494. Gain = medium-cell recall (+0.05) at slightly lower precision; small-cell recall ~unchanged; single
+checkpoint per row (the e200 seed was best of 3 on VAL 1 + 2: optimistic). This is inference engineering, not a
+synthetic gain. IM + SAM 25%, 3 seeds: VAL 1 + 2 +0.002 ± 0.011, all 4 VAL -0.003: not replicated. Sprint arms with
+ds2+ds3 on VAL 1 + 2: 10% +0.003, 25% +0.002, targeted -0.001 (within noise). Team comparison is on VAL 1 + 2 only
+(Adit trained on callus 6, 10). Next (user-approved plan, HANDOFF "QUEUED FOR LATER"): new inference techniques.
+
+**TEAM PROTOCOL VIEW (2026-10-25 00:10; strict team evalkit on VAL callus 1 + 2 only; `review/RESULTS_ALL.md`
+top section, `runs_team/sprint_report_team_val_1_2.md`):** the user's team flagged that the headline numbers average
+callus 1, 2, 6, 10. On 1 + 2 only: real-only 100 ep 0.440 two-pass / 0.446 ds2+ds3; best family real-only 200 ep
+ds2+ds3 0.458 ± 0.005, tied with real + 50% mesh synthetic 200 ep 0.457 ± 0.002. Sprint: 10% +0.002 ± 0.014, 25%
+-0.001, failure-targeted -0.004, hard -0.017; one specimen + synthetic -0.006 (callus 3 0.419 -> 0.419: its 4-sample
+gain came from VAL callus 10); extra real tissue IM +0.000, SAM -0.005 (seed 0). No synthetic or extra-tissue gain on
+the team's val. Sprint models rescored at ds2+ds3 on 1 + 2 by `rescore_t12.sh` (tags `<name>_t12`).
+Extra-tissue seed 0 on all 4 VAL: IM 0.473 (+0.001), SAM 0.471 (-0.001); below the +0.005 bar, no more seeds.
+
 **SPRINT RESULT (22:40; 3 paired seeds everywhere except D/H/T; full tables `review/RESULTS_ALL.md`):**
 - 10% v5 on all 3 specimens: seeds +0.010 / -0.006 / -0.009 -> 0.473 ± 0.008 vs 0.475 ± 0.003, paired
   -0.002 ± 0.010 (1/3 up). The seed-0 0.482 was one favourable run. 25% v5: -0.004 ± 0.003 (0/3 up).
@@ -708,6 +727,33 @@ real-only 200 ep 0.469 / 0.464.
 **Early results (19:33, single seeds, two-pass AP@0.5 all 4 VAL):** real-only 1 specimen: callus 9 0.452,
 callus 4 0.460, callus 3 0.395 (4 crops); 2 specimens 0.461-0.474; 3 specimens 0.475. D (old v4 25%) s0 0.472
 = its control A s0 0.472.
+
+### Extra REAL tissue: does adding IM / SAM / nodule crops help callus? (started 2026-10-24 23:20)
+This is extra REAL data, not synthetic: a gain here would not show that synthetic generation helps.
+
+**Audit (`tissue_audit.py` -> `runs_tissue/audit.json`; TRAIN samples only, leaf and TEST never read):**
+| Tissue | Usable | Stains | Masks (label-order score) | Labelled coverage | Native cell diam -> at training scale | Crops (>= 20% labelled) |
+|---|---|---|---|---|---|---|
+| IM | 13 (im_14: no 2048 px crop; im_15 no mask, not in split) | DAPI + cellwall | automatic (0.97-1.00) | 14-64% | im_1-6 ~47 px -> 23 px; im_7-14 ~75 px -> 37 px (ds 2) | 105 (2048 px native, ds 2) |
+| SAM | 2 (sam_3-7 unlabelled, not in split) | cellwall | likely manual (0.47, 0.60) | 82-90% | 89 px -> 44 px (ds 2) | 24 |
+| nodule | 3 | one combined DAPI-cellwall stain | automatic (1.00) | 4-9% | 20-26 px (p90 ~70-76), ds 1 | 36 (then excluded) |
+| root | 5 | cellwall z-stacks (3D) | 3D label stacks | 20-36% (middle plane) | 31-36 px | not used (3D; images are stacks) |
+| leaf | TEST organ | - | - | - | - | excluded |
+
+**Channel harmonisation into the [DAPI, PolyT] slots (recorded in `crops_tissue/<organ>/harmonisation.txt`):**
+IM [dapi, cellwall]; SAM [cellwall, cellwall]; nodule [dapi_cellwall, dapi_cellwall]. Cellpose normalises each
+channel per image (1-99th percentile), so raw intensity ranges (IM cellwall 1-80 vs SAM 86-44,358) do not matter.
+
+**Nodule excluded after the preview sheets (`figs/sprint/tissue/compare_callus_im_sam_nodule.png`), before any
+result:** nodule_1 crops are blank (saturated image) but carry masks; nodule_2 crops include empty tiled slide with
+stray outlines; nodule_3 labels a few cells among many unlabelled ones. Training on it would teach "cell =
+background". IM and SAM previews look clean (masks cover the visible tissue).
+
+**Design (fixed before results):** control `fr_real_e100_s0-2`; arms = same recipe, 10,000 steps, 25% of patches
+from the extra tissue via `train.py --aux --aux-share 0.25` (callus 75%, equal per callus specimen: the same callus
+exposure as the 25% synthetic arms); IM + SAM arm splits the 25% equally. Seed 0 first; paired Δ >= +0.005 vs
+`fr_real_e100_s0` -> seeds 1-2. Strict team evalkit (two-pass, VAL 1, 2, 6, 10), AP@0.75, small recall, per sample.
+Driver `sprint_tissue.sh`; report section "Extra REAL tissue" in `sprint_report.py`.
 
 ## 8. Synthetic renderer (`render.py`)
 

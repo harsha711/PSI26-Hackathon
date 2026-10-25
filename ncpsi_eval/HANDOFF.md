@@ -1,5 +1,26 @@
 # Handoff: PSI Hackathon work on Hazel (state at 2026-10-24 18:30 EDT, sprint note 19:40)
 
+**02:40 STATE:** every job finished. Adit's inference on our checkpoints: VAL 1 + 2 0.441 -> 0.469 (e100_s2) and
+0.458 -> 0.483 (e200_s1, +TTA); IM + SAM not replicated; final slides 1-12 in `review/figs/presentation/`, comparison
+images in `.../comparisons/`, `review/RESULTS_ALL.md` has the team table (VAL 1 + 2 only), conclusions and
+contributions. Final-model rule unchanged (user decides whether to switch to e200 + Adit inference). Holds: L40S
+1542863 / 1542864 (2 h, started ~01:46), A30 1542865 / 1542866 and H100 1539999 still queued. TEST untouched.
+
+**QUEUED FOR LATER (user, 2026-10-25 01:55): new inference techniques on the existing cpsam model, NO retraining.
+Start only after the Adit-inference test (`infer_ms.py`, `runs_team/sprint_ms_report.md`) is reported and shows a good
+improvement.** Plan, one experiment at a time, untouched baseline kept, every setting recorded:
+1. Overlapping / shifted-grid inference: average aligned flows + cell probability before mask building.
+2. Confidence-aware fusion of masks across resolutions (cell probability, flow consistency, cross-scale agreement).
+3. Boundary-guided splitting of merged cells (DAPI/PolyT boundary evidence + Cellpose outputs).
+4. Flow-field fusion across scales before dynamics, only if coordinate AND vector rescaling are implemented correctly.
+5. PolyT-only model vs two-channel model: merge complementary detections (`real_only_polyt_ds3` exists).
+Rules: inspect `team_eval.py` / `infer_ms.py` first and do not duplicate Adit's multiscale/TTA/CLAHE; reuse saved
+outputs (runs_team/<tag>/preds, runs_ms) to save GPU; compare against the same checkpoint with unchanged inference;
+report strict AP@0.5, AP@0.75, precision, recall by size, FP count, runtime; VAL 1+2 and VAL 1,2,6,10 separately; no
+held-out training, no TEST; no endless tuning on VAL, no significance claims from single runs; priority = recover
+small cells without hurting large-cell recall; deliver a ranked table + overlays (cells recovered, wrong splits, new
+errors); stop low-value branches early and leave time to finalise the submission.
+
 **22:40 SPRINT RESULT** (EXPERIMENT_LOG section 7 "SPRINT RESULT"; `review/RESULTS_ALL.md`): the 10% arm's
 +0.010 did not replicate (mean -0.002 ± 0.010 over 3 seeds); 25% -0.004; synthetic does not replace a labelled
 specimen (1 specimen + synthetic 0.439 vs 2 real 0.466); only callus 3 alone gains (+0.016 ± 0.007, 3/3 seeds).

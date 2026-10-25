@@ -35,8 +35,18 @@ ARMS = {   # phase 3 (all 3 specimens): name -> (label, member pattern)
 }
 
 
-def team(n, group="val_1_2_6_10", mode="two_pass_3_6"):
+GROUP = "val_1_2_6_10"     # --group team_val_1_2 = the team protocol (VAL callus 1 + 2 only)
+
+
+def glabel():
+    return "all 4 VAL samples (callus 1, 2, 6, 10)" if GROUP == "val_1_2_6_10" else "TEAM PROTOCOL: VAL callus 1 + 2 only"
+
+
+def team(n, group=None, mode="two_pass_3_6"):
+    group = group or GROUP
     f = f"runs_team/{n}/summary.json"
+    if not os.path.exists(f) and n.startswith("sp_tgt25_"):     # backup copy (same recipe and seed)
+        f = f"runs_team/{n.replace('sp_tgt25_', 'sp_tgt25b_')}/summary.json"
     return json.load(open(f))[group][mode] if os.path.exists(f) else None
 
 
@@ -110,9 +120,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="runs_team/sprint_report.md")
     ap.add_argument("--fig", default="figs/sprint/annotation_efficiency.png")
+    ap.add_argument("--group", default="val_1_2_6_10", choices=["val_1_2_6_10", "team_val_1_2"])
     a = ap.parse_args()
+    global GROUP
+    GROUP = a.group
     L = ["# Sprint results: does synthetic data add value on real VAL tissue?", "",
-         "Official = strict team evalkit (`team_eval.py`), all 4 VAL samples (1, 2, 6, 10) unless marked; diagnostic = "
+         f"Official = strict team evalkit (`team_eval.py`), {glabel()} unless marked; diagnostic = "
          "lenient `evaluate.py` (18 VAL crops at 3x, predictions outside the annotation ignored). Seed mean ± sd. "
          "Every arm: init cpsam, DAPI + PolyT, 100 epochs x 100 patches = 10,000 optimizer steps; synthetic patches "
          "replace real ones. TEST untouched.", ""]
@@ -157,7 +170,7 @@ def main():
             rows_.append((s, f(c_), f(a_), d, f(c_, "all_AP75"), f(a_, "all_AP75"), d75, ps, a_, c_))
         if not any(r[8] for r in rows_):
             continue
-        L += ["", f"### Per seed: {lab.strip()} vs A real-only (official two-pass, all 4 VAL)", "",
+        L += ["", f"### Per seed: {lab.strip()} vs A real-only (official two-pass, {glabel()})", "",
               "| Seed | Real-only AP@0.5 | + synthetic AP@0.5 | Difference | Real-only AP@0.75 | + synthetic AP@0.75 | "
               "Difference | Δ per VAL sample (1 / 2 / 6 / 10) |", "|---|---|---|---|---|---|---|---|"]
         for r in rows_:
@@ -173,7 +186,7 @@ def main():
     cands = [("real-only 100 ep (final model)", "fr_real_e100_s{s}"), ("two-stage mesh 100 -> real 100", "fr_two_stage_s{s}"),
              ("real + old mesh 50%, 200 ep", "fr_mix_e200_s{s}"), ("real-only 200 ep", "fr_real_e200_s{s}")] + \
             [(lab, pat) for k, (lab, pat) in ARMS.items() if k != "A"]
-    L += ["", "## Both kits side by side (all 4 VAL samples; official ranks, lenient is diagnostic)", "",
+    L += ["", f"## Both kits side by side (official: {glabel()}; lenient: 18 crops of all 4 VAL samples, diagnostic)", "",
           "| Candidate | seeds | OFFICIAL team evalkit AP@0.5 (two-pass) | OFFICIAL AP@0.75 | OFFICIAL AP@0.5 (3x) | "
           "lenient evaluate.py AP@0.5 (3x crops) | lenient AP@0.75 | lenient seeds |", "|---|---|---|---|---|---|---|---|"]
     for lab, pat in cands:
@@ -205,6 +218,32 @@ def main():
     for k, rv, sv in agg:
         diff = f"{st.mean(sv) - st.mean(rv):+.3f}" if rv and sv else "-"
         L.append(f"| {k} | {ms(rv)} (n {len(rv)}) | {ms(sv)} (n {len(sv)}) | {diff} |")
+
+    # ---------------- extra REAL tissue (callus + 25% IM / SAM / nodule; not synthetic)
+    TIS = {"IM": "tx_im25_s{s}", "SAM": "tx_sam25_s{s}", "nodule": "tx_nodule25_s{s}", "IM + SAM": "tx_imsam25_s{s}"}
+    ctrl = [ARMS["A"][1].format(s=s) for s in SEEDS]
+    rows_t = []
+    for lab, pat in TIS.items():
+        mem = [pat.format(s=s) for s in SEEDS]
+        r = family_rows(mem)
+        if r["n"]:
+            rows_t.append((lab, mem, r))
+    if rows_t:
+        L += ["", "## Extra REAL tissue: callus + 25% other-tissue crops (real data, NOT synthetic; same 10,000 steps)", "",
+              "| Arm | seeds | AP@0.5 | AP@0.75 | small-cell recall | AP@0.5 VAL 1+2 | lenient AP@0.5 | paired Δ vs callus-only | "
+              "Δ per VAL sample (1 / 2 / 6 / 10), seed mean |", "|---|---|---|---|---|---|---|---|---|"]
+        for lab, mem, r in rows_t:
+            ds = []
+            for m, c in zip(mem, ctrl):
+                pa, pc = per_sample(m), per_sample(c)
+                if pa and pc:
+                    ds.append([pa[n] - pc[n] for n in (1, 2, 6, 10)])
+            per = " / ".join(f"{np.mean([d[i] for d in ds]):+.3f}" for i in range(4)) if ds else "-"
+            small = ms([t["small_recall50"] for t in [team(m) for m in mem] if t], 2)
+            L.append(f"| callus + {lab} | {r['n']} | {r['ap50']} | {r['ap75']} | {small} | {r['ap50_12']} | {r['len50']} | "
+                     f"{paired(mem, ctrl)} | {per} |")
+        L.append(f"| callus only (control A) | 3 | {family_rows(ctrl)['ap50']} | {family_rows(ctrl)['ap75']} | "
+                 f"{ms([team(c)['small_recall50'] for c in ctrl], 2)} | {family_rows(ctrl)['ap50_12']} | {family_rows(ctrl)['len50']} | - | - |")
 
     # ---------------- per sample (two-pass AP@0.5, seed mean)
     L += ["", "## Per VAL sample (official two-pass AP@0.5, seed mean)", "", "| Family | callus 1 | callus 2 | callus 6 | callus 10 |", "|---|---|---|---|---|"]
@@ -248,7 +287,7 @@ def plot(agg, pts, path):
                         textcoords="offset points", color=ink2, fontsize=9)
     ax.set_xticks([1, 2, 3])
     ax.set_xlabel("Manually labelled real specimens (callus 9 / 3 / 4)", color=ink2)
-    ax.set_ylabel("AP@0.5 on real VAL (callus 1, 2, 6, 10)", color=ink2)
+    ax.set_ylabel("AP@0.5 on real " + ("VAL (callus 1, 2, 6, 10)" if GROUP == "val_1_2_6_10" else "VAL callus 1 + 2"), color=ink2)
     ax.set_title("Annotation efficiency: strict team evalkit, two-pass inference", color=ink, fontsize=11, loc="left")
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)

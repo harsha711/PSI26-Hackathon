@@ -28,8 +28,8 @@ import numpy as np
 import tifffile
 
 
-def load(folders, ch, min_masks=0):
-    """Images, labels and a group per crop: the real sample name, or 'synth:<folder>'."""
+def load(folders, ch, min_masks=0, aux=False):
+    """Images, labels and a group per crop: the real sample name, 'synth:<folder>', or 'aux:<folder>' (aux=True)."""
     from guard import sample_of_crop
     X, Y, groups = [], [], []
     for folder in folders:
@@ -48,7 +48,7 @@ def load(folders, ch, min_masks=0):
             x = img[ch].astype(np.float32)
             X.append(x[0] if len(ch) == 1 else x)
             Y.append(y)
-            groups.append(f"synth:{folder}" if synth else sample_of_crop(f.name))
+            groups.append(f"synth:{folder}" if synth else f"aux:{folder}" if aux else sample_of_crop(f.name))
             n += 1
         print(f"{folder}: {n} crops{' (synthetic)' if synth else ''}"
               + (f", {skipped} skipped (< {min_masks} masks)" if skipped else ""))
@@ -78,6 +78,9 @@ def main():
     ap.add_argument("--train", nargs="+", required=True)
     ap.add_argument("--synth-share", type=float, default=0.5,
                     help="share of training patches drawn from synthetic folders (if any are given)")
+    ap.add_argument("--aux", nargs="*", default=[],
+                    help="auxiliary REAL crop folders (other tissues, already in the 2-channel layout); guard-checked like --train")
+    ap.add_argument("--aux-share", type=float, default=0.0, help="share of training patches drawn from --aux folders")
     ap.add_argument("--val", required=True)
     ap.add_argument("--channels", default="0,1")
     ap.add_argument("--init", default="cpsam", help="start from cpsam / cpsam_v2 or a previous checkpoint")
@@ -106,7 +109,7 @@ def main():
     if heldout_kind(a.val, sp) != "val":
         raise SystemExit("--val must be the VAL crops; monitoring training on test data is leakage")
     held_dirs = [a.val] + [d for d in [Path(a.val).parent / "test"] if d.exists()]
-    for note in check_training_sources(a.train, sp, heldout_crop_dirs=held_dirs,
+    for note in check_training_sources(a.train + a.aux, sp, heldout_crop_dirs=held_dirs,
                                        allow_heldout_organ_meshes=a.allow_heldout_organ_meshes):
         print("[guard]", note)
     print("[guard] training sources clean: no val/test samples, no near-copies of held-out crops")
@@ -121,8 +124,11 @@ def main():
 
     ch = [int(c) for c in a.channels.split(",")]
     Xtr, Ytr, groups = load(a.train, ch, a.min_train_masks)
+    if a.aux:
+        Xa, Ya, ga = load(a.aux, ch, a.min_train_masks, aux=True)
+        Xtr, Ytr, groups = Xtr + Xa, Ytr + Ya, groups + ga
     Xva, Yva, _ = load([a.val], ch)
-    probs, shares = train_probs(groups, a.synth_share)
+    probs, shares = train_probs(groups, a.synth_share, a.aux_share if a.aux else 0.0)
     print("patch share per group:", shares)
     if a.nimg_per_epoch == len(Xtr) and not np.allclose(probs, probs[0]):
         # train_seg only samples with train_probs when nimg_per_epoch != number of images;
