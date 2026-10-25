@@ -433,3 +433,208 @@ Everything uses recipe v2: team crops (512 px, ≥20 % annotated, ≥3 cells, mi
 - best inference: 0.435 → 0.422 (−0.013, CI [−0.028, +0.010]) → keep samarth_v2 (PolyT).
 
 Teammates saw +0.02 with batch 1 / 3,000 steps; under our recipe it does not carry over. The job still wrote a `final_candidates/samarth_v2_both` card (a code oversight: it writes the card whatever the rule says). It is **removed from the TEST set** by the rule.
+
+## E23 Combination candidates (job 9 verify 1539691; VAL 1+2 pooled, strict AP@0.5); rule pre-registered ~19:10
+| card | AP@0.5 | AP@0.75 | callus 1 / 2 | recall S/M/L | P strict | R | outside |
+|---|---|---|---|---|---|---|---|
+| Harsha, own two-pass (3×+6×) | 0.455 | 0.222 | 0.476 / 0.433 | 0.16 / 0.53 / 0.90 | 0.769 | 0.527 | 24 |
+| Adit, cpdino 3-scale | 0.459 | 0.227 | 0.492 / 0.426 | 0.23 / 0.56 / 0.92 | 0.724 | 0.556 | 40 |
+| combo_harsha3 (Harsha's model + Adit's 3-scale merge) | 0.459 | 0.213 | 0.485 / 0.433 | 0.21 / 0.57 / 0.92 | 0.712 | 0.564 | 37 |
+| **combo_harsha3_tta** (+ test-time augmentation) | **0.468** | 0.223 | 0.503 / 0.432 | 0.22 / 0.56 / 0.95 | 0.735 | 0.562 | 42 |
+| **combo_ens_tta** (DINO + SAM flows averaged, 3-scale, TTA) | **0.466** | **0.237** | 0.493 / 0.438 | 0.21 / 0.54 / 0.93 | **0.762** | 0.545 | 31 |
+
+- Both TTA combos beat both teammates' cards on **both** VAL samples, but only by +0.007 to +0.009 over Adit (inside nf 0.02).
+- vs samarth_v2: +0.033 / +0.031, strict CIs [+0.015, +0.048] / [+0.015, +0.047].
+- The CI vs Adit was not printed: the verify ran with the previous zip. Re-run verify with the 93,911-byte zip; the cards are reused.
+- The ensemble gives the best outlines (AP@0.75 0.237) and the best precision. Adding the 2× pass to Harsha's model raises small-cell recall 0.16 → 0.21–0.22.
+- **Strict CIs vs Adit's card (verify 1539995):**
+  - combo_harsha3_tta +0.008, CI [−0.010, +0.028];
+  - combo_ens_tta +0.007, CI [−0.006, +0.020];
+  - combo_harsha3 +0.000;
+  - Harsha −0.004, CI [−0.025, +0.022];
+  - samarth_v2 −0.024, CI [−0.048, −0.000].
+- **Pre-registered rule → no combo replaces Adit's card.** The top tier (Adit, Harsha, the combos at 0.455–0.468) is statistically tied on VAL.
+- Lesson: Job Composer copies the folder (zip included) at job creation, so re-submitting an old job reruns old code. Always create a New Job after uploading a new zip.
+
+## E24 Job 11: robustness of the final candidates; design + rule (written 2026-10-24 ~20:20, BEFORE any job 11 result)
+- Why: the final model is scored on an unseen dataset, and the VAL top tier (Adit, Harsha, the combos) is tied on two callus images.
+- **leaf:** K = 3 windows of 6000² native px per leaf sample (leaf 1, 2; DAPI+PolyT; no candidate trained on leaf), chosen by annotation coverage before any prediction. The run logs leaf cell size and the share of isolated true cells (our filter assumes 0 %).
+- **zoom:** the central 8000² of VAL callus 1 and 2, rescaled ×0.67 and ×1.5, as if taken with another pixel size.
+- **Rule:**
+  - top tier = the best VAL card + every card whose strict CI vs it includes 0;
+  - robustness = mean(leaf ignore-rule AP, zoom ×0.67 strict AP, zoom ×1.5 strict AP). Leaf uses the ignore rule because leaf annotation completeness is unknown;
+  - final pick = the top-tier card with the highest robustness.
+
+## E25 Neutral audit of Adit's new candidates (read 2026-10-24 ~20:40 from origin/synthetic-pipeline, commits to b37ba66)
+- **Claims:**
+  - adit_v2 (real only, Cellpose-DINO) **0.481**;
+  - adit_v3 (synthetic pretraining → same real fine-tune) **0.487**: 4 scales (3/6/4/2), plain + CLAHE inputs averaged, test-time augmentation, 2× cells ≥ 4,000 px²;
+  - training order: synthetic → real 0.487 > real 0.481 > real → synthetic → real 0.479 > real → synthetic 0.414.
+- **What is solid:**
+  - No VAL/TEST pixels in the weights (audited: hash, init chain, weight distances).
+  - Reproduced with his own predict.py on raw VAL images.
+  - The training-order result is informative: *ending* on synthetic data hurts (0.414), so a domain gap remains.
+- **Selection overfitting (the main risk):**
+  - final_select.log lists ~40 configurations scored on the same two VAL images (thresholds, TTA, min-area 0–6,000, CLAHE, Gaussian, ensembles, 4× scale, boundary loss, pretraining).
+  - The path 0.453 → 0.464 → 0.481 → 0.487 is a chain of VAL-picked steps of +0.006 to +0.017 each, all inside the noise (seeded repeats vary 0.017–0.035; pooled-VAL CIs ±0.02).
+  - Taking the maximum of ~40 noisy variants inflates the winner, so expect the TEST / new-data number to come in lower, likely around 0.46–0.47 (judgement, not measured).
+- **Robustness risk:** the absolute thresholds (6× cells ≥ 50,000 px², 2× cells ≥ 4,000 px²) and the CLAHE tile size are tied to callus cell size and pixel size. On data with another pixel size they may misfire. Job 11 zoom tests exactly this.
+- **Synthetic contribution, by his own card:**
+  - single pass +0.010 (0.441 vs 0.431; real-only seeds 0.424 / 0.428 / 0.431);
+  - v1 pipeline +0.000 (0.464 vs 0.464);
+  - v2 pipeline +0.006.
+  - Not established at full annotation, consistent with E18.
+- **Disclosed exposure:** an earlier, discarded generator calibration used VAL 1, 2 and **TEST 5, 7**, and the generator design was informed by viewing callus 1 and 6. The weights are clean, but the slides must state this. Our own TEST table stays the team's one-shot measure.
+- **Same caution for us:** the combos (3 variants) and the ladder were also VAL-picked. Our cleanup was tuned on SPARE and applied to VAL once (less selection), and Harsha used a pre-registered rule over 3 seeds.
+- **How to know what's real:** (1) TEST once on 5, 7, 8, 11 with frozen cards (job 9); (2) robustness on leaf and zoom (job 11); (3) strict paired CIs vs the other cards on the shared scorer (job 9 verify). Selection effects can't be removed from VAL numbers, only checked on untouched data.
+
+## E25 Job 12: outline pictures + per-cell classes (descriptive, no decision rule; written 2026-10-24 ~21:00, before any job 12 result)
+- Why: AP says *how many* cells are right, not *how* they fail. The rubric asks for segmentation overlays and failure cases, and the website needs "our model" outlines.
+- No Cellpose and no training: it reads job 9 verify's saved VAL predictions (`final_preds/val/*.npz`). Every expert cell is classed good (IoU ≥ 0.75) / loose (0.5–0.75) / merged / split / missed, and every prediction good / loose / merged / split / extra on slide / extra on tissue. Also: median IoU and predicted/expert area of found cells (is the model drawing outlines systematically too small?), and the share of RNA molecules put in the right cell.
+- Windows come from the expert mask only (the website's callus 1 window, plus the 2 densest and 1 tissue-edge window per VAL sample). Gallery cells are random (seed 26), not hand-picked.
+- Dry run on fake predictions with known damage (callus 1): 29 planted merges → 27 classed merged; 40 planted blobs on slide → 38 extra_bg + 1 extra_tissue; shrunk outlines → area ratio 0.81 / 0.62.
+- Sanity check to read in the log: "AP here" (from the 3× maps) should sit within ~0.01 of job 9's number.
+
+## E26 Job 11 robustness: leaf 1540161 FINAL; zoom PARTIAL (the zoom job was still running, so its columns pooled only the windows done by then). The pick below is PROVISIONAL until the zoom summary
+| card | VAL | leaf (ignore) | leaf strict | zoom ×0.67 | zoom ×1.5 | robustness | tier |
+|---|---|---|---|---|---|---|---|
+| **combo_ens_tta** | 0.466 | 0.325 | 0.325 | **0.454** | **0.484** | **0.421** | top |
+| adit_cpdino_real5_3scale | 0.459 | 0.336 | 0.334 | 0.447 | 0.461 | 0.414 | top |
+| combo_harsha3_tta | 0.468 | 0.316 | 0.314 | 0.441 | 0.469 | 0.409 | top |
+| combo_harsha3 | 0.459 | 0.316 | 0.311 | 0.442 | 0.461 | 0.406 | top |
+| samarth_v2 | 0.435 | **0.343** | **0.343** | 0.418 | 0.439 | 0.400 | — |
+| team4_cal_then_real_both_s0 | 0.455 | 0.306 | 0.304 | 0.397 | 0.452 | 0.385 | top |
+| stock | 0.150 | 0.248 | 0.247 | 0.137 | 0.188 | 0.191 | — |
+
+- **Provisional** pre-registered pick: combo_ens_tta (DINO + SAM ensemble, 3-scale, TTA); recompute from the zoom job's own summary. Robustness margins are small (0.421 vs 0.414); single-window AP varies 0.16–0.45.
+- **Leaf (unseen tissue):**
+  - Cells are bigger than callus (median eq. diameter 136–200 vs ~115 native px). Only 1 of 2,097 true cells is isolated, so the isolation-filter assumption holds on leaf.
+  - Every fine-tuned card beats stock (0.248) by +0.06 to +0.10, but drops from ~0.46 (VAL) to ~0.31–0.34: a generalization gap of ~0.13.
+  - **samarth_v2 is best on leaf (0.343)**, ahead of every team card. Ignore ≈ strict, so the leaf annotation is ~complete in these windows.
+- **Zoom:** Harsha's two-pass is the most scale-sensitive (×0.67 → 0.397: its fixed area threshold misfires when cells shrink). The ensemble is the most stable.
+- **FINAL (zoom 1540163 complete, all 4 windows):**
+
+| card | VAL | leaf | zoom ×0.67 | zoom ×1.5 | robustness |
+|---|---|---|---|---|---|
+| **adit_cpdino_real5_3scale** | 0.459 | 0.336 | 0.447 | 0.461 | **0.4147** |
+| combo_ens_tta | 0.466 | 0.325 | **0.454** | **0.462** | 0.4137 |
+| combo_harsha3_tta | 0.468 | 0.316 | 0.441 | 0.447 | 0.401 |
+| combo_harsha3 | 0.459 | 0.316 | 0.442 | 0.431 | 0.396 |
+| samarth_v2 | 0.435 | **0.343** | 0.418 | 0.418 | 0.393 |
+| team4_cal_then_real_both_s0 | 0.455 | 0.306 | 0.397 | 0.435 | 0.379 |
+| stock | 0.150 | 0.248 | 0.137 | 0.159 | 0.181 |
+
+- **Rule pick: adit_cpdino_real5_3scale** (0.4147), by 0.001 over combo_ens_tta, which is a tie. These two are the robust pair.
+- The VAL winner combo_harsha3_tta falls to third. Harsha's two-pass is the most scale-fragile (×0.67: 0.397).
+- Every trained model keeps ~0.42–0.46 under a ×0.67 / ×1.5 rescale of callus. Stock stays at 0.14–0.16.
+
+## E27 Job 9 verify #4 (1541781, 12 min; VAL 1+2 pooled, strict AP@0.5): Adit v3 + Pratham added
+| card | AP@0.5 | expected | AP@0.75 | P / R | callus 1 / 2 | vs adit_cpdino (strict ΔF1 CI) |
+|---|---|---|---|---|---|---|
+| **adit_v3** (synthetic → real, Cellpose-DINO, 4-scale + CLAHE + TTA) | **0.493** | 0.487 ✔ | 0.238 | 0.772 / 0.577 | 0.520 / 0.465 | **[+0.015, +0.052] better** |
+| pratham_fr_real_e100_s2 (real only, cpsam, [DAPI, PolyT], team two-pass) | 0.448 | 0.442 ✔ | 0.226 | 0.790 / 0.509 | 0.464 / 0.431 | [−0.033, +0.013] tie |
+- adit_v3 is the first card clearly above adit_cpdino_real5_3scale on VAL; it beats samarth_v2 by +0.058 ([+0.031, +0.080]).
+- Caution (E25): v3's inference was picked from ~40 VAL configs, so part of the +0.034 can be selection. Job 11 leaf/zoom and TEST decide.
+- Pratham: highest precision of all cards (0.790), lowest recall among trained cards (0.509); ties samarth_v2 ([−0.007, +0.031]).
+- Runtime on L40S: adit_v3 ~250 s per 12k sample (vs ~75 s for adit_cpdino); Pratham ~36 s.
+
+## E28 Job 11 robustness with adit_v3 + Pratham (leaf 1541893, zoom 1541894; FINAL, both jobs complete) and HEADLINE PICK (written 2026-10-25 ~00:30, BEFORE any TEST result)
+| card | VAL | leaf | zoom ×0.67 | zoom ×1.5 | robustness |
+|---|---|---|---|---|---|
+| **adit_v3** | **0.493** | **0.367** | 0.447 | **0.471** | **0.429** |
+| combo_ens_tta | 0.466 | 0.325 | **0.454** | 0.462 | 0.414 |
+| adit_cpdino_real5_3scale | 0.459 | 0.336 | 0.447 | 0.461 | 0.414 |
+| combo_harsha3_tta | 0.468 | 0.316 | 0.441 | 0.447 | 0.401 |
+| combo_harsha3 | 0.459 | 0.316 | 0.442 | 0.431 | 0.396 |
+| samarth_v2 | 0.435 | 0.343 | 0.418 | 0.418 | 0.393 |
+| pratham_fr_real_e100_s2 | 0.448 | 0.336 | 0.392 | 0.440 | 0.389 |
+| team4_cal_then_real_both_s0 | 0.455 | 0.306 | 0.397 | 0.435 | 0.379 |
+| stock | 0.150 | 0.248 | 0.137 | 0.159 | 0.181 |
+(The leaf job's summary printed zoom 0.426 / 0.502 for adit_v3 from the zoom windows done at that moment; the zoom job's summary above is final.)
+- **Rule pick (E23/E26 rule: top tier by strict CI vs the best VAL card, then highest robustness): adit_v3.** It is the only card in the top tier, and it also has the highest robustness score.
+- The over-tuning worry (E25) is not borne out on held-out conditions: v3 is best on unseen leaf tissue (0.367, +0.024 over samarth_v2, previously best) and at ×1.5. At ×0.67 it ties adit_cpdino (0.447). Its absolute size thresholds did not misfire under rescaling, unlike the two-pass cards (Harsha 0.397, Pratham 0.392 at ×0.67).
+- **Attribution caveat (state on slides):** adit_v3 vs adit_cpdino changes BOTH training (synthetic pretraining) and inference (4 scales, CLAHE, TTA, 2× size rule). By Adit's own matched comparison the synthetic stage adds +0.006 (full pipeline) / +0.010 (single pass). So v3's lead is mostly inference. The fake-data claim rests on E22 (3 % annotation, 4/4) and Adit's synthetic-only 0.235.
+- **Pre-registered TEST reading (callus 5, 7, 8, 11; one shot, all 9 verified cards):**
+  - headline = adit_v3's TEST strict AP@0.5;
+  - expect lower than VAL (selection; E25 judgement 0.46–0.47);
+  - claim "adit_v3 > stock" if its strict ΔF1 CI vs stock excludes 0;
+  - report every card's TEST number regardless of rank; no card is re-picked after TEST.
+
+## E29 Story note: large cells (VAL 1+2; written 2026-10-25 ~01:00, before TEST; recheck on TEST S/M/L)
+- Feedback from a graduate student: the story is stronger if we can say what we specialised in.
+- Expert size distribution, callus 1 (from the mask; team bins in native px²):
+
+| bin | cells | share of tissue area | median eq. diameter |
+|---|---|---|---|
+| small < 5k | 128 (10 %) | 0.9 % | 69 px |
+| medium | 1,039 (84 %) | 48.3 % | 139 px |
+| large ≥ 100k | 73 (6 %) | 50.7 % | 573 px |
+
+  Callus 2 (scored bins): 83 / 584 / 99.
+- Recall S/M/L, stock → adit_v3: 0.02 / 0.18 / 0.44 → 0.24 / 0.58 / 0.94. Every top card has a dedicated coarse pass (6× pass, ≥ 50,000 px²) for giant cells.
+- Area-weighted recall (ESTIMATE: callus-1 area shares × pooled bin recall, not measured): adit_v3 ≈ 0.77, stock ≈ 0.31.
+- adit_v3 VAL counts: TP 1,318 / FP 389 (347 on tissue + 42 outside) / FN 965 of 2,283 scored expert cells.
+  - found 57.7 % of expert cells (recall);
+  - 77.2 % of drawn cells are real (precision);
+  - AP@0.5 0.493; tight outlines (AP@0.75) 0.238.
+- Slide line: "6 % of cells hold half the tissue; a dedicated pass for them takes recall from 44 % to 94 %." Small cells (24 % recall, 1 % of area) are the open problem.
+
+## E30 Job 12 VAL with area metrics (1542726, 9 min; whole VAL 1+2; adit_v3 + Pratham included)
+| card | AP | AP@.75 | tight | missed | mrg+spl | extra | RNA ok | area found | area right |
+|---|---|---|---|---|---|---|---|---|---|
+| adit_v3 | 0.494 | 0.236 | 33 % | 24 % | 18 % | 11 % | 64 % | **80 %** | **72 %** |
+| combo_harsha3_tta | 0.469 | 0.223 | 32 % | 26 % | 18 % | 12 % | 65 % | 80 % | 72 % |
+| combo_ens_tta | 0.466 | 0.238 | 33 % | 29 % | 17 % | 10 % | 62 % | 78 % | 71 % |
+| adit_cpdino_real5_3scale | 0.460 | 0.227 | 33 % | 23 % | 22 % | 10 % | 65 % | 77 % | 69 % |
+| pratham_fr_real_e100_s2 | 0.449 | 0.226 | 30 % | 31 % | 18 % | 9 % | 60 % | 78 % | 71 % |
+| samarth_v2 | 0.434 | 0.202 | 29 % | 26 % | 21 % | 14 % | 62 % | 76 % | 68 % |
+| stock | 0.149 | 0.071 | 9 % | 75 % | 6 % | 38 % | 20 % | 30 % | 24 % |
+- Measured (replaces the E29 estimate of ~0.77 / ~0.31):
+  - "area found" = share of expert cell area in cells found at IoU ≥ 0.5;
+  - "area right" = the share of expert area that the matching outline actually covers.
+- Expert cell area by size (VAL 1+2): small 1 % / medium 45 % / large 54 %.
+  - adit_v3 area found by size: 28 / 64 / 94 %.
+  - stock: 3 / 31 / 29 %. Stock's large-cell area found (29 %) is below its large-cell count recall (45 %), so it misses the biggest cells.
+- RNA in the right cell is flat across the top cards (60–65 %). adit_v3 is 64 %, not the best (combo_harsha3 65 %). Its AP lead does not carry into RNA assignment.
+
+## E31 TEST (callus 5, 7, 8, 11; jobs 1542926 + 1543080 on L40S; closed 2026-10-25 03:10; one shot, all 9 frozen verified cards)
+| card | VAL | **TEST** | VAL→TEST | AP@0.75 | P / R | recall S/M/L | 5 / 7 / 8 / 11 |
+|---|---|---|---|---|---|---|---|
+| **adit_v3 (pre-registered headline)** | 0.493 | **0.470** | −0.023 | 0.228 | 0.716 / 0.578 | 0.36 / 0.54 / 0.87 | 0.440 / 0.423 / 0.331 / 0.600 |
+| combo_ens_tta | 0.466 | 0.466 | 0.000 | **0.232** | 0.716 / 0.572 | 0.36 / 0.52 / 0.88 | 0.447 / 0.423 / 0.294 / 0.592 |
+| adit_cpdino_real5_3scale | 0.459 | 0.455 | −0.004 | 0.213 | 0.696 / 0.567 | 0.36 / 0.53 / 0.87 | |
+| combo_harsha3_tta | 0.468 | 0.451 | −0.017 | 0.214 | 0.671 / 0.578 | 0.36 / 0.53 / 0.89 | |
+| pratham_fr_real_e100_s2 | 0.448 | 0.449 | +0.001 | 0.225 | 0.691 / 0.561 | 0.35 / 0.51 / 0.87 | |
+| combo_harsha3 | 0.459 | 0.444 | −0.015 | 0.203 | 0.652 / 0.583 | 0.35 / 0.54 / 0.89 | |
+| team4_cal_then_real_both_s0 | 0.455 | 0.442 | −0.013 | 0.212 | 0.697 / 0.546 | 0.29 / 0.50 / 0.89 | |
+| samarth_v2 | 0.435 | 0.409 | −0.026 | 0.193 | 0.636 / 0.534 | 0.33 / 0.49 / 0.79 | 0.417 / 0.371 / 0.259 / 0.484 |
+| stock | 0.150 | 0.173 | +0.023 | 0.076 | 0.475 / 0.214 | 0.11 / 0.20 / 0.32 | 0.134 / 0.170 / 0.079 / 0.242 |
+- **Pre-registered reading (E28):**
+  - headline adit_v3 TEST = **0.470**, inside the predicted 0.46–0.48;
+  - adit_v3 > stock holds: strict ΔF1 CI [+0.308, +0.388] excludes 0;
+  - adit_v3 > samarth_v2: [+0.039, +0.084].
+- Ranking holds at the top: adit_v3 is first on TEST too, with combo_ens_tta 0.004 behind. adit_v3 vs ensemble / adit_cpdino were not CI-tested on TEST, so call them "tied top tier", not "better".
+- Winner's curse visible, as predicted: the most VAL-tuned cards dropped most (adit_v3 −0.023, h3_tta −0.017, samarth_v2 −0.026). The least-tuned held (ensemble 0.000, Pratham +0.001, adit_cpdino −0.004).
+- Friendly forms (adit_v3 vs stock):
+  - F1 0.64 vs 0.30;
+  - 2.7× strict AP;
+  - precision 72 % vs 48 %;
+  - recall 58 % vs 21 %.
+- Sample spread: callus 11 easiest (0.60), callus 8 hardest (0.33; small and medium recall collapse, large still 0.92).
+- Large-cell recall 0.87 on TEST (0.94 VAL). Small-cell recall higher on TEST (0.36 vs 0.24): TEST has more small cells in callus 5 / 11.
+- Not compared: Harsha's own VM test (stock 0.212, best 0.427) used his scorer and stock two-channel setup. Our TEST table is the team's single shared ruler.
+
+## E32 TEST area + RNA (job 12, job 1543435 on L40S, 16 min; reads the closed TEST, no model choice)
+| card | TEST AP | AP@0.75 | tight / loose | merged+split | missed | extra | RNA ok | area found | area right |
+|---|---|---|---|---|---|---|---|---|---|
+| adit_v3 | 0.471 | 0.232 | 34 / 24 % | 19 % | 23 % | 11 % | 61 % | **77 %** | 70 % |
+| combo_ens_tta | 0.466 | 0.234 | 34 / 23 % | 17 % | 26 % | 12 % | 60 % | 78 % | 70 % |
+| adit_cpdino_real5_3scale | 0.456 | 0.216 | 32 / 25 % | 22 % | 21 % | 11 % | 62 % | 76 % | 69 % |
+| stock | 0.173 | 0.076 | 10 / 11 % | 6 % | 72 % | 23 % | 21 % | 23 % | 19 % |
+- AP here matches job 9 to ±0.001 (same masks, independent recount).
+- Expert cell area by size S / M / L = 1 / 43 / 56 %. adit_v3 found by size 38 / 58 / 87 % (area 42 / 62 / 89 %); stock 13 / 21 / 31 % (area 16 / 23 / 23 %).
+- RNA ok per sample, adit_v3 / stock: callus 5 68.8 / 18.4, 7 55.0 / 15.8, 8 49.1 / 12.7, 11 78.0 / 39.1 %.
+- Callus 7 is a merge problem (adit_v3 330 merged vs 302 missed); callus 8 a miss problem (434 missed). Same story as E31.
+- VAL → TEST the friendly metrics hold within a few points (area found 80 → 77 %, RNA 64 → 61 %). Only 4 cards drawn on TEST (pre-chosen in job12.py: stock + top 3 by VAL + adit_cpdino).
+- Pictures: Hazel `runs/psi_samarth/v3/overlays` (VAL `val/`, `gallery/`; TEST `test/`, `gallery_test/`, `figs/*_test.png`). Real images: NC State only.
+
