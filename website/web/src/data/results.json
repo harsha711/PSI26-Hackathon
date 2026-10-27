@@ -1,0 +1,803 @@
+{
+ "_note": "Hand-curated from research/RESULTS.md. Every number carries its entry ID. Metric: strict AP@0.5 = TP / (TP + every unmatched prediction + FN), pooled over held-out callus 1 + 2 (VAL), PolyT, unless noted.",
+ "noise_floor": {
+  "value": 0.02,
+  "src": "E11, E14"
+ },
+ "ladder": [
+  {
+   "label": "Stock Cellpose",
+   "who": "stock",
+   "ap": 0.15,
+   "src": "E21"
+  },
+  {
+   "label": "Samarth: fine-tuned on real images",
+   "who": "team",
+   "ap": 0.401,
+   "src": "E11"
+  },
+  {
+   "label": "Samarth: + three zooms merged",
+   "who": "team",
+   "ap": 0.415,
+   "src": "E15"
+  },
+  {
+   "label": "Samarth: + lone-cell clean-up",
+   "who": "team",
+   "ap": 0.435,
+   "src": "E21"
+  },
+  {
+   "label": "Harsha: synthetic first, then real",
+   "who": "team",
+   "ap": 0.455,
+   "src": "E21 verify #2"
+  },
+  {
+   "label": "Adit: Cellpose-DINO, real only",
+   "who": "team",
+   "ap": 0.459,
+   "src": "E21 verify #1"
+  },
+  {
+   "label": "Wallflower: synthetic warm-up + 4-scale inference",
+   "who": "ours",
+   "ap": 0.493,
+   "src": "E27 shared ruler (0.487 on Adit's scorer)"
+  }
+ ],
+ "cliff": [
+  {
+   "label": "3 % annotated",
+   "long": "3 % of cells outlined (mean of 4 picks)",
+   "real": 0.284,
+   "synth": 0.314,
+   "src": "E22"
+  },
+  {
+   "label": "11 % annotated",
+   "long": "11 % of cells outlined",
+   "real": 0.404,
+   "synth": 0.409,
+   "src": "E18"
+  },
+  {
+   "label": "100 % annotated",
+   "long": "Every cell outlined",
+   "real": 0.401,
+   "synth": 0.401,
+   "src": "E18"
+  }
+ ],
+ "picks": {
+  "min": 0.242,
+  "max": 0.336,
+  "gain_mean": 0.03,
+  "positive": "4 of 4",
+  "src": "E22"
+ },
+ "realism": [
+  {
+   "label": "Stock Cellpose",
+   "who": "stock",
+   "ap": 0.15,
+   "src": "E06"
+  },
+  {
+   "label": "Hand-built painter",
+   "who": "ours",
+   "ap": 0.168,
+   "src": "E06"
+  },
+  {
+   "label": "Learned painter",
+   "who": "ours",
+   "ap": 0.277,
+   "src": "E06"
+  },
+  {
+   "label": "Real images (same recipe)",
+   "who": "real",
+   "ap": 0.341,
+   "src": "E06"
+  }
+ ],
+ "sizes": [
+  {
+   "label": "Small",
+   "stock": 0.11,
+   "ours": 0.36
+  },
+  {
+   "label": "Medium",
+   "stock": 0.2,
+   "ours": 0.54
+  },
+  {
+   "label": "Large",
+   "stock": 0.32,
+   "ours": 0.87
+  }
+ ],
+ "sizes_src": "E31 (TEST recall by cell size, stock vs Wallflower)",
+ "cleanup": {
+  "stock_outside": 212,
+  "ours_outside": 62,
+  "src": "E21"
+ },
+ "selftrain": [
+  {
+   "label": "Stock",
+   "ap": 0.15
+  },
+  {
+   "label": "Round 1",
+   "ap": 0.205
+  },
+  {
+   "label": "Round 2",
+   "ap": 0.221
+  }
+ ],
+ "selftrain_src": "E16",
+ "callus1": {
+  "stock": 0.162,
+  "ours": 0.52,
+  "src": "stock E21 · ours = Wallflower, shared ruler E27"
+ },
+ "didnt_help": [
+  {
+   "text": "Mixing synthetic and real images in one training set: 8 runs, 0.335–0.380, never beat real alone (0.385).",
+   "src": "Harsha NOTES"
+  },
+  {
+   "text": "Mixing fake and real images 1 : 1 scored below real alone (0.302 / 0.321 vs 0.341).",
+   "src": "E06"
+  },
+  {
+   "text": "Switching off any single hand-built paint layer changed nothing beyond noise.",
+   "src": "E11"
+  },
+  {
+   "text": "Taking small cells from one model and big cells from another gave no gain.",
+   "src": "E11"
+  },
+  {
+   "text": "Adding DAPI to our recipe: 0.435 → 0.422, not better.",
+   "src": "E22"
+  },
+  {
+   "text": "Merging image sizes alone is not proven (+0.014, CI −0.005 to +0.034); it pays off only with the clean-up.",
+   "src": "E21"
+  },
+  {
+   "text": "Transcript density as an extra input channel: 0.383 vs 0.409.",
+   "src": "Pratham"
+  },
+  {
+   "text": "Diffusion refinement of synthetic images over-smoothed them and failed its check.",
+   "src": "Adit"
+  }
+ ],
+ "limits": [
+  "Small cells: only 38 % found on the sealed test, often merged with a neighbour (E32).",
+  "Unseen leaf tissue: Wallflower 0.367 vs 0.493 on callus; stock is the exception (it does better on leaf).",
+  "A classifier still tells our synthetic images from real ones (AUC 0.90).",
+  "The synthetic gain is clear only when outlines are scarce: +0.030 at 3 % of labels, about +0.006 with all labels, +0.002 on the sealed test (E22, Adit, Harsha).",
+  "2 check samples and 4 sealed test samples, all callus from one lab.",
+  "Some expert masks started as Cellpose output (organizer README), so scoring Cellpose against them may flatter it.",
+  "Pixel size (0.108 µm) and section thickness (10 µm) are estimates; the files don't record them."
+ ],
+ "timeline": [
+  {
+   "step": "Learn the stain style from a few real images",
+   "time": "≈ 30 min",
+   "src": "E18"
+  },
+  {
+   "step": "Slice every 3D mesh into thousands of outlines",
+   "time": "≈ 47 min",
+   "src": "E18"
+  },
+  {
+   "step": "Paint fake PolyT and DAPI for each outline",
+   "time": "minutes",
+   "src": ""
+  },
+  {
+   "step": "Pre-train Cellpose on the fake images",
+   "time": "≈ 18 min",
+   "src": "Hazel job budget"
+  },
+  {
+   "step": "Fine-tune on your few real outlines",
+   "time": "≈ 18 min",
+   "src": "Hazel job budget"
+  }
+ ],
+ "team_synth": {
+  "pairs": 1200,
+  "sections": {
+   "callus": 229,
+   "root": 250,
+   "leaf": 971
+  },
+  "real_crops": 139,
+  "configs_tried": 40,
+  "realism": [
+   {
+    "label": "Stock Cellpose",
+    "who": "stock",
+    "ap": 0.15
+   },
+   {
+    "label": "Naive renderer (outlines + noise)",
+    "who": "ours",
+    "ap": 0.154
+   },
+   {
+    "label": "Calibrated generator",
+    "who": "ours",
+    "ap": 0.216
+   },
+   {
+    "label": "Generator + GAN refiner",
+    "who": "ours",
+    "ap": 0.235
+   }
+  ],
+  "order": [
+   {
+    "label": "Synthetic first, then real (Wallflower)",
+    "ap": 0.487
+   },
+   {
+    "label": "Real only",
+    "ap": 0.481
+   },
+   {
+    "label": "Real first, synthetic last",
+    "ap": 0.414
+   }
+  ],
+  "src": "synthetic-pipeline/RESULTS.md (Adit) · adit_v3 card"
+ },
+ "test": {
+  "src": "E31 (TEST callus 5, 7, 8, 11, scored once, shared ruler)",
+  "predicted": [
+   0.46,
+   0.48
+  ],
+  "ci_vs_stock": [
+   0.308,
+   0.388
+  ],
+  "models": [
+   {
+    "label": "Wallflower: DINO, synthetic → real",
+    "who": "Adit",
+    "val": 0.493,
+    "test": 0.47,
+    "head": true
+   },
+   {
+    "label": "DINO + SAM averaged",
+    "who": "Samarth",
+    "val": 0.466,
+    "test": 0.466
+   },
+   {
+    "label": "DINO, real only",
+    "who": "Adit",
+    "val": 0.459,
+    "test": 0.455
+   },
+   {
+    "label": "Harsha model, Adit merge",
+    "who": "Samarth",
+    "val": 0.468,
+    "test": 0.451
+   },
+   {
+    "label": "SAM, real only, 3 seeds",
+    "who": "Pratham",
+    "val": 0.448,
+    "test": 0.449
+   },
+   {
+    "label": "Harsha model, merged",
+    "who": "Samarth",
+    "val": 0.459,
+    "test": 0.444
+   },
+   {
+    "label": "SAM, calibrated synthetic → real",
+    "who": "Harsha",
+    "val": 0.455,
+    "test": 0.442
+   },
+   {
+    "label": "SAM, real, merge + clean-up",
+    "who": "Samarth",
+    "val": 0.435,
+    "test": 0.409
+   },
+   {
+    "label": "Stock Cellpose-SAM",
+    "who": "stock",
+    "val": 0.15,
+    "test": 0.173
+   }
+  ]
+ },
+ "test_head": {
+  "src": "E31, E32",
+  "f1": [
+   0.3,
+   0.64
+  ],
+  "precision": [
+   0.48,
+   0.72
+  ],
+  "recall": [
+   0.21,
+   0.58
+  ],
+  "ap75": [
+   0.076,
+   0.228
+  ],
+  "area_found": [
+   0.23,
+   0.77
+  ],
+  "giant_found": [
+   0.31,
+   0.87
+  ],
+  "giant_area": [
+   0.23,
+   0.89
+  ],
+  "giant_share": "9 % of cells hold 56 % of the tissue",
+  "rna": [
+   0.21,
+   0.61
+  ],
+  "rna_by_sample": {
+   "5": [
+    0.18,
+    0.69
+   ],
+   "7": [
+    0.16,
+    0.55
+   ],
+   "8": [
+    0.13,
+    0.49
+   ],
+   "11": [
+    0.39,
+    0.78
+   ]
+  },
+  "ap_by_sample": {
+   "5": [
+    0.134,
+    0.44
+   ],
+   "7": [
+    0.17,
+    0.423
+   ],
+   "8": [
+    0.079,
+    0.331
+   ],
+   "11": [
+    0.242,
+    0.6
+   ]
+  },
+  "grid": [
+   {
+    "label": "Cells drawn correctly (F1)",
+    "stock": 0.3,
+    "ours": 0.64,
+    "fmt": "f"
+   },
+   {
+    "label": "Drawn cells that are real (precision)",
+    "stock": 0.48,
+    "ours": 0.72,
+    "fmt": "%"
+   },
+   {
+    "label": "Real cells found (recall)",
+    "stock": 0.21,
+    "ours": 0.58,
+    "fmt": "%"
+   },
+   {
+    "label": "Tight outlines (AP@0.75)",
+    "stock": 0.076,
+    "ours": 0.228,
+    "fmt": "f3"
+   },
+   {
+    "label": "Cell tissue found",
+    "stock": 0.23,
+    "ours": 0.77,
+    "fmt": "%"
+   },
+   {
+    "label": "Giant cells found (9 % of cells, 56 % of tissue)",
+    "stock": 0.31,
+    "ours": 0.87,
+    "fmt": "%"
+   },
+   {
+    "label": "RNA molecules in the right cell",
+    "stock": 0.21,
+    "ours": 0.61,
+    "fmt": "%"
+   },
+   {
+    "label": "Hardest sample (callus 8), AP",
+    "stock": 0.079,
+    "ours": 0.331,
+    "fmt": "f3"
+   }
+  ]
+ },
+ "robust": {
+  "src": "E28",
+  "leaf": [
+   0.248,
+   0.367
+  ],
+  "zoom_small": [
+   0.137,
+   0.447
+  ],
+  "zoom_big": [
+   0.159,
+   0.471
+  ]
+ },
+ "stock_fail": {
+  "src": "Harsha NOTES results table (VAL, 3×)",
+  "rows": [
+   {
+    "label": "PolyT, 3×",
+    "ap": 0.15,
+    "s": 0.02,
+    "m": 0.18,
+    "l": 0.45
+   },
+   {
+    "label": "PolyT, 6× (zoomed out)",
+    "ap": 0.135,
+    "s": 0.01,
+    "m": 0.11,
+    "l": 0.64
+   },
+   {
+    "label": "PolyT + DAPI, 3×",
+    "ap": 0.158,
+    "s": 0.04,
+    "m": 0.2,
+    "l": 0.22
+   },
+   {
+    "label": "Best stock: 3× + 6×",
+    "ap": 0.179,
+    "s": 0.04,
+    "m": 0.21,
+    "l": 0.45
+   }
+  ]
+ },
+ "chrono": {
+  "src": "Harsha NOTES results table (VAL callus 1 + 2, 3×)",
+  "rows": [
+   {
+    "label": "Stock",
+    "who": "stock",
+    "ap": 0.15
+   },
+   {
+    "label": "Real only, DAPI",
+    "who": "real",
+    "ap": 0.309
+   },
+   {
+    "label": "Real only, PolyT (87 crops)",
+    "who": "real",
+    "ap": 0.385
+   },
+   {
+    "label": "Real only, PolyT + DAPI",
+    "who": "real",
+    "ap": 0.403
+   },
+   {
+    "label": "Synthetic only, no real crops",
+    "who": "ours",
+    "ap": 0.236
+   },
+   {
+    "label": "Synthetic + real mixed, best of 8",
+    "who": "ours",
+    "ap": 0.38,
+    "lo": 0.335
+   }
+  ]
+ },
+ "probe": {
+  "src": "Harsha NOTES 10:18 pm, 4:45 am",
+  "rows": [
+   {
+    "label": "Naive renderer",
+    "ap": 0.71,
+    "lo": 0.53,
+    "who": "ours"
+   },
+   {
+    "label": "Renderer v1",
+    "ap": 0.35,
+    "lo": 0.34,
+    "who": "ours"
+   },
+   {
+    "label": "Calibrated renderer v3",
+    "ap": 0.19,
+    "lo": 0.12,
+    "who": "ours"
+   },
+   {
+    "label": "Real callus",
+    "ap": 0.164,
+    "lo": 0.155,
+    "who": "real"
+   }
+  ],
+  "alone": {
+   "calibrated": 0.275,
+   "uncalibrated": 0.28,
+   "src": "Harsha NOTES 10:58 am"
+  },
+  "kept": "300 of 2,361 settings, 12.7 %"
+ },
+ "breakthrough": {
+  "src": "Harsha NOTES 11:46 am – 1:48 pm, 9:17 pm",
+  "rows": [
+   {
+    "label": "Real only",
+    "ap": 0.402,
+    "who": "real"
+   },
+   {
+    "label": "Real only, 60 epochs",
+    "ap": 0.4,
+    "who": "real"
+   },
+   {
+    "label": "Uncalibrated synthetic → real",
+    "ap": 0.412,
+    "who": "ours"
+   },
+   {
+    "label": "Calibrated synthetic → real",
+    "ap": 0.438,
+    "who": "ours"
+   }
+  ],
+  "seeds": [
+   0.038,
+   0.031,
+   0.003,
+   0.02,
+   -0.002
+  ],
+  "seed_mean": 0.018,
+  "test": {
+   "stock": 0.212,
+   "real": 0.424,
+   "synth": 0.427,
+   "paired": 0.002
+  }
+ },
+ "refiner": {
+  "src": "Adit, synthetic-pipeline-organs results/refiner_heldout.png",
+  "before": 0.216,
+  "after": 0.235
+ },
+ "bonus": {
+  "src": "Harsha, bonus_alignment (NOTES 11:42 pm – 12:08 am)",
+  "landmarks": [
+   {
+    "label": "align-1, middle",
+    "raw": 121,
+    "centred": 52,
+    "ours": 15,
+    "cells": 1.6
+   },
+   {
+    "label": "align-2, middle",
+    "raw": 113,
+    "centred": 86,
+    "ours": 18,
+    "cells": 1.9
+   },
+   {
+    "label": "align-1, tips",
+    "raw": 86,
+    "centred": 191,
+    "ours": 25,
+    "cells": 2.5
+   },
+   {
+    "label": "align-2, tips",
+    "raw": 189,
+    "centred": 91,
+    "ours": 27,
+    "cells": 2.9
+   }
+  ],
+  "scramble": [
+   173,
+   192
+  ],
+  "flips": [
+   47,
+   48
+  ],
+  "click_noise": "11–14 µm",
+  "sections": [
+   86,
+   16
+  ],
+  "defect": "Slice 41 of align-1 holds several sections in one image (31,079 cells vs ~10,200); an input check now excludes it.",
+  "stretch": "align-2 cells are ~5 % shorter along one fixed image direction; likely mounting or imaging (inference); a corrected stack is provided."
+ },
+ "team": [
+  [
+   "Adit",
+   "Cellpose-DINO, paired GAN refiner, Wallflower"
+  ],
+  [
+   "Harsha",
+   "Renderer, calibration, synthetic → real training, giant-cell pass, 3D frontend, bonus"
+  ],
+  [
+   "Pratham",
+   "Baselines, replication of the scarce-label gain, failure analysis"
+  ],
+  [
+   "Samarth",
+   "Shared scorer, 3 % study, robustness, this site"
+  ]
+ ],
+ "organs": {
+  "src": "Adit, synthetic-pipeline-organs: results/summary.md (per-organ held-out images, his scorer), ORGANS.md",
+  "rows": [
+   {
+    "label": "Inflorescence meristem, DAPI",
+    "stock": 0.205,
+    "ours": 0.527,
+    "how": "synthetic + real",
+    "n": "5 held-out images"
+   },
+   {
+    "label": "Callus, DAPI",
+    "stock": 0.119,
+    "ours": 0.287,
+    "how": "real only",
+    "n": "4 test samples"
+   },
+   {
+    "label": "Leaf, PolyT",
+    "stock": 0.075,
+    "ours": 0.191,
+    "how": "synthetic only",
+    "n": "1 held-out image"
+   },
+   {
+    "label": "Leaf, DAPI",
+    "stock": 0.104,
+    "ours": 0.177,
+    "how": "real only",
+    "n": "1 held-out image"
+   }
+  ],
+  "warmup": {
+   "stock": 0.15,
+   "synthetic": 0.195,
+   "organs": 0.295,
+   "src": "ORGANS.md (callus VAL, single pass 3×, no callus labels)"
+  },
+  "nodule": {
+   "stock": 0.893,
+   "tuned": "0.55–0.65"
+  }
+ },
+ "zero": {
+  "src": "E16 self-training (VAL, shared ruler) · ORGANS.md warm-up (VAL, Adit's scorer, single pass 3×)",
+  "rows": [
+   {
+    "label": "Stock Cellpose",
+    "ap": 0.15,
+    "who": "stock"
+   },
+   {
+    "label": "Stock labels its own images, 2 rounds",
+    "ap": 0.221,
+    "who": "ours"
+   },
+   {
+    "label": "Synthetic + other organs' labels",
+    "ap": 0.295,
+    "who": "ours"
+   }
+  ]
+ },
+ "stock_recall": {
+  "src": "Adit results/summary.md (stock Cellpose, recall at IoU 0.5, held-out images)",
+  "rows": [
+   {
+    "label": "Leaf, PolyT",
+    "r": 0.091
+   },
+   {
+    "label": "Leaf, DAPI",
+    "r": 0.106
+   },
+   {
+    "label": "Callus, DAPI",
+    "r": 0.126
+   },
+   {
+    "label": "Callus, PolyT",
+    "r": 0.174
+   },
+   {
+    "label": "Inflorescence meristem, DAPI",
+    "r": 0.331
+   },
+   {
+    "label": "Nodule, cell-wall stain",
+    "r": 0.912,
+    "wall": true
+   }
+  ]
+ },
+ "slide_didnt": [
+  {
+   "text": "Transcript density as an extra input channel: 0.383 vs 0.409.",
+   "src": "Pratham"
+  },
+  {
+   "text": "Adding DAPI to PolyT: +0.018 in one recipe (within seed noise), worse in another (0.435 → 0.422).",
+   "src": "Harsha NOTES, E22"
+  },
+  {
+   "text": "Switching off any single hand-built paint layer: no change beyond noise.",
+   "src": "E11"
+  },
+  {
+   "text": "Diffusion refinement of synthetic images: over-smoothed, failed its check.",
+   "src": "Adit"
+  }
+ ],
+ "slide_limits": [
+  "Small cells: only 38 % found, often merged with a neighbour.",
+  "A classifier can still tell our synthetic images from real ones (AUC 0.90).",
+  "2 check samples and 4 sealed test samples, all callus, one lab.",
+  "Some expert masks began as Cellpose output (organizer README), which may flatter Cellpose."
+ ]
+}

@@ -13,3 +13,7 @@ data/
 # website recorded data (real-image crops, NC State only)
 !website/web/public/data/
 !website/web/public/data/**
+
+# website numbers for the Results and Story views (numbers only, no images)
+!website/web/src/data/
+!website/web/src/data/**
